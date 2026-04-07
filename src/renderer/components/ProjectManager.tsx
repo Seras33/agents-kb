@@ -419,6 +419,7 @@ export function ProjectManager() {
   const addProject = useKanbanStore((s) => s.addProject);
   const removeProject = useKanbanStore((s) => s.removeProject);
   const removeJob = useKanbanStore((s) => s.removeJob);
+  const patchJob = useKanbanStore((s) => s.patchJob);
   const renameProject = useKanbanStore((s) => s.renameProject);
   const reorderProjects = useKanbanStore((s) => s.reorderProjects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
@@ -427,6 +428,8 @@ export function ProjectManager() {
   const setProjectColor = useKanbanStore((s) => s.setProjectColor);
   const api = useElectronAPI();
 
+  const sidebarCollapsed = useKanbanStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useKanbanStore((s) => s.setSidebarCollapsed);
   const setShowSettings = useKanbanStore((s) => s.setShowSettings);
   const setShowSkillsPanel = useKanbanStore((s) => s.setShowSkillsPanel);
   const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
@@ -534,15 +537,18 @@ export function ProjectManager() {
   }, [jobs, refreshProjectBranchStatus]);
 
   const handleGitPanelCommitted = useCallback(
-    (result: { deletedJobIds?: string[]; warning?: string }) => {
+    (result: { deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }) => {
       for (const jobId of result.deletedJobIds || []) {
         removeJob(jobId);
+      }
+      for (const jobId of result.archivedJobIds || []) {
+        patchJob(jobId, { archivedAt: new Date().toISOString() });
       }
       if (gitPanel) {
         refreshProjectBranchStatus(gitPanel.projectId);
       }
     },
-    [gitPanel, removeJob, refreshProjectBranchStatus],
+    [gitPanel, removeJob, patchJob, refreshProjectBranchStatus],
   );
 
   const handleGitPanelPushed = useCallback(() => {
@@ -654,29 +660,64 @@ export function ProjectManager() {
   };
 
   return (
-    <div className="w-60 shrink-0 border-r border-chrome-subtle/70 bg-surface-secondary/80 flex flex-col">
+    <div className={`${sidebarCollapsed ? 'w-11' : 'w-60'} shrink-0 border-r border-chrome-subtle/70 bg-surface-secondary/80 flex flex-col transition-[width] duration-200 ease-out`}>
       {/* Drag area for title bar */}
       <div
         className="h-10 shrink-0 flex items-center px-3"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       />
 
+      {sidebarCollapsed ? (
+        /* Collapsed sidebar */
+        <div className="flex flex-col items-center gap-1 py-1.5">
+          <button
+            onClick={() => setSidebarCollapsed(false)}
+            className="h-6 w-6 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
+            title="Expand sidebar"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 3l5 5-5 5" />
+            </svg>
+          </button>
+          <button
+            onClick={handleAddProject}
+            className="h-6 w-6 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
+            title="Add project"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M7 2v10M2 7h10" />
+            </svg>
+          </button>
+        </div>
+      ) : (
       <div className="flex items-center justify-between px-3 py-1.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
           Projects
         </span>
-        <button
-          onClick={handleAddProject}
-          className="h-5 w-5 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-          title="Add project"
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M7 2v10M2 7h10" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            onClick={handleAddProject}
+            className="h-5 w-5 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
+            title="Add project"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M7 2v10M2 7h10" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setSidebarCollapsed(true)}
+            className="h-5 w-5 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
+            title="Collapse sidebar"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 3L5 8l5 5" />
+            </svg>
+          </button>
+        </div>
       </div>
+      )}
 
-      <div className="flex-1 overflow-y-auto px-2 flex flex-col gap-0.5">
+      {!sidebarCollapsed && <div className="flex-1 overflow-y-auto px-2 flex flex-col gap-0.5">
         {projects.length === 0 && (
           <p className="text-xs text-content-tertiary px-2 py-4 text-center">
             No projects yet. Add a folder to get started.
@@ -821,27 +862,53 @@ export function ProjectManager() {
             </div>
           );
         })}
-      </div>
+      </div>}
 
+      {/* Collapsed project dots */}
+      {sidebarCollapsed && (
+        <div className="flex-1 overflow-y-auto flex flex-col items-center gap-1 pt-1">
+          {projects.map((project) => {
+            const isSelected = selectedProjectId === project.id;
+            const projectColor = getProjectColor(project.color);
+            const stats = projectStats.get(project.id);
+            return (
+              <button
+                key={project.id}
+                onClick={() => selectProject(project.id)}
+                className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors ${isSelected ? 'bg-surface-tertiary/80' : 'hover:bg-surface-tertiary/50'}`}
+                title={project.name}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: projectColor }}
+                />
+                {stats?.hasNotification && (
+                  <span className="absolute top-0.5 right-0.5"><NotificationBadge size="sm" /></span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Footer — settings & skills, matches terminal header height */}
-      <div className="shrink-0 border-t border-chrome-subtle/70 bg-surface-secondary flex items-center gap-3 px-2 py-1">
+      <div className={`shrink-0 border-t border-chrome-subtle/70 bg-surface-secondary flex ${sidebarCollapsed ? 'flex-col items-center gap-0.5 px-1 py-2' : 'items-center gap-3 px-2 py-1'}`}>
         <button
           onClick={() => setShowSettings(true)}
-          className="flex items-center gap-1 text-content-tertiary hover:text-content-secondary transition-colors"
+          className={`flex items-center justify-center text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/70 transition-colors ${sidebarCollapsed ? 'w-8 h-8 rounded-md' : 'gap-1'}`}
           title="Settings"
         >
-          <SettingsIcon size={14} />
-          <span className="text-xs font-medium">Settings</span>
+          <SettingsIcon size={sidebarCollapsed ? 16 : 14} />
+          {!sidebarCollapsed && <span className="text-xs font-medium">Settings</span>}
         </button>
 
         <button
           onClick={() => setShowSkillsPanel(true)}
-          className="flex items-center gap-1 text-content-tertiary hover:text-content-secondary transition-colors"
+          className={`flex items-center justify-center text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/70 transition-colors ${sidebarCollapsed ? 'w-8 h-8 rounded-md' : 'gap-1'}`}
           title="Installed Skills"
         >
-          <LightbulbIcon size={14} />
-          <span className="text-xs font-medium">Skills</span>
+          <LightbulbIcon size={sidebarCollapsed ? 16 : 14} />
+          {!sidebarCollapsed && <span className="text-xs font-medium">Skills</span>}
         </button>
       </div>
 

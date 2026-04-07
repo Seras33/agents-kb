@@ -261,7 +261,10 @@ export interface AppSettings {
   showModelEffortInNewJob: boolean;
   preferredEditor: PreferredEditor;
   notificationsEnabled: boolean;
-  deleteCompletedJobsOnCommit: boolean;
+  /** @deprecated Use completedJobAction instead */
+  deleteCompletedJobsOnCommit?: boolean;
+  completedJobAction: CompletedJobAction;
+  autoArchiveDays: number | null;
   permissionMode: PermissionMode;
   lastSeenVersion: string;
 }
@@ -313,7 +316,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showModelEffortInNewJob: false,
   preferredEditor: "auto",
   notificationsEnabled: true,
-  deleteCompletedJobsOnCommit: false,
+  completedJobAction: "none",
+  autoArchiveDays: null,
   permissionMode: "bypassPermissions",
   lastSeenVersion: "0.0.0",
 };
@@ -374,6 +378,7 @@ export interface TerminalSplit {
 
 export type KanbanColumn = "planning" | "development" | "done";
 export type JobStatus = "running" | "waiting-input" | "plan-ready" | "completed" | "error" | "rejected";
+export type CompletedJobAction = "none" | "archive" | "delete";
 
 export type JobFileSnapshotKind = "text" | "binary" | "created" | "deleted";
 
@@ -566,6 +571,7 @@ export interface Job {
   effort?: EffortLevel;
   jobDetailDrafts?: JobDetailDrafts;
   jobDetailDraftVersion?: number;
+  archivedAt?: string;
 }
 
 /* --- Git Changed Files --- */

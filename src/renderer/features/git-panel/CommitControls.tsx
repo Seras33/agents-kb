@@ -37,9 +37,15 @@ export function CommitControls({
         </div>
       )}
 
-      {settings.deleteCompletedJobsOnCommit && !hasRunningDevJobs && (
+      {settings.completedJobAction === 'delete' && !hasRunningDevJobs && (
         <div className="mb-2 rounded-lg border border-chrome-subtle/70 bg-surface-tertiary/25 px-2 py-1.5 text-[10px] leading-relaxed text-content-secondary">
           Completed jobs will be removed after commit.
+        </div>
+      )}
+
+      {settings.completedJobAction === 'archive' && !hasRunningDevJobs && (
+        <div className="mb-2 rounded-lg border border-chrome-subtle/70 bg-surface-tertiary/25 px-2 py-1.5 text-[10px] leading-relaxed text-content-secondary">
+          Completed jobs will be archived after commit.
         </div>
       )}
 

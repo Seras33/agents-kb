@@ -35,6 +35,8 @@ const api: ElectronAPI = {
   jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
   jobsDelete: (jobId, options) => ipcRenderer.invoke('jobs:delete', jobId, options),
+  jobsArchive: (jobId) => ipcRenderer.invoke('jobs:archive', jobId),
+  jobsUnarchive: (jobId) => ipcRenderer.invoke('jobs:unarchive', jobId),
   jobsRetry: (jobId, message, images) => ipcRenderer.invoke('jobs:retry', jobId, message, images),
   jobsRespond: (jobId, response) => ipcRenderer.invoke('jobs:respond', jobId, response),
   jobsSteer: (jobId, message, images) => ipcRenderer.invoke('jobs:steer', jobId, message, images),
@@ -212,6 +214,11 @@ const api: ElectronAPI = {
     const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
     ipcRenderer.on('job:focus', handler);
     return () => ipcRenderer.removeListener('job:focus', handler);
+  },
+  onJobsAutoArchived: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
+    ipcRenderer.on('jobs:auto-archived', handler);
+    return () => ipcRenderer.removeListener('jobs:auto-archived', handler);
   },
 };
 

@@ -13,15 +13,24 @@ export function KanbanBoard() {
   const jobs = useKanbanStore((s) => s.jobs);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const selectJob = useKanbanStore((s) => s.selectJob);
+  const showArchived = useKanbanStore((s) => s.showArchivedJobs);
 
   const filteredJobs = useMemo(
     () => selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs,
     [jobs, selectedProjectId],
   );
 
-  const planningJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'planning'), [filteredJobs]);
-  const developmentJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'development'), [filteredJobs]);
-  const doneJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'done'), [filteredJobs]);
+  // Archived jobs are hidden from all columns by default
+  const planningJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'planning' && !j.archivedAt), [filteredJobs]);
+  const developmentJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'development' && !j.archivedAt), [filteredJobs]);
+  const activeDoneJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'done' && !j.archivedAt), [filteredJobs]);
+  const archivedJobs = useMemo(() => filteredJobs.filter((j) => !!j.archivedAt), [filteredJobs]);
+
+  // When "Show archived" is active, archived jobs appear in the Done column
+  const doneJobs = useMemo(
+    () => showArchived ? [...activeDoneJobs, ...archivedJobs] : activeDoneJobs,
+    [showArchived, activeDoneJobs, archivedJobs],
+  );
 
   const columnJobs = useMemo(() => ({
     planning: planningJobs,

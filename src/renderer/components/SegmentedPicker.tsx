@@ -16,7 +16,7 @@ export function SegmentedPicker<T extends string>({
   onChange,
 }: SegmentedPickerProps<T>) {
   return (
-    <div className="flex shrink-0 rounded-lg border border-chrome/60 overflow-hidden">
+    <div className="flex flex-wrap shrink rounded-lg border border-chrome/60 overflow-hidden">
       {options.map((opt) => (
         <button
           key={opt.value}

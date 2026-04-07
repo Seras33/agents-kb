@@ -523,6 +523,23 @@ export function JobDetailPanel() {
     }
   }, [api, removeJob]);
 
+  const handleToggleArchive = useCallback(async () => {
+    if (!selectedJobIdRef.current) return;
+    const job = useKanbanStore.getState().jobs.find(j => j.id === selectedJobIdRef.current);
+    if (!job) return;
+    try {
+      if (job.archivedAt) {
+        await api.jobsUnarchive(selectedJobIdRef.current);
+        useKanbanStore.getState().patchJob(selectedJobIdRef.current, { archivedAt: undefined });
+      } else {
+        await api.jobsArchive(selectedJobIdRef.current);
+        useKanbanStore.getState().patchJob(selectedJobIdRef.current, { archivedAt: new Date().toISOString() });
+      }
+    } catch {
+      // ignore
+    }
+  }, [api]);
+
   const handleRetry = useCallback(async (images?: JobImage[]) => {
     if (!selectedJobIdRef.current) return;
     const msg = retryTextRef.current.trim();
@@ -609,6 +626,22 @@ export function JobDetailPanel() {
               >
                 <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                   <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5M10 3v6" />
+                </svg>
+              </button>
+            )}
+
+            {/* Archive / Unarchive */}
+            {canDelete && (
+              <button
+                onClick={handleToggleArchive}
+                className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
+                aria-label={job.archivedAt ? 'Unarchive job' : 'Archive job'}
+                title={job.archivedAt ? 'Unarchive job' : 'Archive job'}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="1" y="1" width="14" height="4" rx="1" />
+                  <path d="M2 5v8a1 1 0 001 1h10a1 1 0 001-1V5" />
+                  <path d="M6 8h4" />
                 </svg>
               </button>
             )}

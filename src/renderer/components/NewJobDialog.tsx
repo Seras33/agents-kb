@@ -363,8 +363,8 @@ export function NewJobDialog() {
 
         {/* Model & Thinking */}
         {settings.showModelEffortInNewJob && <div className="mb-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider">
               Model
             </label>
             <SegmentedPicker

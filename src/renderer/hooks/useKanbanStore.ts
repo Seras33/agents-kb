@@ -16,6 +16,8 @@ interface KanbanState {
   showAddTerminal: boolean;
   terminalTabs: TerminalTab[];
   activeTerminalId: string | null;
+  sidebarCollapsed: boolean;
+  showArchivedJobs: boolean;
   terminalExpanded: boolean;
   terminalSplit: TerminalSplit | null;
   activeSplitPane: 'left' | 'right';
@@ -45,6 +47,7 @@ interface KanbanState {
   setJobs: (jobs: Job[]) => void;
   addJob: (job: Job) => void;
   updateJob: (job: Job) => void;
+  patchJob: (id: string, patch: Partial<Job>) => void;
   removeJob: (id: string) => void;
   appendOutputBatch: (jobId: string, entries: OutputEntry[]) => void;
   appendRawMessageBatch: (jobId: string, messages: RawMessage[]) => void;
@@ -55,6 +58,8 @@ interface KanbanState {
   selectProject: (id: string | null) => void;
   setShowNewJobDialog: (show: boolean) => void;
   setShowSettings: (show: boolean) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setShowArchivedJobs: (show: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
   setShowAddTerminal: (show: boolean) => void;
   addTerminalTab: (projectId: string, name: string) => TerminalTab;
@@ -193,6 +198,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   showNewJobDialog: false,
   showSettings: false,
   showSkillsPanel: false,
+  sidebarCollapsed: false,
+  showArchivedJobs: false,
   showAddTerminal: false,
   terminalTabs: [],
   activeTerminalId: null,
@@ -274,6 +281,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     }
     return result;
   }),
+  patchJob: (id, patch) => set((s) => ({
+    jobs: s.jobs.map(j => j.id === id ? { ...j, ...patch } : j),
+  })),
   removeJob: (id) => set((s) => {
     const { [id]: _ol, ...outputLogs } = s.outputLogs;
     const { [id]: _rm, ...rawMessages } = s.rawMessages;
@@ -318,6 +328,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectProject: (id) => set((s) => ({ selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null })),
   setShowNewJobDialog: (show) => set({ showNewJobDialog: show }),
   setShowSettings: (show) => set({ showSettings: show }),
+  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
+  setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
   setShowAddTerminal: (show) => set({ showAddTerminal: show }),
   addTerminalTab: (projectId, name) => {
@@ -666,6 +678,13 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
           }));
         }
       }
+    });
+
+    api.onJobsAutoArchived((jobIds) => {
+      const now = new Date().toISOString();
+      set((s) => ({
+        jobs: s.jobs.map(j => jobIds.includes(j.id) ? { ...j, archivedAt: now } : j),
+      }));
     });
   },
 }));

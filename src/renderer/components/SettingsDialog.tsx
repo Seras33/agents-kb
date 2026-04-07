@@ -6,7 +6,7 @@ import { KbdRaw } from './Kbd';
 import { SegmentedPicker } from './SegmentedPicker';
 import { CompactSelect } from './CompactSelect';
 import { CheckForUpdatesButton } from './UpdateButton';
-import type { AppSettings, ShortcutBinding, ThemeMode, PreferredEditor, AccountInfo } from '../types/index';
+import type { AppSettings, ShortcutBinding, ThemeMode, PreferredEditor, AccountInfo, CompletedJobAction } from '../types/index';
 import { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingModeOptionsForModel, normalizeEffortForThinking, PERMISSION_MODE_CATALOG } from '../types/index';
 import { XIcon } from './Icons';
 import { Textarea } from './Input';
@@ -318,15 +318,47 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[13px] text-content-primary">Delete completed jobs on commit</div>
+              <div className="text-[13px] text-content-primary">Completed jobs on commit</div>
               <div className="text-[11px] text-content-tertiary mt-0.5">
-                Remove completed jobs for the same project and branch after commit
+                What to do with completed jobs after committing
               </div>
             </div>
-            <Toggle
-              checked={local.deleteCompletedJobsOnCommit}
-              onChange={() => patchSettings((current) => ({ ...current, deleteCompletedJobsOnCommit: !current.deleteCompletedJobsOnCommit }))}
+            <SegmentedPicker
+              options={COMPLETED_JOB_ACTION_OPTIONS}
+              value={local.completedJobAction}
+              onChange={(completedJobAction) => patchSettings({ completedJobAction })}
             />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">Auto-archive completed jobs</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                Automatically archive jobs after a number of days
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {local.autoArchiveDays != null && (
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={local.autoArchiveDays}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!isNaN(val) && val >= 1) patchSettings({ autoArchiveDays: val });
+                    }}
+                    className="w-12 text-xs text-center rounded border border-chrome bg-surface-elevated px-1 py-0.5 text-content-primary focus:outline-none focus:ring-1 focus:ring-focus-ring/40"
+                  />
+                  <span className="text-[11px] text-content-tertiary">days</span>
+                </div>
+              )}
+              <Toggle
+                checked={local.autoArchiveDays != null}
+                onChange={() => patchSettings({ autoArchiveDays: local.autoArchiveDays != null ? null : 7 })}
+              />
+            </div>
           </div>
 
           <CommitPromptEditor
@@ -627,6 +659,12 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
 const EDITOR_OPTIONS: { value: PreferredEditor; label: string }[] = [
   { value: 'cursor', label: 'Cursor' },
   { value: 'vscode', label: 'VS Code' },
+];
+
+const COMPLETED_JOB_ACTION_OPTIONS: { value: CompletedJobAction; label: string }[] = [
+  { value: 'none', label: 'Nothing' },
+  { value: 'archive', label: 'Archive' },
+  { value: 'delete', label: 'Delete' },
 ];
 
 

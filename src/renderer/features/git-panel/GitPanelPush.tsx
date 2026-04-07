@@ -39,10 +39,17 @@ export function GitPanelPush({ state, branch, onClose }: GitPanelPushProps) {
 
       {!viewingDetail && (
         <>
-          {settings.deleteCompletedJobsOnCommit && state.clearedCompletedCount > 0 && (
+          {settings.completedJobAction === 'delete' && state.clearedCompletedCount > 0 && (
             <p className="text-xs text-content-secondary mt-3 rounded-lg bg-surface-tertiary/30 px-2.5 py-2">
               Cleared {state.clearedCompletedCount} completed job
               {state.clearedCompletedCount === 1 ? '' : 's'} from this branch.
+            </p>
+          )}
+
+          {settings.completedJobAction === 'archive' && state.archivedCompletedCount > 0 && (
+            <p className="text-xs text-content-secondary mt-3 rounded-lg bg-surface-tertiary/30 px-2.5 py-2">
+              Archived {state.archivedCompletedCount} completed job
+              {state.archivedCompletedCount === 1 ? '' : 's'} from this branch.
             </p>
           )}
 

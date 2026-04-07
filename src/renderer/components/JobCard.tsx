@@ -71,6 +71,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
           ? 'bg-selected-bg ring-1 ring-selected-border'
           : 'bg-surface-elevated hover:bg-surface-tertiary/40'
         }
+        ${job.archivedAt ? 'opacity-50' : ''}
       `}
       style={{ borderLeftColor: projectColor }}
       onClick={handleClick}
@@ -107,7 +108,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
               </span>
             )} */}
             <span className={`text-[10px] font-semibold uppercase tracking-wide ${job.status === "running" ? "animate-pulse" : ""} ${statusColors[job.status]}`}>
-              {statusLabels[job.status]}
+              {job.archivedAt ? 'Archived' : statusLabels[job.status]}
             </span>
             {needsAttention && <NotificationBadge />}
           </div>

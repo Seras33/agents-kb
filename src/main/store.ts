@@ -272,6 +272,24 @@ export function deleteJob(id: string): void {
   scheduleDiskFlush();
 }
 
+export function archiveJob(id: string): Job | undefined {
+  return updateJob(id, { archivedAt: new Date().toISOString() });
+}
+
+export function unarchiveJob(id: string): Job | undefined {
+  const existing = jobCache.get(id);
+  if (!existing) return undefined;
+  const updated = { ...existing };
+  delete updated.archivedAt;
+  jobCache.set(id, updated);
+  scheduleDiskFlush();
+  return {
+    ...updated,
+    outputLog: outputLogs.get(id) || [],
+    rawMessages: rawMessageLogs.get(id) || [],
+  };
+}
+
 export function updateJob(id: string, updates: Partial<Job>): Job | undefined {
   const existing = jobCache.get(id);
   if (!existing) return undefined;
@@ -400,6 +418,12 @@ export function getSettings(): AppSettings {
     merged.permissionMode = 'bypassPermissions';
   } else if (storedPermMode === 'manual') {
     merged.permissionMode = 'default';
+  }
+
+  // Migrate legacy deleteCompletedJobsOnCommit -> completedJobAction
+  const storedAny = stored as unknown as Record<string, unknown>;
+  if (storedAny.deleteCompletedJobsOnCommit !== undefined && !storedAny.completedJobAction) {
+    merged.completedJobAction = storedAny.deleteCompletedJobsOnCommit ? 'delete' : 'none';
   }
 
   return merged;

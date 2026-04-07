@@ -17,6 +17,8 @@ import {
   saveJob,
   updateJob,
   deleteJob,
+  archiveJob,
+  unarchiveJob,
   appendOutput,
   appendRawMessage,
   getOutputLog,
@@ -386,6 +388,45 @@ async function cleanupCompletedJobsForBranch(project: Project, branch: string): 
   }
 
   return completedJobs.map((job) => job.id);
+}
+
+function archiveCompletedJobsForBranch(project: Project, branch: string): string[] {
+  const completedJobs = getJobs().filter(
+    (job) => job.projectId === project.id && job.branch === branch &&
+      (job.status === 'completed' || job.status === 'rejected') && !job.archivedAt,
+  );
+
+  for (const job of completedJobs) {
+    archiveJob(job.id);
+  }
+
+  return completedJobs.map((job) => job.id);
+}
+
+function runAutoArchive(getWindow: WindowGetter): void {
+  const settings = getSettings();
+  if (settings.autoArchiveDays == null) return;
+
+  const thresholdMs = settings.autoArchiveDays * 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const archivedIds: string[] = [];
+
+  for (const job of getJobs()) {
+    if (job.archivedAt) continue;
+    if (job.status !== 'completed' && job.status !== 'rejected') continue;
+
+    const doneAt = job.completedAt || job.rejectedAt;
+    if (!doneAt) continue;
+
+    if (now - new Date(doneAt).getTime() >= thresholdMs) {
+      archiveJob(job.id);
+      archivedIds.push(job.id);
+    }
+  }
+
+  if (archivedIds.length > 0) {
+    getWindow()?.webContents.send('jobs:auto-archived', archivedIds);
+  }
 }
 
 // --- Batched IPC sender for high-frequency events ---
@@ -1130,7 +1171,7 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
     'git:list-branches', 'git:push', 'git:delete-branch', 'git:create-branch', 'git:commit', 'git:generate-commit-message', 'git:log',
     'git:list-changed-files', 'git:diff-file', 'git:discard-file', 'git:discard-all', 'git:unpushed-commits',
     'files:list',
-    'jobs:create', 'jobs:cancel', 'jobs:delete', 'jobs:retry', 'jobs:respond', 'jobs:steer',
+    'jobs:create', 'jobs:cancel', 'jobs:delete', 'jobs:archive', 'jobs:unarchive', 'jobs:retry', 'jobs:respond', 'jobs:steer',
     'jobs:accept-plan', 'jobs:edit-plan', 'jobs:follow-up', 'jobs:get-diff', 'jobs:reject-job',
     'jobs:rewind-preview', 'jobs:rewind-files', 'jobs:rewind-messages',
     'images:save',
@@ -1171,6 +1212,10 @@ interface PendingRollback {
 const pendingRollbacks = new Map<string, PendingRollback>();
 
 export function registerIpcHandlers(getWindow: WindowGetter): void {
+  // Auto-archive: run once on startup, then every 60 minutes
+  runAutoArchive(getWindow);
+  setInterval(() => runAutoArchive(getWindow), 60 * 60 * 1000);
+
   // App version — always available
   ipcMain.handle('app:get-version', () => app.getVersion());
   ipcMain.handle('app:is-demo-mode', () => isDemoMode());
@@ -1554,9 +1599,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       const sha = await gitCommit(project.path, message);
       const settings = getSettings();
       let deletedJobIds: string[] = [];
+      let archivedJobIds: string[] = [];
       let warning: string | undefined;
 
-      if (targetBranch && settings.deleteCompletedJobsOnCommit) {
+      if (targetBranch && settings.completedJobAction === 'delete') {
         try {
           deletedJobIds = await cleanupCompletedJobsForBranch(project, targetBranch);
         } catch (cleanupError: unknown) {
@@ -1564,9 +1610,17 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
             ? cleanupError.message
             : 'Completed jobs were not cleared after commit.';
         }
+      } else if (targetBranch && settings.completedJobAction === 'archive') {
+        try {
+          archivedJobIds = archiveCompletedJobsForBranch(project, targetBranch);
+        } catch (cleanupError: unknown) {
+          warning = cleanupError instanceof Error
+            ? cleanupError.message
+            : 'Completed jobs were not archived after commit.';
+        }
       }
 
-      return { success: true, sha, deletedJobIds, warning };
+      return { success: true, sha, deletedJobIds, archivedJobIds, warning };
     } catch (err: unknown) {
       return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -1742,6 +1796,18 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
 
     deleteJob(jobId);
+  });
+
+  ipcMain.handle('jobs:archive', (_event, jobId: string) => {
+    const updated = archiveJob(jobId);
+    if (!updated) throw new Error('Job not found');
+    return updated;
+  });
+
+  ipcMain.handle('jobs:unarchive', (_event, jobId: string) => {
+    const updated = unarchiveJob(jobId);
+    if (!updated) throw new Error('Job not found');
+    return updated;
   });
 
   ipcMain.handle('jobs:retry', async (_event, jobId: string, message?: string, images?: JobImage[]) => {
@@ -2077,7 +2143,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     const { promisify } = await import('util');
     const execFileAsync = promisify(execFile);
 
-    await execFileAsync('claude', ['init', '-y'], {
+    await execFileAsync('claude', ['init'], {
       cwd: project.path,
       timeout: 60000,
       env: { ...process.env, FORCE_COLOR: '0' },

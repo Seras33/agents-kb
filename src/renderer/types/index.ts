@@ -1,4 +1,4 @@
-export type { KanbanColumn, JobStatus, Project, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit } from '../../shared/types';
+export type { KanbanColumn, JobStatus, CompletedJobAction, Project, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit } from '../../shared/types';
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
 import type { Project, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
@@ -39,7 +39,7 @@ export interface ElectronAPI {
     message: string,
     branch?: string,
     files?: string[],
-  ) => Promise<{ success: boolean; sha?: string; error?: string; deletedJobIds?: string[]; warning?: string }>;
+  ) => Promise<{ success: boolean; sha?: string; error?: string; deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }>;
   gitGenerateCommitMessage: (projectId: string, branch?: string) => Promise<string>;
   gitLog: (projectId: string, page?: number, branch?: string) => Promise<GitLogResult | null>;
   gitListChangedFiles: (projectId: string) => Promise<ChangedFile[]>;
@@ -54,6 +54,8 @@ export interface ElectronAPI {
   jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;
   jobsDelete: (jobId: string, options?: { rollback?: boolean }) => Promise<void>;
+  jobsArchive: (jobId: string) => Promise<Job>;
+  jobsUnarchive: (jobId: string) => Promise<Job>;
   jobsRetry: (jobId: string, message?: string, images?: JobImage[]) => Promise<Job>;
   jobsRespond: (jobId: string, answers: Record<string, string>) => Promise<void>;
   jobsSteer: (jobId: string, message: string, images?: JobImage[]) => Promise<void>;
@@ -137,6 +139,7 @@ export interface ElectronAPI {
   onJobError: (callback: (data: { jobId: string; error: string }) => void) => () => void;
   onJobComplete: (callback: (data: { jobId: string }) => void) => () => void;
   onJobFocus: (callback: (data: { jobId: string }) => void) => () => void;
+  onJobsAutoArchived: (callback: (jobIds: string[]) => void) => () => void;
 }
 
 declare global {

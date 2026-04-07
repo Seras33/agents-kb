@@ -46,6 +46,10 @@ export default function App() {
   const selectProject = useKanbanStore((s) => s.selectProject);
   const toggleTerminalForProject = useKanbanStore((s) => s.toggleTerminalForProject);
   const setShowAddTerminal = useKanbanStore((s) => s.setShowAddTerminal);
+  const sidebarCollapsed = useKanbanStore((s) => s.sidebarCollapsed);
+  const showArchivedJobs = useKanbanStore((s) => s.showArchivedJobs);
+  const setShowArchivedJobs = useKanbanStore((s) => s.setShowArchivedJobs);
+  const jobs = useKanbanStore((s) => s.jobs);
   const theme = useKanbanStore((s) => s.settings.theme);
 
   const applyResolvedTheme = useCallback((actual: 'light' | 'dark') => {
@@ -60,6 +64,11 @@ export default function App() {
     [projects, selectedProjectId],
   );
   const projectColor = selectedProject ? getProjectColor(selectedProject.color) : null;
+
+  const archivedCount = useMemo(() => {
+    const filtered = selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs;
+    return filtered.filter((j) => !!j.archivedAt).length;
+  }, [jobs, selectedProjectId]);
 
   // Check CLI health on mount
   useEffect(() => {
@@ -137,7 +146,7 @@ export default function App() {
         {/* Drag region / title bar */}
         <div
           className="h-10 flex items-center justify-between px-3 shrink-0"
-          style={{ WebkitAppRegion: 'drag', ...(isWindows ? { paddingRight: 140 } : {}) } as React.CSSProperties}
+          style={{ WebkitAppRegion: 'drag', ...(isWindows ? { paddingRight: 140 } : {}), ...(sidebarCollapsed && !isWindows ? { paddingLeft: 40 } : {}) } as React.CSSProperties}
         >
           <div className="flex items-center gap-2">
             {selectedProject ? (
@@ -167,6 +176,22 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+            {archivedCount > 0 && (
+              <button
+                onClick={() => setShowArchivedJobs(!showArchivedJobs)}
+                className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs
+                  ? 'bg-surface-tertiary text-content-secondary'
+                  : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
+                  }`}
+                title={showArchivedJobs ? 'Hide archived jobs' : 'Show archived jobs'}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
+                  <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
+                  <path d="M6 8h4" />
+                </svg>
+                {showArchivedJobs ? 'Hide' : 'Show'} archived ({archivedCount})
+              </button>
+            )}
             <UpdateButton />
             <button
               onClick={() => setShowNewJobDialog(true)}

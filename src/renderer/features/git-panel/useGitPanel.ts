@@ -19,6 +19,7 @@ export interface GitPanelState {
   commitLoading: boolean;
   commitError: string | null;
   clearedCompletedCount: number;
+  archivedCompletedCount: number;
   // Push/publish state
   pushing: boolean;
   unpushedCommits: GitCommit[];
@@ -57,7 +58,7 @@ export function useGitPanel(
   isDirty: boolean,
   hasUpstream: boolean,
   onClose: () => void,
-  onCommitted?: (result: { deletedJobIds?: string[]; warning?: string }) => void,
+  onCommitted?: (result: { deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }) => void,
   onPushed?: () => void,
   onBranchDeleted?: () => void,
 ): GitPanelState & GitPanelActions {
@@ -88,6 +89,7 @@ export function useGitPanel(
   const [commitLoading, setCommitLoading] = useState(false);
   const [commitError, setCommitError] = useState<string | null>(null);
   const [clearedCompletedCount, setClearedCompletedCount] = useState(0);
+  const [archivedCompletedCount, setArchivedCompletedCount] = useState(0);
 
   // Push state
   const [pushing, setPushing] = useState(false);
@@ -347,10 +349,11 @@ export function useGitPanel(
     }
 
     setClearedCompletedCount(result.deletedJobIds?.length || 0);
+    setArchivedCompletedCount(result.archivedJobIds?.length || 0);
     setCommitError(result.warning || null);
     setCommitLoading(false);
 
-    onCommitted?.({ deletedJobIds: result.deletedJobIds, warning: result.warning });
+    onCommitted?.({ deletedJobIds: result.deletedJobIds, archivedJobIds: result.archivedJobIds, warning: result.warning });
 
     // Check if there are commits to push
     const updated = await api.gitBranchesStatus(projectId);
@@ -406,6 +409,7 @@ export function useGitPanel(
     commitLoading,
     commitError,
     clearedCompletedCount,
+    archivedCompletedCount,
     pushing,
     unpushedCommits,
     loadingUnpushed,
