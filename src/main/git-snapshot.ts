@@ -343,7 +343,7 @@ export async function gitMergeBranch(
   projectPath: string,
   sourceBranch: string,
   targetBranch: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; hasConflicts?: boolean; conflictFiles?: string[] }> {
   if (!(await isGitRepoRoot(projectPath))) return { success: false, error: 'Not a git repo' };
 
   try {
@@ -358,7 +358,17 @@ export async function gitMergeBranch(
     try {
       await git(projectPath, 'merge', sourceBranch, '--no-edit');
     } catch (mergeErr) {
-      // If merge fails, abort and restore
+      // Check if the failure is due to conflicts (exit code 1 with unmerged files)
+      try {
+        const conflictOutput = await git(projectPath, 'diff', '--name-only', '--diff-filter=U');
+        const conflictFiles = conflictOutput.split('\n').map(f => f.trim()).filter(Boolean);
+        if (conflictFiles.length > 0) {
+          // Conflicts detected — leave the repo in the conflicted state for the user/AI to resolve
+          return { success: false, hasConflicts: true, conflictFiles };
+        }
+      } catch { /* ignore */ }
+
+      // Other merge failure — abort and restore
       try { await git(projectPath, 'merge', '--abort'); } catch { /* ignore */ }
       if (current !== targetBranch) {
         try { await git(projectPath, 'checkout', current); } catch { /* ignore */ }
@@ -366,6 +376,15 @@ export async function gitMergeBranch(
       return { success: false, error: mergeErr instanceof Error ? mergeErr.message : String(mergeErr) };
     }
 
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function gitMergeAbort(projectPath: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    await git(projectPath, 'merge', '--abort');
     return { success: true };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };

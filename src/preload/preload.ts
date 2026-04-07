@@ -35,6 +35,7 @@ const api: ElectronAPI = {
   worktreeCreate: (projectId, branch, createNewBranch, baseBranch) => ipcRenderer.invoke('worktree:create', projectId, branch, createNewBranch, baseBranch),
   worktreeRemove: (projectId, worktreeId) => ipcRenderer.invoke('worktree:remove', projectId, worktreeId),
   worktreeMerge: (projectId, worktreeId, targetBranch, deleteAfterMerge) => ipcRenderer.invoke('worktree:merge', projectId, worktreeId, targetBranch, deleteAfterMerge),
+  worktreeMergeAbort: (projectId) => ipcRenderer.invoke('worktree:merge-abort', projectId),
   worktreeSync: (projectId) => ipcRenderer.invoke('worktree:sync', projectId),
 
   // Jobs

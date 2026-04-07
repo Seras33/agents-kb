@@ -39,7 +39,7 @@ import { registerTerminalIpc, terminalManager as terminalManagerInstance } from 
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
 import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot } from '../shared/types';
-import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice } from '../shared/types';
+import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import {
   JobStepHistoryTracker,
   buildRollbackTargets,
@@ -486,7 +486,7 @@ class BatchedSender {
       if (
         sameParent &&
         ((entry.type === 'text' && last.type === 'text') ||
-        (entry.type === 'thinking' && last.type === 'thinking'))
+          (entry.type === 'thinking' && last.type === 'thinking'))
       ) {
         last.content += entry.content;
         last.timestamp = entry.timestamp;
@@ -1346,12 +1346,15 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const folderPath = result.filePaths[0];
     const isGitRepo = await isGitRepoRoot(folderPath);
-    const project = {
+    const usedColors = new Set(getProjects().map(p => p.color).filter(Boolean));
+    const nextColor = PROJECT_COLORS.slice(1).find(c => !usedColors.has(c.id)); // skip slate (index 0)
+    const project: Project = {
       id: uuidv4(),
       name: path.basename(folderPath),
       path: folderPath,
       addedAt: new Date().toISOString(),
       isGitRepo,
+      ...(nextColor ? { color: nextColor.id } : {}),
     };
 
     addProject(project);
@@ -1373,7 +1376,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     // Remove all worktrees from disk before removing the project
     if (project?.worktrees?.length) {
       for (const wt of project.worktrees) {
-        await removeWorktree(project.path, wt.path).catch(() => {});
+        await removeWorktree(project.path, wt.path).catch(() => { });
       }
     }
 
@@ -1468,8 +1471,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const order: typeof EDITORS[number][] =
       preferred === 'cursor' ? [EDITORS[0]] :
-      preferred === 'vscode' ? [EDITORS[1]] :
-      EDITORS; // auto: try cursor first, then vscode
+        preferred === 'vscode' ? [EDITORS[1]] :
+          EDITORS; // auto: try cursor first, then vscode
 
     for (const editor of order) {
       if (await tryEditor(editor)) {
@@ -1575,8 +1578,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const order: typeof EDITORS[number][] =
       preferred === 'cursor' ? [EDITORS[0]] :
-      preferred === 'vscode' ? [EDITORS[1]] :
-      EDITORS; // auto: try cursor first, then vscode
+        preferred === 'vscode' ? [EDITORS[1]] :
+          EDITORS; // auto: try cursor first, then vscode
 
     for (const editor of order) {
       if (await tryEditorWithFile(editor)) {
@@ -1875,10 +1878,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     if (deleteAfterMerge) {
       // Remove the worktree
-      await removeWorktree(project.path, wt.path).catch(() => {});
+      await removeWorktree(project.path, wt.path).catch(() => { });
 
       // Delete the branch (it's been merged)
-      await gitDeleteBranch(project.path, wt.branch).catch(() => {});
+      await gitDeleteBranch(project.path, wt.branch).catch(() => { });
 
       // Update store
       const updated = removeWorktreeFromProject(projectId, worktreeId);

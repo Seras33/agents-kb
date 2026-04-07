@@ -419,6 +419,7 @@ export function ProjectManager() {
   const jobs = useKanbanStore((s) => s.jobs);
   const addProject = useKanbanStore((s) => s.addProject);
   const removeProject = useKanbanStore((s) => s.removeProject);
+  const addJob = useKanbanStore((s) => s.addJob);
   const removeJob = useKanbanStore((s) => s.removeJob);
   const patchJob = useKanbanStore((s) => s.patchJob);
   const renameProject = useKanbanStore((s) => s.renameProject);
@@ -466,6 +467,14 @@ export function ProjectManager() {
   } | null>(null);
   const [wtMergeLoading, setWtMergeLoading] = useState(false);
   const [wtMergeError, setWtMergeError] = useState<string | null>(null);
+  const [wtConflictDialog, setWtConflictDialog] = useState<{
+    projectId: string;
+    worktree: Worktree;
+    targetBranch: string;
+    deleteAfterMerge: boolean;
+    conflictFiles: string[];
+  } | null>(null);
+  const [wtConflictLoading, setWtConflictLoading] = useState(false);
   const previousStatusesRef = useRef<Map<string, string>>(new Map());
 
   const gitProjects = useMemo(
@@ -1312,6 +1321,17 @@ export function ProjectManager() {
                   );
                   setWtMergeLoading(false);
                   if (!result.success) {
+                    if (result.hasConflicts) {
+                      setWtConflictDialog({
+                        projectId: wtMergeDialog.projectId,
+                        worktree: wtMergeDialog.worktree,
+                        targetBranch: wtMergeDialog.targetBranch,
+                        deleteAfterMerge: wtMergeDialog.deleteAfterMerge,
+                        conflictFiles: result.conflictFiles ?? [],
+                      });
+                      setWtMergeDialog(null);
+                      return;
+                    }
                     setWtMergeError(result.error || 'Merge failed');
                     return;
                   }
@@ -1322,6 +1342,82 @@ export function ProjectManager() {
                 className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
               >
                 {wtMergeLoading ? 'Merging...' : 'Merge'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Conflict resolution dialog */}
+      {wtConflictDialog && createPortal(
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center"
+          onClick={() => { if (!wtConflictLoading) setWtConflictDialog(null); }}
+        >
+          <div className="absolute inset-0 bg-surface-overlay/40 backdrop-blur-[2px]" />
+          <div
+            className="relative w-[440px] max-w-[90vw] rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl animate-[dialogIn_150ms_ease-out] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 pt-4 pb-3">
+              <h3 className="text-sm font-semibold text-content-primary">Merge conflicts detected</h3>
+              <p className="text-xs text-content-secondary mt-1">
+                Merging <span className="font-mono font-medium text-content-primary">{wtConflictDialog.worktree.branch}</span> into{' '}
+                <span className="font-mono font-medium text-content-primary">{wtConflictDialog.targetBranch}</span> produced conflicts.
+              </p>
+
+              {wtConflictDialog.conflictFiles.length > 0 && (
+                <div className="mt-2 rounded-md border border-status-error/30 bg-status-error/5 px-2.5 py-2 max-h-32 overflow-y-auto">
+                  <p className="text-[10px] font-medium text-status-error mb-1 uppercase tracking-wide">Conflicting files</p>
+                  {wtConflictDialog.conflictFiles.map((f) => (
+                    <p key={f} className="text-xs font-mono text-content-secondary truncate">{f}</p>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-xs text-content-secondary mt-3">How would you like to proceed?</p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-4 pb-4">
+              <button
+                onClick={() => setWtConflictDialog(null)}
+                disabled={wtConflictLoading}
+                className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  setWtConflictLoading(true);
+                  await api.worktreeMergeAbort(wtConflictDialog.projectId);
+                  setWtConflictLoading(false);
+                  setWtConflictDialog(null);
+                  await refreshProjectBranchStatus(wtConflictDialog.projectId);
+                }}
+                disabled={wtConflictLoading}
+                className="px-3 py-1.5 text-xs rounded border border-chrome text-content-secondary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
+              >
+                {wtConflictLoading ? 'Aborting...' : 'Abort & resolve manually'}
+              </button>
+              <button
+                onClick={async () => {
+                  setWtConflictLoading(true);
+                  try {
+                    const conflictList = wtConflictDialog.conflictFiles.map(f => `  - ${f}`).join('\n');
+                    const prompt = `Resolve the merge conflicts from merging branch \`${wtConflictDialog.worktree.branch}\` into \`${wtConflictDialog.targetBranch}\`.\n\nThe following files have conflicts:\n${conflictList}\n\nPlease resolve all conflicts, stage the resolved files, and complete the merge commit.`;
+                    const job = await api.jobsCreate(wtConflictDialog.projectId, prompt);
+                    addJob(job);
+                  } catch {
+                    // ignore — job creation errors are non-fatal here
+                  }
+                  setWtConflictLoading(false);
+                  setWtConflictDialog(null);
+                }}
+                disabled={wtConflictLoading}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
+              >
+                {wtConflictLoading ? 'Starting...' : 'Let AI resolve'}
               </button>
             </div>
           </div>
