@@ -38,7 +38,7 @@ import { registerTerminalIpc, terminalManager as terminalManagerInstance } from 
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
 import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot } from '../shared/types';
-import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice } from '../shared/types';
+import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import {
   JobStepHistoryTracker,
   buildRollbackTargets,
@@ -1311,12 +1311,15 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const folderPath = result.filePaths[0];
     const isGitRepo = await isGitRepoRoot(folderPath);
-    const project = {
+    const usedColors = new Set(getProjects().map(p => p.color).filter(Boolean));
+    const nextColor = PROJECT_COLORS.slice(1).find(c => !usedColors.has(c.id)); // skip slate (index 0)
+    const project: Project = {
       id: uuidv4(),
       name: path.basename(folderPath),
       path: folderPath,
       addedAt: new Date().toISOString(),
       isGitRepo,
+      ...(nextColor ? { color: nextColor.id } : {}),
     };
 
     addProject(project);
