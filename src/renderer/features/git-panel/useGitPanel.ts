@@ -61,6 +61,7 @@ export function useGitPanel(
   onCommitted?: (result: { deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }) => void,
   onPushed?: () => void,
   onBranchDeleted?: () => void,
+  worktreeId?: string,
 ): GitPanelState & GitPanelActions {
   const api = useElectronAPI();
   const jobs = useKanbanStore((s) => s.jobs);
@@ -146,7 +147,7 @@ export function useGitPanel(
   const refreshFiles = useCallback(async () => {
     setLoadingFiles(true);
     try {
-      const files = await api.gitListChangedFiles(projectId);
+      const files = await api.gitListChangedFiles(projectId, worktreeId);
       setChangedFiles(files);
       setStagedFiles(new Set(files.map((f) => f.path)));
       if (initialLoadRef.current && files.length > 0) {
@@ -158,20 +159,20 @@ export function useGitPanel(
     } finally {
       setLoadingFiles(false);
     }
-  }, [api, projectId]);
+  }, [api, projectId, worktreeId]);
 
   // Load unpushed commits
   const loadUnpushedCommits = useCallback(async () => {
     setLoadingUnpushed(true);
     try {
-      const commits = await api.gitUnpushedCommits(projectId, branch);
+      const commits = await api.gitUnpushedCommits(projectId, branch, worktreeId);
       setUnpushedCommits(commits);
     } catch {
       setUnpushedCommits([]);
     } finally {
       setLoadingUnpushed(false);
     }
-  }, [api, projectId, branch]);
+  }, [api, projectId, branch, worktreeId]);
 
   // Compose phase: fetch files + generate message
   useEffect(() => {
@@ -181,11 +182,11 @@ export function useGitPanel(
 
     setGeneratingMessage(true);
     api
-      .gitGenerateCommitMessage(projectId, branch)
+      .gitGenerateCommitMessage(projectId, branch, worktreeId)
       .then((msg) => setCommitMessage(msg))
       .catch(() => {})
       .finally(() => setGeneratingMessage(false));
-  }, [api, projectId, branch, refreshFiles, phase]);
+  }, [api, projectId, branch, refreshFiles, phase, worktreeId]);
 
   // Push/publish phase: load unpushed commits
   useEffect(() => {
@@ -213,7 +214,7 @@ export function useGitPanel(
 
       inFlightDiffsRef.current.add(file.path);
       api
-        .gitDiffFile(projectId, file.path, file.status === 'untracked')
+        .gitDiffFile(projectId, file.path, file.status === 'untracked', worktreeId)
         .then((diff) => {
           setAllDiffs((prev) => {
             const next = new Map(prev);
@@ -226,7 +227,7 @@ export function useGitPanel(
           inFlightDiffsRef.current.delete(file.path);
         });
     },
-    [api, projectId],
+    [api, projectId, worktreeId],
   );
 
   // Prune stale diffs when changedFiles changes & eagerly fetch initial batch
@@ -287,19 +288,19 @@ export function useGitPanel(
   const regenerateMessage = useCallback(async () => {
     setGeneratingMessage(true);
     try {
-      const msg = await api.gitGenerateCommitMessage(projectId, branch);
+      const msg = await api.gitGenerateCommitMessage(projectId, branch, worktreeId);
       setCommitMessage(msg);
     } catch {
       // User can write their own
     } finally {
       setGeneratingMessage(false);
     }
-  }, [api, projectId, branch]);
+  }, [api, projectId, branch, worktreeId]);
 
   const discardFile = useCallback(
     async (filePath: string, isUntracked: boolean) => {
       try {
-        const result = await api.gitDiscardFile(projectId, filePath, isUntracked);
+        const result = await api.gitDiscardFile(projectId, filePath, isUntracked, worktreeId);
         if (!result.success) {
           setCommitError(`Failed to discard ${filePath}: ${result.error}`);
           return;
@@ -315,12 +316,12 @@ export function useGitPanel(
         setCommitError(`Failed to discard ${filePath}`);
       }
     },
-    [api, projectId, refreshFiles],
+    [api, projectId, refreshFiles, worktreeId],
   );
 
   const discardAll = useCallback(async () => {
     try {
-      const result = await api.gitDiscardAll(projectId);
+      const result = await api.gitDiscardAll(projectId, worktreeId);
       if (!result.success) {
         setCommitError(`Failed to discard all changes: ${result.error}`);
         return;
@@ -331,7 +332,7 @@ export function useGitPanel(
     } catch {
       setCommitError('Failed to discard all changes');
     }
-  }, [api, projectId, refreshFiles]);
+  }, [api, projectId, refreshFiles, worktreeId]);
 
   const commit = useCallback(async () => {
     if (hasRunningDevJobs) return;
@@ -340,7 +341,7 @@ export function useGitPanel(
     setCommitError(null);
 
     const files = Array.from(stagedFiles);
-    const result = await api.gitCommit(projectId, commitMessage.trim(), branch, files);
+    const result = await api.gitCommit(projectId, commitMessage.trim(), branch, files, worktreeId);
 
     if (!result.success) {
       setCommitError(result.error || 'Commit failed');
@@ -368,7 +369,7 @@ export function useGitPanel(
         onClose();
       }
     }
-  }, [api, projectId, branch, commitMessage, stagedFiles, onClose, onCommitted]);
+  }, [api, projectId, branch, commitMessage, stagedFiles, onClose, onCommitted, worktreeId]);
 
   const push = useCallback(async () => {
     setPushing(true);
@@ -381,7 +382,7 @@ export function useGitPanel(
     }
     onPushed?.();
     onClose();
-  }, [api, projectId, branch, onClose, onPushed]);
+  }, [api, projectId, branch, onClose, onPushed, worktreeId]);
 
   const deleteBranch = useCallback(async () => {
     setDeleting(true);

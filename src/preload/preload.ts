@@ -11,8 +11,8 @@ const api: ElectronAPI = {
   projectsReorder: (orderedIds) => ipcRenderer.invoke('projects:reorder', orderedIds),
   projectsSetDefaultBranch: (id, branch) => ipcRenderer.invoke('projects:set-default-branch', id, branch),
   projectsSetColor: (id, color) => ipcRenderer.invoke('projects:set-color', id, color),
-  projectsOpenInEditor: (id, branch) => ipcRenderer.invoke('projects:open-in-editor', id, branch),
-  projectsOpenFolder: (id) => ipcRenderer.invoke('projects:open-folder', id),
+  projectsOpenInEditor: (id, branch, worktreeId) => ipcRenderer.invoke('projects:open-in-editor', id, branch, worktreeId),
+  projectsOpenFolder: (id, worktreeId) => ipcRenderer.invoke('projects:open-folder', id, worktreeId),
 
   // Git
   gitListBranches: (projectId) => ipcRenderer.invoke('git:list-branches', projectId),
@@ -21,18 +21,25 @@ const api: ElectronAPI = {
   gitPush: (projectId, branch) => ipcRenderer.invoke('git:push', projectId, branch),
   gitDeleteBranch: (projectId, branch) => ipcRenderer.invoke('git:delete-branch', projectId, branch),
   gitCreateBranch: (projectId, newBranch, baseBranch) => ipcRenderer.invoke('git:create-branch', projectId, newBranch, baseBranch),
-  gitCommit: (projectId, message, branch, files) => ipcRenderer.invoke('git:commit', projectId, message, branch, files),
-  gitGenerateCommitMessage: (projectId, branch) => ipcRenderer.invoke('git:generate-commit-message', projectId, branch),
+  gitCommit: (projectId, message, branch, files, worktreeId) => ipcRenderer.invoke('git:commit', projectId, message, branch, files, worktreeId),
+  gitGenerateCommitMessage: (projectId, branch, worktreeId) => ipcRenderer.invoke('git:generate-commit-message', projectId, branch, worktreeId),
   gitLog: (projectId: string, page?: number, branch?: string) => ipcRenderer.invoke('git:log', projectId, page, branch),
-  gitListChangedFiles: (projectId) => ipcRenderer.invoke('git:list-changed-files', projectId),
-  gitDiffFile: (projectId, filePath, isUntracked) => ipcRenderer.invoke('git:diff-file', projectId, filePath, isUntracked),
-  gitDiscardFile: (projectId, filePath, isUntracked) => ipcRenderer.invoke('git:discard-file', projectId, filePath, isUntracked),
-  gitDiscardAll: (projectId) => ipcRenderer.invoke('git:discard-all', projectId),
-  gitUnpushedCommits: (projectId, branch) => ipcRenderer.invoke('git:unpushed-commits', projectId, branch),
+  gitListChangedFiles: (projectId, worktreeId) => ipcRenderer.invoke('git:list-changed-files', projectId, worktreeId),
+  gitDiffFile: (projectId, filePath, isUntracked, worktreeId) => ipcRenderer.invoke('git:diff-file', projectId, filePath, isUntracked, worktreeId),
+  gitDiscardFile: (projectId, filePath, isUntracked, worktreeId) => ipcRenderer.invoke('git:discard-file', projectId, filePath, isUntracked, worktreeId),
+  gitDiscardAll: (projectId, worktreeId) => ipcRenderer.invoke('git:discard-all', projectId, worktreeId),
+  gitUnpushedCommits: (projectId, branch, worktreeId) => ipcRenderer.invoke('git:unpushed-commits', projectId, branch, worktreeId),
+
+  // Worktrees
+  worktreeList: (projectId) => ipcRenderer.invoke('worktree:list', projectId),
+  worktreeCreate: (projectId, branch, createNewBranch, baseBranch) => ipcRenderer.invoke('worktree:create', projectId, branch, createNewBranch, baseBranch),
+  worktreeRemove: (projectId, worktreeId) => ipcRenderer.invoke('worktree:remove', projectId, worktreeId),
+  worktreeMerge: (projectId, worktreeId, targetBranch, deleteAfterMerge) => ipcRenderer.invoke('worktree:merge', projectId, worktreeId, targetBranch, deleteAfterMerge),
+  worktreeSync: (projectId) => ipcRenderer.invoke('worktree:sync', projectId),
 
   // Jobs
   jobsList: () => ipcRenderer.invoke('jobs:list'),
-  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort),
+  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
   jobsDelete: (jobId, options) => ipcRenderer.invoke('jobs:delete', jobId, options),
   jobsArchive: (jobId) => ipcRenderer.invoke('jobs:archive', jobId),
@@ -41,7 +48,7 @@ const api: ElectronAPI = {
   jobsRespond: (jobId, response) => ipcRenderer.invoke('jobs:respond', jobId, response),
   jobsSteer: (jobId, message, images) => ipcRenderer.invoke('jobs:steer', jobId, message, images),
   jobsUpdateDrafts: (jobId, patch, version) => ipcRenderer.invoke('jobs:update-drafts', jobId, patch, version),
-  jobsAcceptPlan: (jobId) => ipcRenderer.invoke('jobs:accept-plan', jobId),
+  jobsAcceptPlan: (jobId, overrides) => ipcRenderer.invoke('jobs:accept-plan', jobId, overrides),
   jobsEditPlan: (jobId, feedback, images) => ipcRenderer.invoke('jobs:edit-plan', jobId, feedback, images),
   jobsGetDiff: (jobId) => ipcRenderer.invoke('jobs:get-diff', jobId),
   jobsRejectJob: (jobId, snapshotIndex) => ipcRenderer.invoke('jobs:reject-job', jobId, snapshotIndex),
@@ -53,7 +60,7 @@ const api: ElectronAPI = {
   jobsRewindMessages: (jobId) => ipcRenderer.invoke('jobs:rewind-messages', jobId),
 
   // Files
-  filesList: (projectId) => ipcRenderer.invoke('files:list', projectId),
+  filesList: (projectId, worktreeId) => ipcRenderer.invoke('files:list', projectId, worktreeId),
   filesOpenInEditor: (projectId, filePath) => ipcRenderer.invoke('files:open-in-editor', projectId, filePath),
 
   // CLI Health
@@ -91,9 +98,9 @@ const api: ElectronAPI = {
   },
 
   // CLAUDE.md
-  claudeMdRead: (projectId) => ipcRenderer.invoke('claudemd:read', projectId),
-  claudeMdInit: (projectId) => ipcRenderer.invoke('claudemd:init', projectId),
-  claudeMdWrite: (projectId, content) => ipcRenderer.invoke('claudemd:write', projectId, content),
+  claudeMdRead: (projectId, worktreeId) => ipcRenderer.invoke('claudemd:read', projectId, worktreeId),
+  claudeMdInit: (projectId, worktreeId) => ipcRenderer.invoke('claudemd:init', projectId, worktreeId),
+  claudeMdWrite: (projectId, content, worktreeId) => ipcRenderer.invoke('claudemd:write', projectId, content, worktreeId),
 
   // Skills
   skillsList: (projectId?) => ipcRenderer.invoke('skills:list', projectId),
@@ -115,7 +122,7 @@ const api: ElectronAPI = {
   },
 
   // Terminal
-  terminalCreate: (projectId, terminalId) => ipcRenderer.invoke('terminal:create', { projectId, terminalId }),
+  terminalCreate: (projectId, terminalId, worktreeId) => ipcRenderer.invoke('terminal:create', { projectId, terminalId, worktreeId }),
   terminalWrite: (terminalId, data) => ipcRenderer.invoke('terminal:write', { terminalId, data }),
   terminalResize: (terminalId, cols, rows) => ipcRenderer.invoke('terminal:resize', { terminalId, cols, rows }),
   terminalKill: (terminalId) => ipcRenderer.invoke('terminal:kill', { terminalId }),
@@ -219,6 +226,11 @@ const api: ElectronAPI = {
     const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
     ipcRenderer.on('jobs:auto-archived', handler);
     return () => ipcRenderer.removeListener('jobs:auto-archived', handler);
+  },
+  onProjectUpdated: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
+    ipcRenderer.on('project:updated', handler);
+    return () => ipcRenderer.removeListener('project:updated', handler);
   },
 };
 

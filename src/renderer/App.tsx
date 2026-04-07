@@ -43,6 +43,7 @@ export default function App() {
   const setShowWhatsNew = useKanbanStore((s) => s.setShowWhatsNew);
   const projects = useKanbanStore((s) => s.projects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const selectProject = useKanbanStore((s) => s.selectProject);
   const toggleTerminalForProject = useKanbanStore((s) => s.toggleTerminalForProject);
   const setShowAddTerminal = useKanbanStore((s) => s.setShowAddTerminal);
@@ -66,9 +67,10 @@ export default function App() {
   const projectColor = selectedProject ? getProjectColor(selectedProject.color) : null;
 
   const archivedCount = useMemo(() => {
-    const filtered = selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs;
+    let filtered = selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs;
+    if (selectedWorktreeId) filtered = filtered.filter((j) => j.worktreeId === selectedWorktreeId);
     return filtered.filter((j) => !!j.archivedAt).length;
-  }, [jobs, selectedProjectId]);
+  }, [jobs, selectedProjectId, selectedWorktreeId]);
 
   // Check CLI health on mount
   useEffect(() => {

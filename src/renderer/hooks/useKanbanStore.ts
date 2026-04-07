@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Project, Job, OutputEntry, RawMessage, PendingQuestion, AppSettings, CliHealthStatus, ModelOption, TerminalTab, TerminalSplit } from '../types/index';
+import type { Project, Worktree, Job, OutputEntry, RawMessage, PendingQuestion, AppSettings, CliHealthStatus, ModelOption, TerminalTab, TerminalSplit } from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
 
@@ -10,6 +10,8 @@ interface KanbanState {
   jobs: Job[];
   selectedJobId: string | null;
   selectedProjectId: string | null;
+  selectedWorktreeId: string | null;
+  expandedProjectIds: Set<string>;
   showNewJobDialog: boolean;
   showSettings: boolean;
   showSkillsPanel: boolean;
@@ -56,6 +58,11 @@ interface KanbanState {
 
   selectJob: (id: string | null) => void;
   selectProject: (id: string | null) => void;
+  selectWorktree: (projectId: string, worktreeId: string | null) => void;
+  toggleProjectExpanded: (projectId: string) => void;
+  updateProject: (project: Project) => void;
+  addWorktreeToProject: (projectId: string, worktree: Worktree) => void;
+  removeWorktreeFromProject: (projectId: string, worktreeId: string) => void;
   setShowNewJobDialog: (show: boolean) => void;
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
@@ -195,6 +202,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   jobs: [],
   selectedJobId: null,
   selectedProjectId: null,
+  selectedWorktreeId: null,
+  expandedProjectIds: new Set<string>(),
   showNewJobDialog: false,
   showSettings: false,
   showSkillsPanel: false,
@@ -325,7 +334,36 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   })),
 
   selectJob: (id) => set({ selectedJobId: id }),
-  selectProject: (id) => set((s) => ({ selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null })),
+  selectProject: (id) => set((s) => {
+    // If a worktree of this project is selected, clear the worktree filter but keep the project selected
+    if (s.selectedProjectId === id && s.selectedWorktreeId) {
+      return { selectedWorktreeId: null, selectedJobId: null };
+    }
+    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null };
+  }),
+  selectWorktree: (projectId, worktreeId) => set({ selectedProjectId: projectId, selectedWorktreeId: worktreeId, selectedJobId: null }),
+  toggleProjectExpanded: (projectId) => set((s) => {
+    const next = new Set(s.expandedProjectIds);
+    if (next.has(projectId)) next.delete(projectId); else next.add(projectId);
+    return { expandedProjectIds: next };
+  }),
+  updateProject: (project) => set((s) => ({
+    projects: s.projects.map(p => p.id === project.id ? project : p),
+  })),
+  addWorktreeToProject: (projectId, worktree) => set((s) => ({
+    projects: s.projects.map(p => {
+      if (p.id !== projectId) return p;
+      return { ...p, worktrees: [...(p.worktrees || []), worktree] };
+    }),
+  })),
+  removeWorktreeFromProject: (projectId, worktreeId) => set((s) => ({
+    projects: s.projects.map(p => {
+      if (p.id !== projectId) return p;
+      const wts = (p.worktrees || []).filter(w => w.id !== worktreeId);
+      return { ...p, worktrees: wts.length > 0 ? wts : undefined };
+    }),
+    selectedWorktreeId: s.selectedWorktreeId === worktreeId ? null : s.selectedWorktreeId,
+  })),
   setShowNewJobDialog: (show) => set({ showNewJobDialog: show }),
   setShowSettings: (show) => set({ showSettings: show }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
@@ -685,6 +723,10 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       set((s) => ({
         jobs: s.jobs.map(j => jobIds.includes(j.id) ? { ...j, archivedAt: now } : j),
       }));
+    });
+
+    api.onProjectUpdated((project) => {
+      get().updateProject(project);
     });
   },
 }));

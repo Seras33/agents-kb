@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { JobCard } from './JobCard';
 import { StageIcon } from './StageIcon';
@@ -11,9 +12,32 @@ interface KanbanColumnProps {
 
 export function KanbanColumn({ column, label, jobs }: KanbanColumnProps) {
   const selectJob = useKanbanStore((s) => s.selectJob);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const isDevelopmentColumn = column === 'development';
 
   const handleEmptyClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) selectJob(null);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const jobId = e.dataTransfer.getData('text/plain');
+    if (jobId) {
+      await window.api.jobsAcceptPlan(jobId);
+    }
   };
 
   return (
@@ -30,13 +54,21 @@ export function KanbanColumn({ column, label, jobs }: KanbanColumnProps) {
       </div>
 
       {/* Cards */}
-      <div className="flex-1 overflow-y-auto space-y-2 px-1 pt-1 pb-4" onClick={handleEmptyClick}>
+      <div
+        className={`flex-1 overflow-y-auto space-y-2 px-1 pt-1 pb-4 rounded-lg transition-colors ${
+          isDragOver ? 'ring-2 ring-interactive-focus ring-inset bg-surface-tertiary/30' : ''
+        }`}
+        onClick={handleEmptyClick}
+        onDragOver={isDevelopmentColumn ? handleDragOver : undefined}
+        onDragLeave={isDevelopmentColumn ? handleDragLeave : undefined}
+        onDrop={isDevelopmentColumn ? handleDrop : undefined}
+      >
         {jobs.map((job) => (
           <JobCard key={job.id} job={job} />
         ))}
         {jobs.length === 0 && (
           <div className="text-xs text-content-tertiary text-center py-8">
-            No jobs
+            {isDragOver ? 'Drop to start development' : 'No jobs'}
           </div>
         )}
       </div>

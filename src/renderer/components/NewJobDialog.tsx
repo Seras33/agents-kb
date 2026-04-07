@@ -17,8 +17,10 @@ export function NewJobDialog() {
   const addJob = useKanbanStore((s) => s.addJob);
   const setShowNewJobDialog = useKanbanStore((s) => s.setShowNewJobDialog);
   const filteredProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const storeWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
+  const addWorktreeToProject = useKanbanStore((s) => s.addWorktreeToProject);
   const api = useElectronAPI();
 
   const [selectedProjectId, setSelectedProjectId] = useState(filteredProjectId || projects[0]?.id || '');
@@ -31,8 +33,13 @@ export function NewJobDialog() {
   const [selectedBranch, setSelectedBranch] = useState('');
   const [loadingBranches, setLoadingBranches] = useState(false);
   const [isCreatingBranch, setIsCreatingBranch] = useState(false);
+  const [isCreatingWorktree, setIsCreatingWorktree] = useState(false);
   const [newBranchName, setNewBranchName] = useState('');
   const [branchError, setBranchError] = useState('');
+  // Map of branch name → worktreeId (branches that have an existing worktree)
+  const [worktreeBranches, setWorktreeBranches] = useState<Record<string, string>>({});
+  // The worktreeId to use for the job (auto-set when selecting a worktree branch)
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | undefined>(storeWorktreeId ?? undefined);
   const [selectedModel, setSelectedModel] = useState<ModelChoice>(settings.defaultModel);
   const [selectedThinkingMode, setSelectedThinkingMode] = useState<ThinkingMode>(settings.defaultThinkingMode);
   const [selectedEffort, setSelectedEffort] = useState<EffortLevel | undefined>(settings.defaultEffort);
@@ -49,6 +56,7 @@ export function NewJobDialog() {
   const togglePlan = useCallback(() => setSkipPlanning((v) => !v), []);
 
   const CREATE_BRANCH_VALUE = '__create_new__';
+  const CREATE_WORKTREE_VALUE = '__create_worktree__';
 
   const newBranchInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,6 +83,8 @@ export function NewJobDialog() {
       setBranches([]);
       setCurrentBranch('');
       setSelectedBranch('');
+      setWorktreeBranches({});
+      setSelectedWorktreeId(undefined);
       return;
     }
     let cancelled = false;
@@ -86,20 +96,37 @@ export function NewJobDialog() {
         setBranches([]);
         setCurrentBranch('');
         setSelectedBranch('');
+        setWorktreeBranches({});
         return;
       }
       setBranches(result.branches);
       setCurrentBranch(result.current);
+      setWorktreeBranches(result.worktreeBranches || {});
+
+      // If a worktree was selected in sidebar, pre-select its branch
       const project = projects.find((p) => p.id === selectedProjectId);
+      if (storeWorktreeId && project?.worktrees) {
+        const wt = project.worktrees.find(w => w.id === storeWorktreeId);
+        if (wt && result.branches.includes(wt.branch)) {
+          setSelectedBranch(wt.branch);
+          setSelectedWorktreeId(wt.id);
+          return;
+        }
+      }
+
       const defaultBranch = project?.defaultBranch;
       if (defaultBranch && result.branches.includes(defaultBranch)) {
         setSelectedBranch(defaultBranch);
       } else {
         setSelectedBranch(result.current);
       }
+      // Auto-set worktreeId if the default/current branch has a worktree
+      const branchToCheck = defaultBranch && result.branches.includes(defaultBranch) ? defaultBranch : result.current;
+      const wtBranches = result.worktreeBranches || {};
+      setSelectedWorktreeId(wtBranches[branchToCheck] || undefined);
     });
     return () => { cancelled = true; };
-  }, [selectedProjectId, api, projects]);
+  }, [selectedProjectId, api, projects, storeWorktreeId]);
 
   useShortcut('togglePlan', togglePlan, { ref: dialogRef });
 
@@ -110,7 +137,34 @@ export function NewJobDialog() {
     setBranchError('');
     try {
       let branchToUse: string | undefined;
-      if (isCreatingBranch && newBranchName.trim()) {
+      let worktreeIdToUse: string | undefined = selectedWorktreeId;
+
+      if (isCreatingWorktree && newBranchName.trim()) {
+        const validationError = validateBranchName(newBranchName.trim());
+        if (validationError) {
+          setBranchError(validationError);
+          setSubmitting(false);
+          return;
+        }
+        // Check if branch already exists
+        const branchExists = branches.includes(newBranchName.trim());
+        const result = await api.worktreeCreate(
+          selectedProjectId,
+          newBranchName.trim(),
+          !branchExists,
+          !branchExists ? selectedBranch : undefined,
+        );
+        if (!result.success) {
+          setError(result.error || 'Failed to create worktree');
+          setSubmitting(false);
+          return;
+        }
+        branchToUse = newBranchName.trim();
+        worktreeIdToUse = result.worktree?.id;
+        if (result.worktree) {
+          addWorktreeToProject(selectedProjectId, result.worktree);
+        }
+      } else if (isCreatingBranch && newBranchName.trim()) {
         const validationError = validateBranchName(newBranchName.trim());
         if (validationError) {
           setBranchError(validationError);
@@ -124,6 +178,7 @@ export function NewJobDialog() {
           return;
         }
         branchToUse = newBranchName.trim();
+        worktreeIdToUse = undefined;
       } else {
         branchToUse = branches.length > 0 ? selectedBranch : undefined;
       }
@@ -140,6 +195,7 @@ export function NewJobDialog() {
         modelToUse,
         thinkingModeToUse,
         effortToUse,
+        worktreeIdToUse,
       );
       addJob(job);
       setShowNewJobDialog(false);
@@ -218,7 +274,7 @@ export function NewJobDialog() {
                   <circle cx="12" cy="5" r="2" />
                   <path d="M12 7c0 3-2 4-6 6" />
                 </svg>
-                {isCreatingBranch ? 'New Branch' : 'Branch'}
+                {isCreatingWorktree ? 'New Worktree' : isCreatingBranch ? 'New Branch' : 'Branch'}
                 <span className="ml-auto"><Kbd shortcutId="focusBranch" /></span>
               </label>
 
@@ -226,18 +282,30 @@ export function NewJobDialog() {
               <div className="relative">
                 <select
                   ref={branchSelectRef}
-                  value={isCreatingBranch ? CREATE_BRANCH_VALUE : selectedBranch}
+                  value={isCreatingBranch ? CREATE_BRANCH_VALUE : isCreatingWorktree ? CREATE_WORKTREE_VALUE : selectedBranch}
                   onChange={(e) => {
                     if (e.target.value === CREATE_BRANCH_VALUE) {
                       setIsCreatingBranch(true);
+                      setIsCreatingWorktree(false);
                       setBranchError('');
                       setNewBranchName('');
+                      setSelectedWorktreeId(undefined);
+                      requestAnimationFrame(() => newBranchInputRef.current?.focus());
+                    } else if (e.target.value === CREATE_WORKTREE_VALUE) {
+                      setIsCreatingWorktree(true);
+                      setIsCreatingBranch(false);
+                      setBranchError('');
+                      setNewBranchName('');
+                      setSelectedWorktreeId(undefined);
                       requestAnimationFrame(() => newBranchInputRef.current?.focus());
                     } else {
                       setIsCreatingBranch(false);
+                      setIsCreatingWorktree(false);
                       setSelectedBranch(e.target.value);
                       setNewBranchName('');
                       setBranchError('');
+                      // Auto-route to worktree if the branch has one
+                      setSelectedWorktreeId(worktreeBranches[e.target.value] || undefined);
                     }
                   }}
                   disabled={loadingBranches}
@@ -247,6 +315,7 @@ export function NewJobDialog() {
                     const suffixes: string[] = [];
                     if (b === currentBranch) suffixes.push('current');
                     if (b === selectedProject?.defaultBranch) suffixes.push('default');
+                    if (worktreeBranches[b]) suffixes.push('worktree');
                     const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
                     return (
                       <option key={b} value={b}>
@@ -255,14 +324,15 @@ export function NewJobDialog() {
                     );
                   })}
                   <option value={CREATE_BRANCH_VALUE}>+ Create new branch...</option>
+                  <option value={CREATE_WORKTREE_VALUE}>+ Create worktree...</option>
                 </select>
                 <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 6l4 4 4-4" />
                 </svg>
               </div>
 
-              {/* New branch fields — revealed when "Create new branch" is selected */}
-              {isCreatingBranch && (
+              {/* New branch/worktree fields — revealed when "Create new branch" or "Create worktree" is selected */}
+              {(isCreatingBranch || isCreatingWorktree) && (
                 <div className="mt-2 space-y-2">
                   <Input
                     ref={newBranchInputRef}

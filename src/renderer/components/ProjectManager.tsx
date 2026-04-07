@@ -5,7 +5,7 @@ import { useElectronAPI } from '../hooks/useElectronAPI';
 import { ClaudeMdEditor } from './ClaudeMdEditor';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
-import type { KanbanColumn, Project } from '../types/index';
+import type { KanbanColumn, Project, Worktree } from '../types/index';
 import { PROJECT_COLORS, getProjectColor } from '../types/index';
 import { GitHistoryPanel } from '../features/git-history';
 import { GitPanel } from '../features/git-panel';
@@ -18,6 +18,7 @@ interface BranchStatus {
   ahead: number;
   dirtyFiles: number;
   hasUpstream: boolean;
+  worktreeId?: string;
 }
 
 const BRANCH_STATUS_POLL_MS = 15000;
@@ -423,7 +424,11 @@ export function ProjectManager() {
   const renameProject = useKanbanStore((s) => s.renameProject);
   const reorderProjects = useKanbanStore((s) => s.reorderProjects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const selectProject = useKanbanStore((s) => s.selectProject);
+  const selectWorktree = useKanbanStore((s) => s.selectWorktree);
+  const expandedProjectIds = useKanbanStore((s) => s.expandedProjectIds);
+  const toggleProjectExpanded = useKanbanStore((s) => s.toggleProjectExpanded);
   const setProjectDefaultBranch = useKanbanStore((s) => s.setProjectDefaultBranch);
   const setProjectColor = useKanbanStore((s) => s.setProjectColor);
   const api = useElectronAPI();
@@ -441,7 +446,26 @@ export function ProjectManager() {
     branch: string;
     isDirty: boolean;
     hasUpstream: boolean;
+    worktreeId?: string;
   } | null>(null);
+  const [wtMenu, setWtMenu] = useState<{
+    projectId: string;
+    worktree: Worktree;
+    x: number;
+    y: number;
+    hasUpstream: boolean;
+    isDirty: boolean;
+  } | null>(null);
+  const [wtActionLoading, setWtActionLoading] = useState<string | null>(null);
+  const [wtMergeDialog, setWtMergeDialog] = useState<{
+    projectId: string;
+    worktree: Worktree;
+    branches: string[];
+    targetBranch: string;
+    deleteAfterMerge: boolean;
+  } | null>(null);
+  const [wtMergeLoading, setWtMergeLoading] = useState(false);
+  const [wtMergeError, setWtMergeError] = useState<string | null>(null);
   const previousStatusesRef = useRef<Map<string, string>>(new Map());
 
   const gitProjects = useMemo(
@@ -724,16 +748,34 @@ export function ProjectManager() {
           </p>
         )}
         {projects.map((project) => {
-          const isSelected = selectedProjectId === project.id;
+          const isSelected = selectedProjectId === project.id && !selectedWorktreeId;
           const isDragOver = dragOverId === project.id && draggedId.current !== project.id;
           const stats = projectStats.get(project.id);
           const totalJobs = stats ? stats.counts.planning + stats.counts.development + stats.counts.done : 0;
           const isDetailOpen = detailProjectId === project.id;
-          const branches = (branchStatuses.get(project.id) || []).filter((b) => b.isCurrent);
+          const allBranchStatuses = branchStatuses.get(project.id) || [];
+          const mainBranches = allBranchStatuses.filter((b) => b.isCurrent && !b.worktreeId);
           const projectColor = getProjectColor(project.color);
+          const hasWorktrees = (project.worktrees?.length ?? 0) > 0;
+          const isExpanded = expandedProjectIds.has(project.id);
+
+          // Compute worktree-specific job counts
+          const worktreeJobCounts = new Map<string, Record<KanbanColumn, number>>();
+          if (hasWorktrees) {
+            for (const wt of project.worktrees!) {
+              const counts: Record<KanbanColumn, number> = { planning: 0, development: 0, done: 0 };
+              for (const j of jobs) {
+                if (j.projectId === project.id && j.worktreeId === wt.id && !j.archivedAt) {
+                  counts[j.column]++;
+                }
+              }
+              worktreeJobCounts.set(wt.id, counts);
+            }
+          }
+
           return (
+            <div key={project.id}>
             <div
-              key={project.id}
               draggable
               onDragStart={(e) => handleDragStart(e, project.id)}
               onDragEnd={handleDragEnd}
@@ -750,6 +792,19 @@ export function ProjectManager() {
             >
               {/* Primary row: name + actions + notification */}
               <div className="flex items-center gap-1.5 min-w-0">
+                {hasWorktrees && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleProjectExpanded(project.id); }}
+                    className="p-1 -m-1 shrink-0 text-content-tertiary hover:text-content-secondary transition-colors"
+                    title={isExpanded ? 'Collapse worktrees' : 'Expand worktrees'}
+                  >
+                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                      className={`transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                    >
+                      <path d="M6 4l4 4-4 4" />
+                    </svg>
+                  </button>
+                )}
                 <span
                   className="inline-block w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: projectColor }}
@@ -799,9 +854,9 @@ export function ProjectManager() {
               </div>
 
               {/* Metadata row: branch badge + job counters */}
-              {(branches.length > 0 || totalJobs > 0) && (
+              {(mainBranches.length > 0 || totalJobs > 0) && (
                 <div className="flex items-center gap-1.5 mt-0.5 pl-[18px] min-w-0">
-                  {branches.map((b) => {
+                  {mainBranches.map((b) => {
                     const isUnpublished = !b.hasUpstream;
                     const canPush = b.ahead > 0 || isUnpublished;
                     const isActionable = canPush || b.dirtyFiles > 0;
@@ -844,7 +899,7 @@ export function ProjectManager() {
                       </button>
                     );
                   })}
-                  {branches.length > 0 && totalJobs > 0 && (
+                  {mainBranches.length > 0 && totalJobs > 0 && (
                     <span className="text-content-tertiary/40 text-[8px] leading-none select-none">·</span>
                   )}
                   {totalJobs > 0 && COLUMN_ORDER.map((col) => {
@@ -859,6 +914,120 @@ export function ProjectManager() {
                   })}
                 </div>
               )}
+            </div>
+
+            {/* Worktree child nodes */}
+            {hasWorktrees && isExpanded && project.worktrees!.map((wt) => {
+              const isWtSelected = selectedProjectId === project.id && selectedWorktreeId === wt.id;
+              const wtBranchStatus = allBranchStatuses.find((b) => b.worktreeId === wt.id);
+              const wtCounts = worktreeJobCounts.get(wt.id);
+              const wtTotalJobs = wtCounts ? wtCounts.planning + wtCounts.development + wtCounts.done : 0;
+              const wtDirty = wtBranchStatus?.dirtyFiles ?? 0;
+              const wtAhead = wtBranchStatus?.ahead ?? 0;
+              const wtHasUpstream = wtBranchStatus?.hasUpstream ?? true;
+              const isWtActionable = wtDirty > 0 || wtAhead > 0 || !wtHasUpstream;
+
+              return (
+                <div
+                  key={wt.id}
+                  onClick={(e) => { e.stopPropagation(); selectWorktree(project.id, wt.id); }}
+                  style={isWtSelected ? { backgroundColor: projectColor + '0F' } : undefined}
+                  className={`group/wt rounded-md cursor-pointer transition-all duration-150 pl-6 pr-2 py-1 ml-2 ${isWtSelected ? '' : 'hover:bg-surface-tertiary/60'}`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {/* Branch icon */}
+                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+                      <line x1="6" y1="3" x2="6" y2="13" />
+                      <circle cx="6" cy="3" r="1.5" />
+                      <circle cx="12" cy="5" r="1.5" />
+                      <path d="M12 6.5c0 2.5-2 3.5-6 5.5" />
+                    </svg>
+                    <span className={`text-[12px] truncate min-w-0 flex-1 transition-colors ${isWtSelected ? 'text-content-primary font-medium' : 'text-content-secondary'}`}>
+                      {wt.label || wt.branch}
+                    </span>
+                    {/* Open in editor button */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        api.projectsOpenInEditor(project.id, undefined, wt.id);
+                      }}
+                      className="p-0.5 rounded opacity-0 group-hover/wt:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-all shrink-0"
+                      title="Open in editor"
+                    >
+                      <svg width="10" height="10" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 7.5V12a1 1 0 01-1 1H2a1 1 0 01-1-1V3a1 1 0 011-1h4.5" />
+                        <path d="M8 1h5v5" />
+                        <path d="M13 1L6 8" />
+                      </svg>
+                    </button>
+                    {/* Worktree actions menu */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        setWtMenu({
+                          projectId: project.id,
+                          worktree: wt,
+                          x: rect.right,
+                          y: rect.bottom + 4,
+                          hasUpstream: wtHasUpstream,
+                          isDirty: wtDirty > 0,
+                        });
+                      }}
+                      className="p-0.5 rounded opacity-0 group-hover/wt:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-all shrink-0"
+                      title="Worktree actions"
+                    >
+                      <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                        <circle cx="8" cy="3" r="1.5" />
+                        <circle cx="8" cy="8" r="1.5" />
+                        <circle cx="8" cy="13" r="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                  {/* Worktree metadata row */}
+                  {(isWtActionable || wtTotalJobs > 0) && (
+                    <div className="flex items-center gap-1.5 mt-0.5 pl-[16px] min-w-0">
+                      {isWtActionable && (
+                        <button
+                          onClick={(e: React.MouseEvent) => {
+                            e.stopPropagation();
+                            setGitPanel({
+                              projectId: project.id,
+                              branch: wt.branch,
+                              isDirty: wtDirty > 0,
+                              hasUpstream: wtHasUpstream,
+                              worktreeId: wt.id,
+                            });
+                          }}
+                          className={`inline-flex items-center gap-0.5 px-1 py-px rounded text-[10px] font-medium leading-tight transition-colors ${(wtAhead > 0 || !wtHasUpstream)
+                            ? 'bg-column-development/10 text-column-development hover:bg-column-development/20 cursor-pointer'
+                            : 'bg-semantic-warning/10 text-semantic-warning hover:bg-semantic-warning/20 cursor-pointer'
+                          }`}
+                          title={`${wt.branch}${wtDirty > 0 ? ` · ${wtDirty} uncommitted` : ''}${wtAhead > 0 ? ` · ${wtAhead} to push` : ''}`}
+                        >
+                          {wtDirty > 0 && <span className="tabular-nums">±{wtDirty}</span>}
+                          {wtAhead > 0 && <span className="tabular-nums">{wtAhead}&#8593;</span>}
+                          {!wtHasUpstream && wtDirty === 0 && wtAhead === 0 && <span>unpublished</span>}
+                        </button>
+                      )}
+                      {isWtActionable && wtTotalJobs > 0 && (
+                        <span className="text-content-tertiary/40 text-[8px] leading-none select-none">·</span>
+                      )}
+                      {wtTotalJobs > 0 && COLUMN_ORDER.map((col) => {
+                        const count = wtCounts![col];
+                        if (count === 0) return null;
+                        return (
+                          <span key={col} className="flex items-center gap-0.5">
+                            <StageIcon stage={col} size={9} className="shrink-0 text-content-tertiary" />
+                            <span className="text-[10px] tabular-nums text-content-tertiary leading-none">{count}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             </div>
           );
         })}
@@ -924,6 +1093,7 @@ export function ProjectManager() {
             projectColor={getProjectColor(project.color)}
             isDirty={gitPanel.isDirty}
             hasUpstream={gitPanel.hasUpstream}
+            worktreeId={gitPanel.worktreeId}
             onClose={() => setGitPanel(null)}
             onCommitted={handleGitPanelCommitted}
             onPushed={handleGitPanelPushed}
@@ -995,6 +1165,169 @@ export function ProjectManager() {
           document.body,
         );
       })()}
+
+      {/* Worktree action menu dropdown */}
+      {wtMenu && createPortal(
+        <div className="fixed inset-0 z-[120]" onClick={() => setWtMenu(null)}>
+          <div
+            className="absolute rounded-lg border border-chrome/50 bg-surface-elevated shadow-xl py-1 min-w-[160px] animate-[dialogIn_100ms_ease-out]"
+            style={{ left: Math.min(wtMenu.x, window.innerWidth - 180), top: wtMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Publish */}
+            {!wtMenu.hasUpstream && (
+              <button
+                disabled={wtActionLoading === wtMenu.worktree.id}
+                onClick={async () => {
+                  const { projectId, worktree } = wtMenu;
+                  setWtMenu(null);
+                  setWtActionLoading(worktree.id);
+                  try {
+                    await api.gitPush(projectId, worktree.branch);
+                    await refreshProjectBranchStatus(projectId);
+                  } catch { /* ignore */ }
+                  setWtActionLoading(null);
+                }}
+                className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 12V4" /><path d="M4 8l4-4 4 4" /></svg>
+                Publish branch
+              </button>
+            )}
+            {/* Merge */}
+            <button
+              disabled={wtMenu.isDirty || wtActionLoading === wtMenu.worktree.id}
+              onClick={async () => {
+                const { projectId, worktree } = wtMenu;
+                setWtMenu(null);
+                // Fetch branches for the picker
+                const branchData = await api.gitListBranches(projectId);
+                const branches = (branchData?.branches || []).filter(b => b !== worktree.branch);
+                const project = projects.find(p => p.id === projectId);
+                const defaultTarget = project?.defaultBranch || branchData?.current || 'main';
+                setWtMergeError(null);
+                setWtMergeDialog({
+                  projectId,
+                  worktree,
+                  branches,
+                  targetBranch: branches.includes(defaultTarget) ? defaultTarget : (branches[0] || 'main'),
+                  deleteAfterMerge: true,
+                });
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+              title={wtMenu.isDirty ? 'Commit or discard changes first' : 'Merge into another branch'}
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="4" cy="4" r="1.5" /><circle cx="4" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><line x1="4" y1="5.5" x2="4" y2="10.5" /><path d="M4 6c0 3 8 3 8 4.5" /></svg>
+              Merge...
+            </button>
+            <div className="my-1 border-t border-chrome/30" />
+            {/* Remove */}
+            <button
+              disabled={wtActionLoading === wtMenu.worktree.id}
+              onClick={async () => {
+                const { projectId, worktree } = wtMenu;
+                setWtMenu(null);
+                setWtActionLoading(worktree.id);
+                try {
+                  await api.worktreeRemove(projectId, worktree.id);
+                  await refreshProjectBranchStatus(projectId);
+                } catch { /* ignore */ }
+                setWtActionLoading(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-status-error hover:bg-status-error/10 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4h12" /><path d="M5.333 4V2.667a1.333 1.333 0 011.334-1.334h2.666a1.333 1.333 0 011.334 1.334V4" /><path d="M12.667 4v9.333a1.333 1.333 0 01-1.334 1.334H4.667a1.333 1.333 0 01-1.334-1.334V4" /></svg>
+              Remove worktree
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Merge confirmation dialog */}
+      {wtMergeDialog && createPortal(
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center"
+          onClick={() => { if (!wtMergeLoading) setWtMergeDialog(null); }}
+        >
+          <div className="absolute inset-0 bg-surface-overlay/40 backdrop-blur-[2px]" />
+          <div
+            className="relative w-[400px] max-w-[90vw] rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl animate-[dialogIn_150ms_ease-out] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 pt-4 pb-3">
+              <h3 className="text-sm font-semibold text-content-primary">Merge worktree</h3>
+              <p className="text-xs text-content-secondary mt-1">
+                Merge <span className="font-mono font-medium text-content-primary">{wtMergeDialog.worktree.branch}</span> into:
+              </p>
+
+              {/* Target branch picker */}
+              <select
+                value={wtMergeDialog.targetBranch}
+                onChange={(e) => setWtMergeDialog({ ...wtMergeDialog, targetBranch: e.target.value })}
+                disabled={wtMergeLoading}
+                className="mt-2 w-full rounded-md border border-chrome bg-surface-secondary px-2.5 py-1.5 text-xs text-content-primary focus:outline-none focus:ring-1 focus:ring-btn-primary"
+              >
+                {wtMergeDialog.branches.map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
+
+              {/* Delete after merge checkbox */}
+              <label className="flex items-center gap-2 mt-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wtMergeDialog.deleteAfterMerge}
+                  onChange={(e) => setWtMergeDialog({ ...wtMergeDialog, deleteAfterMerge: e.target.checked })}
+                  disabled={wtMergeLoading}
+                  className="rounded border-chrome text-btn-primary focus:ring-btn-primary"
+                />
+                <span className="text-xs text-content-secondary">Remove worktree and delete branch after merge</span>
+              </label>
+
+              {wtMergeError && (
+                <p className="text-xs text-status-error mt-2 bg-status-error/10 rounded px-2 py-1.5 break-words">
+                  {wtMergeError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-4 pb-4">
+              <button
+                onClick={() => setWtMergeDialog(null)}
+                disabled={wtMergeLoading}
+                className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  setWtMergeLoading(true);
+                  setWtMergeError(null);
+                  const result = await api.worktreeMerge(
+                    wtMergeDialog.projectId,
+                    wtMergeDialog.worktree.id,
+                    wtMergeDialog.targetBranch,
+                    wtMergeDialog.deleteAfterMerge,
+                  );
+                  setWtMergeLoading(false);
+                  if (!result.success) {
+                    setWtMergeError(result.error || 'Merge failed');
+                    return;
+                  }
+                  setWtMergeDialog(null);
+                  await refreshProjectBranchStatus(wtMergeDialog.projectId);
+                }}
+                disabled={wtMergeLoading}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
+              >
+                {wtMergeLoading ? 'Merging...' : 'Merge'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

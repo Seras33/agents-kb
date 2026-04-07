@@ -31,13 +31,14 @@ import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady }
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
-import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges } from './git-snapshot';
+import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees } from './git-snapshot';
+import { addWorktreeToProject, removeWorktreeFromProject } from './store';
 import { setSkillsCache, registerSkillsIpc } from './skills/index';
 import { registerGitHistoryIpc } from './git-history/index';
 import { registerTerminalIpc, terminalManager as terminalManagerInstance } from './terminal/index';
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
-import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot } from '../shared/types';
+import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice } from '../shared/types';
 import {
   JobStepHistoryTracker,
@@ -147,6 +148,24 @@ function resolveRuntimeThinking(job: Job, settings: AppSettings): {
   );
 
   return { model, thinkingMode, ...(effort ? { effort } : {}) };
+}
+
+/** Resolve the working directory for a job — returns worktree path if set, else project.path */
+function resolveJobPath(job: Job, project: Project): string {
+  if (job.worktreeId) {
+    const wt = project.worktrees?.find(w => w.id === job.worktreeId);
+    if (wt) return wt.path;
+  }
+  return project.path;
+}
+
+/** Resolve working directory given an optional worktreeId */
+function resolveWorktreePath(project: Project, worktreeId?: string): string {
+  if (worktreeId) {
+    const wt = project.worktrees?.find(w => w.id === worktreeId);
+    if (wt) return wt.path;
+  }
+  return project.path;
 }
 
 function getEffectiveSettings(): AppSettings {
@@ -555,8 +574,12 @@ async function startClaudeSession(
   const project = getProjects().find(p => p.id === job.projectId);
   if (!project) throw new Error('Project not found');
 
+  const workingPath = resolveJobPath(job, project);
+  const isWorktreeJob = !!job.worktreeId;
+
   // Check out the target branch if specified (git repos only)
-  if (job.branch && projectIsGitRepo(project)) {
+  // Skip for worktree jobs — worktrees have a fixed branch
+  if (!isWorktreeJob && job.branch && projectIsGitRepo(project)) {
     const branchInfo = await listBranches(project.path);
     if (branchInfo && branchInfo.current !== job.branch) {
       await checkoutBranch(project.path, job.branch);
@@ -593,7 +616,7 @@ async function startClaudeSession(
 
   const session = sessionManager.create({
     jobId: job.id,
-    projectPath: project.path,
+    projectPath: workingPath,
     prompt,
     phase,
     sessionId,
@@ -637,7 +660,7 @@ async function startClaudeSession(
   // Capture file "before" state from canUseTool (pre-tool-call) — fires BEFORE
   // the SDK executes the tool, so the file hasn't been modified yet.
   session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
-    void stepHistoryTracker.recordToolCall(job.id, project.path, payload);
+    void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
   });
 
   session.on('user-message-uuid', (uuid: string) => {
@@ -657,7 +680,7 @@ async function startClaudeSession(
 
   session.on('skills', (skills: Skill[]) => {
     if (skills.length > 0) {
-      setSkillsCache(project.path, skills);
+      setSkillsCache(workingPath, skills);
     }
   });
 
@@ -787,7 +810,7 @@ async function startClaudeSession(
       if (rollbackCtx) {
         pendingRollbacks.delete(job.id);
 
-        const valid = await validateRollbackTargets(project.path, rollbackCtx.targets);
+        const valid = await validateRollbackTargets(workingPath, rollbackCtx.targets);
         if (!valid) {
           const updated = updateJob(job.id, {
             column: 'done',
@@ -845,13 +868,13 @@ async function startClaudeSession(
       // Normal dev completion
       // Extract edited files from output log before completion
       const outputLog = getOutputLog(job.id);
-      const editedFiles = extractEditedFilePaths(outputLog, project.path);
+      const editedFiles = extractEditedFilePaths(outputLog, workingPath);
       const nextAppliedSeq = getNextProjectAppliedSeq(getJobs(), job.projectId);
-      const completedStep = await stepHistoryTracker.finalizeStep(job.id, project.path, nextAppliedSeq);
+      const completedStep = await stepHistoryTracker.finalizeStep(job.id, workingPath, nextAppliedSeq);
       const nextStepSnapshots = completedStep
         ? [...(current.stepSnapshots || []), completedStep]
         : current.stepSnapshots;
-      const diffText = await buildStableJobDiff(project.path, current, nextStepSnapshots);
+      const diffText = await buildStableJobDiff(workingPath, current, nextStepSnapshots);
 
       const updated = updateJob(job.id, {
         column: 'done',
@@ -1047,7 +1070,8 @@ async function rollbackJobToSnapshot(
   }
 
   const targetLabel = targetIndex === 0 ? 'Original' : getStepLabel(targetIndex);
-  await rollbackWithModel(job, project.path, targetIndex, targetLabel);
+  const rollbackPath = resolveJobPath(job, project);
+  await rollbackWithModel(job, rollbackPath, targetIndex, targetLabel);
 }
 
 async function rollbackWithModel(job: Job, projectPath: string, targetIndex: number, targetLabel: string): Promise<void> {
@@ -1279,6 +1303,17 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         project.isGitRepo = currentIsGit;
         changed = true;
       }
+
+      // Sync worktrees: prune missing ones, discover new ones
+      if (currentIsGit && project.worktrees?.length) {
+        await pruneWorktrees(project.path);
+        const gitWts = await listWorktrees(project.path);
+        const gitPaths = new Set(gitWts.map(g => g.path));
+        const before = project.worktrees.length;
+        project.worktrees = project.worktrees.filter(w => gitPaths.has(w.path));
+        if (project.worktrees.length === 0) delete project.worktrees;
+        if ((project.worktrees?.length ?? 0) !== before) changed = true;
+      }
     }
     if (changed) {
       updateProjects(projects);
@@ -1327,12 +1362,21 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return renameProject(id, name);
   });
 
-  ipcMain.handle('projects:remove', (_event, id: string) => {
+  ipcMain.handle('projects:remove', async (_event, id: string) => {
+    const project = getProjects().find(p => p.id === id);
     const jobs = getJobs().filter(j => j.projectId === id);
     for (const job of jobs) {
       sessionManager.kill(job.id);
     }
     terminalManagerInstance.killByProject(id);
+
+    // Remove all worktrees from disk before removing the project
+    if (project?.worktrees?.length) {
+      for (const wt of project.worktrees) {
+        await removeWorktree(project.path, wt.path).catch(() => {});
+      }
+    }
+
     removeProject(id);
   });
 
@@ -1348,20 +1392,22 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return setProjectColor(id, color);
   });
 
-  ipcMain.handle('projects:open-folder', async (_event, projectId: string) => {
+  ipcMain.handle('projects:open-folder', async (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
-    const error = await shell.openPath(project.path);
+    const folderPath = resolveWorktreePath(project, worktreeId);
+    const error = await shell.openPath(folderPath);
     return error ? { success: false, error } : { success: true };
   });
 
-  ipcMain.handle('projects:open-in-editor', async (_event, projectId: string, branch?: string) => {
+  ipcMain.handle('projects:open-in-editor', async (_event, projectId: string, branch?: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
+    const editorPath = resolveWorktreePath(project, worktreeId);
     let skippedBranchCheckout = false;
 
     const openFolder = async () => {
-      const error = await shell.openPath(project.path);
+      const error = await shell.openPath(editorPath);
       return error
         ? { success: false, error }
         : { success: true, editor: 'finder' };
@@ -1375,8 +1421,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       return openFolder();
     }
 
-    // Checkout branch if specified
-    if (branch) {
+    // Checkout branch if specified (skip for worktree — already on the right branch)
+    if (branch && !worktreeId) {
       try {
         await checkoutBranch(project.path, branch);
       } catch (err: unknown) {
@@ -1396,14 +1442,14 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const tryEditor = async (editor: typeof EDITORS[number]): Promise<boolean> => {
       // 1) Prefer the editor CLI from PATH for cross-platform installs.
-      if (await launchDetached(editor.cli, [project.path])) {
+      if (await launchDetached(editor.cli, [editorPath])) {
         await activateApp(editor.appName);
         return true;
       }
 
       // 2) macOS: use the bundled CLI script inside the .app when available.
       if (process.platform === 'darwin' && existsSync(editor.appBin)) {
-        if (await launchDetached(editor.appBin, [project.path])) {
+        if (await launchDetached(editor.appBin, [editorPath])) {
           await activateApp(editor.appName);
           return true;
         }
@@ -1411,7 +1457,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
       // 3) macOS fallback: ask Launch Services to open the folder in the app.
       if (process.platform === 'darwin') {
-        if (await launchDetached('open', ['-a', editor.appName, project.path])) {
+        if (await launchDetached('open', ['-a', editor.appName, editorPath])) {
           await activateApp(editor.appName);
           return true;
         }
@@ -1428,7 +1474,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     for (const editor of order) {
       if (await tryEditor(editor)) {
         if (skippedBranchCheckout) {
-          console.warn(`[open-in-editor] Opened ${project.path} without switching to branch "${branch}" because the working tree is dirty.`);
+          console.warn(`[open-in-editor] Opened ${editorPath} without switching to branch "${branch}" because the working tree is dirty.`);
         }
         return { success: true, editor: editor.key };
       }
@@ -1437,7 +1483,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     // No editor found — open folder
     const result = await openFolder();
     if (result.success && skippedBranchCheckout) {
-      console.warn(`[open-in-editor] Opened folder ${project.path} without switching to branch "${branch}" because the working tree is dirty.`);
+      console.warn(`[open-in-editor] Opened folder ${editorPath} without switching to branch "${branch}" because the working tree is dirty.`);
     }
     return result;
   });
@@ -1545,10 +1591,22 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       : { success: true, editor: 'default' };
   });
 
-  ipcMain.handle('git:list-branches', (_event, projectId: string) => {
+  ipcMain.handle('git:list-branches', async (_event, projectId: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return null;
-    return listBranches(project.path);
+    const result = await listBranches(project.path);
+    if (!result) return null;
+    // Annotate branches that have an existing worktree
+    const worktreeMap = new Map<string, string>();
+    if (project.worktrees?.length) {
+      for (const wt of project.worktrees) {
+        worktreeMap.set(wt.branch, wt.id);
+      }
+    }
+    return {
+      ...result,
+      worktreeBranches: Object.fromEntries(worktreeMap),
+    };
   });
 
   ipcMain.handle('git:checkout', async (_event, projectId: string, branch: string) => {
@@ -1562,10 +1620,25 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
   });
 
-  ipcMain.handle('git:branches-status', (_event, projectId: string) => {
+  ipcMain.handle('git:branches-status', async (_event, projectId: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return null;
-    return getBranchesStatus(project.path);
+    const mainStatus = await getBranchesStatus(project.path);
+    // Also get status for each worktree
+    if (project.worktrees?.length && mainStatus) {
+      for (const wt of project.worktrees) {
+        const wtStatus = await getBranchesStatus(wt.path);
+        if (wtStatus) {
+          // Add worktree statuses tagged with worktreeId
+          for (const bs of wtStatus) {
+            if (bs.isCurrent) {
+              mainStatus.push({ ...bs, worktreeId: wt.id } as any);
+            }
+          }
+        }
+      }
+    }
+    return mainStatus;
   });
 
   ipcMain.handle('git:push', (_event, projectId: string, branch: string) => {
@@ -1586,17 +1659,18 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return createBranch(project.path, newBranch, baseBranch);
   });
 
-  ipcMain.handle('git:commit', async (_event, projectId: string, message: string, branch?: string, files?: string[]) => {
+  ipcMain.handle('git:commit', async (_event, projectId: string, message: string, branch?: string, files?: string[], worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
+    const commitPath = resolveWorktreePath(project, worktreeId);
     try {
       const targetBranch = await resolveCommitBranch(project, branch);
       if (files && files.length > 0) {
-        await gitStageFiles(project.path, files);
+        await gitStageFiles(commitPath, files);
       } else {
-        await gitStageAll(project.path);
+        await gitStageAll(commitPath);
       }
-      const sha = await gitCommit(project.path, message);
+      const sha = await gitCommit(commitPath, message);
       const settings = getSettings();
       let deletedJobIds: string[] = [];
       let archivedJobIds: string[] = [];
@@ -1626,63 +1700,213 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
   });
 
-  ipcMain.handle('git:generate-commit-message', async (_event, projectId: string, _branch?: string) => {
+  ipcMain.handle('git:generate-commit-message', async (_event, projectId: string, _branch?: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) throw new Error('Project not found');
+    const msgPath = resolveWorktreePath(project, worktreeId);
     const config = getPromptConfig('commit');
     const prompt = buildPromptText(config);
     const result = await runClaudeStructured<{ message: string }>(
-      project.path, prompt, SINGLE_LINE_SCHEMA,
+      msgPath, prompt, SINGLE_LINE_SCHEMA,
       { model: config.model, effort: config.effort },
     );
     return result?.message?.trim() || 'chore: update project';
   });
 
-  ipcMain.handle('git:list-changed-files', async (_event, projectId: string) => {
+  ipcMain.handle('git:list-changed-files', async (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return [];
-    return listChangedFilesDetailed(project.path);
+    return listChangedFilesDetailed(resolveWorktreePath(project, worktreeId));
   });
 
-  ipcMain.handle('git:diff-file', async (_event, projectId: string, filePath: string, isUntracked: boolean) => {
+  ipcMain.handle('git:diff-file', async (_event, projectId: string, filePath: string, isUntracked: boolean, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return '';
-    return getFileDiff(project.path, filePath, isUntracked);
+    return getFileDiff(resolveWorktreePath(project, worktreeId), filePath, isUntracked);
   });
 
-  ipcMain.handle('git:discard-file', async (_event, projectId: string, filePath: string, isUntracked: boolean) => {
+  ipcMain.handle('git:discard-file', async (_event, projectId: string, filePath: string, isUntracked: boolean, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
-    return gitDiscardFile(project.path, filePath, isUntracked);
+    return gitDiscardFile(resolveWorktreePath(project, worktreeId), filePath, isUntracked);
   });
 
-  ipcMain.handle('git:discard-all', async (_event, projectId: string) => {
+  ipcMain.handle('git:discard-all', async (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
-    return gitDiscardAllChanges(project.path);
+    return gitDiscardAllChanges(resolveWorktreePath(project, worktreeId));
   });
 
-  ipcMain.handle('git:unpushed-commits', async (_event, projectId: string, branch: string) => {
+  ipcMain.handle('git:unpushed-commits', async (_event, projectId: string, branch: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return [];
-    return getUnpushedCommits(project.path, branch);
+    return getUnpushedCommits(resolveWorktreePath(project, worktreeId), branch);
+  });
+
+  // === Worktrees ===
+
+  ipcMain.handle('worktree:list', async (_event, projectId: string) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return [];
+    return listWorktrees(project.path);
+  });
+
+  ipcMain.handle('worktree:create', async (_event, projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return { success: false, error: 'Project not found' };
+
+    // If requested, create the branch first
+    if (createNewBranch && baseBranch) {
+      const branchResult = await createBranch(project.path, branch, baseBranch);
+      if (!branchResult.success) {
+        return { success: false, error: branchResult.error || 'Failed to create branch' };
+      }
+    }
+
+    // Compute worktree path: <parent>/<project-name>-worktrees/<sanitized-branch>/
+    const sanitizedBranch = branch.replace(/\//g, '-').replace(/[^a-zA-Z0-9_.-]/g, '_');
+    const worktreesDir = path.join(path.dirname(project.path), `${path.basename(project.path)}-worktrees`);
+    const worktreePath = path.join(worktreesDir, sanitizedBranch);
+
+    const result = await addWorktree(project.path, worktreePath, branch);
+    if (!result.success) {
+      return { success: false, error: result.error };
+    }
+
+    const worktree: Worktree = {
+      id: uuidv4(),
+      projectId,
+      path: worktreePath,
+      branch,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updated = addWorktreeToProject(projectId, worktree);
+    if (updated) {
+      sendToRenderer(getWindow, 'project:updated', updated);
+    }
+
+    return { success: true, worktree };
+  });
+
+  ipcMain.handle('worktree:remove', async (_event, projectId: string, worktreeId: string) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return { success: false, error: 'Project not found' };
+
+    const wt = project.worktrees?.find(w => w.id === worktreeId);
+    if (!wt) return { success: false, error: 'Worktree not found' };
+
+    const result = await removeWorktree(project.path, wt.path);
+    if (!result.success) {
+      return { success: false, error: result.error };
+    }
+
+    const updated = removeWorktreeFromProject(projectId, worktreeId);
+    if (updated) {
+      sendToRenderer(getWindow, 'project:updated', updated);
+    }
+
+    return { success: true };
+  });
+
+  ipcMain.handle('worktree:sync', async (_event, projectId: string) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return [];
+
+    await pruneWorktrees(project.path);
+    const gitWorktrees = await listWorktrees(project.path);
+    const existing = project.worktrees || [];
+    const existingPaths = new Set(existing.map(w => w.path));
+
+    const synced: Worktree[] = [...existing];
+
+    // Add newly discovered worktrees (skip the main worktree which is project.path)
+    for (const gw of gitWorktrees) {
+      if (gw.path === project.path || gw.bare) continue;
+      if (!existingPaths.has(gw.path)) {
+        synced.push({
+          id: uuidv4(),
+          projectId,
+          path: gw.path,
+          branch: gw.branch,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    // Remove worktrees that no longer exist in git
+    const gitPaths = new Set(gitWorktrees.map(g => g.path));
+    const filtered = synced.filter(w => gitPaths.has(w.path));
+
+    // Persist
+    const projects = getProjects();
+    const p = projects.find(pp => pp.id === projectId);
+    if (p) {
+      p.worktrees = filtered.length > 0 ? filtered : undefined;
+      updateProjects(projects);
+      sendToRenderer(getWindow, 'project:updated', p);
+    }
+
+    return filtered;
+  });
+
+  ipcMain.handle('worktree:merge', async (_event, projectId: string, worktreeId: string, targetBranch: string, deleteAfterMerge: boolean) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return { success: false, error: 'Project not found' };
+
+    const wt = project.worktrees?.find(w => w.id === worktreeId);
+    if (!wt) return { success: false, error: 'Worktree not found' };
+
+    // Check if worktree has dirty files
+    try {
+      const files = await listChangedFilesDetailed(wt.path);
+      if (files.length > 0) {
+        return { success: false, error: 'Worktree has uncommitted changes. Commit or discard them first.' };
+      }
+    } catch {
+      // ignore — proceed with merge attempt
+    }
+
+    // Merge the worktree branch into target
+    const mergeResult = await gitMergeBranch(project.path, wt.branch, targetBranch);
+    if (!mergeResult.success) {
+      return { success: false, error: mergeResult.error };
+    }
+
+    if (deleteAfterMerge) {
+      // Remove the worktree
+      await removeWorktree(project.path, wt.path).catch(() => {});
+
+      // Delete the branch (it's been merged)
+      await gitDeleteBranch(project.path, wt.branch).catch(() => {});
+
+      // Update store
+      const updated = removeWorktreeFromProject(projectId, worktreeId);
+      if (updated) {
+        sendToRenderer(getWindow, 'project:updated', updated);
+      }
+    }
+
+    return { success: true };
   });
 
   // === Files ===
   const fileCache = new Map<string, { files: string[]; timestamp: number }>();
   const FILE_CACHE_TTL = 30_000;
 
-  ipcMain.handle('files:list', async (_event, projectId: string) => {
+  ipcMain.handle('files:list', async (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return [];
 
-    const cached = fileCache.get(projectId);
+    const cacheKey = worktreeId ? `${projectId}:${worktreeId}` : projectId;
+    const cached = fileCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < FILE_CACHE_TTL) {
       return cached.files;
     }
 
-    const files = await listProjectFiles(project.path, project.isGitRepo !== false);
-    fileCache.set(projectId, { files, timestamp: Date.now() });
+    const filesPath = resolveWorktreePath(project, worktreeId);
+    const files = await listProjectFiles(filesPath, project.isGitRepo !== false);
+    fileCache.set(cacheKey, { files, timestamp: Date.now() });
     return files;
   });
 
@@ -1712,7 +1936,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return updated;
   });
 
-  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel) => {
+  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string) => {
     const now = new Date().toISOString();
 
     // Strip base64 data for persistence — keep only metadata
@@ -1735,6 +1959,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       ...(model ? { model } : {}),
       ...(thinkingMode ? { thinkingMode } : {}),
       ...(effort ? { effort } : {}),
+      ...(worktreeId ? { worktreeId } : {}),
       outputLog: [],
       rawMessages: [],
     };
@@ -1959,7 +2184,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     );
   });
 
-  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string) => {
+  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string }) => {
     const job = getJob(jobId);
     if (!job) throw new Error('Job not found');
     if (job.column !== 'planning' || job.status !== 'plan-ready') {
@@ -1971,7 +2196,13 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       totalPausedMs += Date.now() - new Date(job.waitingStartedAt).getTime();
     }
 
+    const modelOverrides: Partial<Job> = {};
+    if (overrides?.model) modelOverrides.model = overrides.model;
+    if (overrides?.thinkingMode) modelOverrides.thinkingMode = overrides.thinkingMode as Job['thinkingMode'];
+    if (overrides?.effort) modelOverrides.effort = overrides.effort;
+
     const updated = await startDevelopmentPhase(jobId, getWindow, batchedSender, job.sessionId, {
+      ...modelOverrides,
       planningEndedAt: new Date().toISOString(),
       planningPausedMs: totalPausedMs,
       waitingStartedAt: undefined,
@@ -2122,11 +2353,12 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   });
 
   // === CLAUDE.md ===
-  ipcMain.handle('claudemd:read', (_event, projectId: string) => {
+  ipcMain.handle('claudemd:read', (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) throw new Error('Project not found');
 
-    const filePath = path.join(project.path, 'CLAUDE.md');
+    const basePath = resolveWorktreePath(project, worktreeId);
+    const filePath = path.join(basePath, 'CLAUDE.md');
     try {
       const content = fs.readFileSync(filePath, 'utf-8');
       return { exists: true, content };
@@ -2135,22 +2367,23 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
   });
 
-  ipcMain.handle('claudemd:init', async (_event, projectId: string) => {
+  ipcMain.handle('claudemd:init', async (_event, projectId: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) throw new Error('Project not found');
 
+    const basePath = resolveWorktreePath(project, worktreeId);
     const { execFile } = await import('child_process');
     const { promisify } = await import('util');
     const execFileAsync = promisify(execFile);
 
     await execFileAsync('claude', ['init'], {
-      cwd: project.path,
+      cwd: basePath,
       timeout: 60000,
       env: { ...process.env, FORCE_COLOR: '0' },
       shell: process.platform === 'win32',
     });
 
-    const filePath = path.join(project.path, 'CLAUDE.md');
+    const filePath = path.join(basePath, 'CLAUDE.md');
     try {
       const content = fs.readFileSync(filePath, 'utf-8');
       return { exists: true, content };
@@ -2159,11 +2392,12 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
   });
 
-  ipcMain.handle('claudemd:write', (_event, projectId: string, content: string) => {
+  ipcMain.handle('claudemd:write', (_event, projectId: string, content: string, worktreeId?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) throw new Error('Project not found');
 
-    const filePath = path.join(project.path, 'CLAUDE.md');
+    const basePath = resolveWorktreePath(project, worktreeId);
+    const filePath = path.join(basePath, 'CLAUDE.md');
     fs.writeFileSync(filePath, content, 'utf-8');
     return { success: true };
   });

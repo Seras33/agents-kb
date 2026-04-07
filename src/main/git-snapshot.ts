@@ -274,6 +274,104 @@ export async function gitPush(projectPath: string, branch: string): Promise<{ su
   }
 }
 
+/* ─── Worktree Operations ─── */
+
+export async function listWorktrees(
+  projectPath: string,
+): Promise<{ path: string; branch: string; head: string; bare: boolean }[]> {
+  try {
+    const output = await git(projectPath, 'worktree', 'list', '--porcelain');
+    const entries: { path: string; branch: string; head: string; bare: boolean }[] = [];
+    let current: { path: string; branch: string; head: string; bare: boolean } | null = null;
+
+    for (const line of output.split('\n')) {
+      if (line.startsWith('worktree ')) {
+        if (current) entries.push(current);
+        current = { path: line.slice('worktree '.length), branch: '', head: '', bare: false };
+      } else if (line.startsWith('HEAD ') && current) {
+        current.head = line.slice('HEAD '.length);
+      } else if (line.startsWith('branch ') && current) {
+        // branch refs/heads/main → main
+        current.branch = line.slice('branch '.length).replace(/^refs\/heads\//, '');
+      } else if (line === 'bare' && current) {
+        current.bare = true;
+      } else if (line === 'detached' && current) {
+        current.branch = '(detached)';
+      }
+    }
+    if (current) entries.push(current);
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+export async function addWorktree(
+  projectPath: string,
+  worktreePath: string,
+  branch: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await git(projectPath, 'worktree', 'add', worktreePath, branch);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function removeWorktree(
+  projectPath: string,
+  worktreePath: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await git(projectPath, 'worktree', 'remove', worktreePath, '--force');
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function pruneWorktrees(projectPath: string): Promise<void> {
+  try {
+    await git(projectPath, 'worktree', 'prune');
+  } catch {
+    // ignore
+  }
+}
+
+export async function gitMergeBranch(
+  projectPath: string,
+  sourceBranch: string,
+  targetBranch: string,
+): Promise<{ success: boolean; error?: string }> {
+  if (!(await isGitRepoRoot(projectPath))) return { success: false, error: 'Not a git repo' };
+
+  try {
+    // Check current branch
+    const current = (await git(projectPath, 'rev-parse', '--abbrev-ref', 'HEAD')).trim();
+
+    // If not on target branch, checkout target first
+    if (current !== targetBranch) {
+      await git(projectPath, 'checkout', targetBranch);
+    }
+
+    try {
+      await git(projectPath, 'merge', sourceBranch, '--no-edit');
+    } catch (mergeErr) {
+      // If merge fails, abort and restore
+      try { await git(projectPath, 'merge', '--abort'); } catch { /* ignore */ }
+      if (current !== targetBranch) {
+        try { await git(projectPath, 'checkout', current); } catch { /* ignore */ }
+      }
+      return { success: false, error: mergeErr instanceof Error ? mergeErr.message : String(mergeErr) };
+    }
+
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export async function gitDeleteBranch(
   projectPath: string,
   branch: string,

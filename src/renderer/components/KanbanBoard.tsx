@@ -12,12 +12,18 @@ const columns: { id: ColumnType; label: string }[] = [
 export function KanbanBoard() {
   const jobs = useKanbanStore((s) => s.jobs);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const selectJob = useKanbanStore((s) => s.selectJob);
   const showArchived = useKanbanStore((s) => s.showArchivedJobs);
 
   const filteredJobs = useMemo(
-    () => selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs,
-    [jobs, selectedProjectId],
+    () => {
+      if (!selectedProjectId) return jobs;
+      const projectJobs = jobs.filter((j) => j.projectId === selectedProjectId);
+      if (selectedWorktreeId) return projectJobs.filter((j) => j.worktreeId === selectedWorktreeId);
+      return projectJobs;
+    },
+    [jobs, selectedProjectId, selectedWorktreeId],
   );
 
   // Archived jobs are hidden from all columns by default

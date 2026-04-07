@@ -11,6 +11,7 @@ interface GitPanelProps {
   projectColor: string;
   isDirty: boolean;
   hasUpstream: boolean;
+  worktreeId?: string;
   onClose: () => void;
   onCommitted: (result: { deletedJobIds?: string[]; warning?: string }) => void;
   onPushed: () => void;
@@ -24,6 +25,7 @@ export function GitPanel({
   projectColor,
   isDirty,
   hasUpstream,
+  worktreeId,
   onClose,
   onCommitted,
   onPushed,
@@ -38,6 +40,7 @@ export function GitPanel({
     onCommitted,
     onPushed,
     onBranchDeleted,
+    worktreeId,
   );
 
   const isBusy = state.commitLoading || state.pushing || state.deleting;

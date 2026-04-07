@@ -198,7 +198,6 @@ export interface ShortcutBinding {
 
 export type PreferredEditor = "auto" | "cursor" | "vscode";
 export type PermissionMode = "bypassPermissions" | "default";
-
 export interface PermissionModeOption {
   value: PermissionMode;
   label: string;
@@ -364,6 +363,7 @@ export interface TerminalTab {
   projectId: string;
   name: string;
   createdAt: string;
+  worktreeId?: string;
 }
 
 export interface TerminalSplit {
@@ -429,6 +429,32 @@ export function getProjectColor(colorId?: string): string {
   return found ? found.hex : PROJECT_COLORS[0].hex;
 }
 
+export const WORKTREE_COLORS = [
+  "#f97316", // orange
+  "#8b5cf6", // violet
+  "#06b6d4", // cyan
+  "#ec4899", // pink
+  "#84cc16", // lime
+  "#f59e0b", // amber
+  "#3b82f6", // blue
+  "#10b981", // emerald
+  "#f43f5e", // rose
+  "#14b8a6", // teal
+] as const;
+
+export function getWorktreeColor(index: number): string {
+  return WORKTREE_COLORS[index % WORKTREE_COLORS.length];
+}
+
+export interface Worktree {
+  id: string;
+  projectId: string;
+  path: string;
+  branch: string;
+  createdAt: string;
+  label?: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -437,6 +463,7 @@ export interface Project {
   defaultBranch?: string;
   isGitRepo?: boolean;
   color?: ProjectColorId;
+  worktrees?: Worktree[];
 }
 
 export interface OutputEntry {
@@ -572,6 +599,7 @@ export interface Job {
   jobDetailDrafts?: JobDetailDrafts;
   jobDetailDraftVersion?: number;
   archivedAt?: string;
+  worktreeId?: string;
 }
 
 /* --- Git Changed Files --- */

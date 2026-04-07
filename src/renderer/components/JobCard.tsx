@@ -3,7 +3,7 @@ import { useKanbanStore } from '../hooks/useKanbanStore';
 import { NotificationBadge } from './NotificationBadge';
 import { formatDuration, useNow } from '../utils/duration';
 import type { Job, JobStatus, FollowUp, KanbanColumn } from '../types/index';
-import { getProjectColor, getThinkingDisplay, normalizeEffortForThinking } from '../types/index';
+import { getProjectColor, getWorktreeColor, getThinkingDisplay, normalizeEffortForThinking } from '../types/index';
 import { BrainIcon } from './Icons';
 import { StageIcon, getStageShortLabel } from './StageIcon';
 
@@ -34,6 +34,10 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   const isSelected = useKanbanStore((s) => s.selectedJobId === job.id);
   const project = useKanbanStore((s) => s.projects.find((p) => p.id === job.projectId));
   const projectColor = getProjectColor(project?.color);
+  const worktreeIndex = job.worktreeId
+    ? (project?.worktrees?.findIndex((w) => w.id === job.worktreeId) ?? -1)
+    : -1;
+  const worktreeColor = worktreeIndex >= 0 ? getWorktreeColor(worktreeIndex) : null;
   const [expanded, setExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
   const promptRef = useRef<HTMLDivElement>(null);
@@ -53,6 +57,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   }, [job.prompt, job.title, expanded]);
 
   const needsAttention = job.status === 'waiting-input' || job.status === 'plan-ready';
+  const canDrag = job.column === 'planning' && job.status === 'plan-ready';
 
   const handleClick = useCallback(() => {
     selectJob(isSelected ? null : job.id);
@@ -63,6 +68,11 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
     setExpanded(prev => !prev);
   }, []);
 
+  const handleDragStart = useCallback((e: React.DragEvent) => {
+    e.dataTransfer.setData('text/plain', job.id);
+    e.dataTransfer.effectAllowed = 'move';
+  }, [job.id]);
+
   return (
     <div
       className={`
@@ -72,8 +82,11 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
           : 'bg-surface-elevated hover:bg-surface-tertiary/40'
         }
         ${job.archivedAt ? 'opacity-50' : ''}
+        ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}
       `}
       style={{ borderLeftColor: projectColor }}
+      draggable={canDrag}
+      onDragStart={canDrag ? handleDragStart : undefined}
       onClick={handleClick}
     >
       <div className="px-3 py-2.5">
@@ -89,13 +102,28 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
               </span>
             )}
             {job.branch && (
-              <span className="flex items-center gap-0.5 text-[9px] font-medium text-content-tertiary bg-surface-tertiary/60 rounded px-1 py-px max-w-[100px]">
-                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-                  <line x1="6" y1="3" x2="6" y2="13" />
-                  <circle cx="6" cy="3" r="2" />
-                  <circle cx="12" cy="5" r="2" />
-                  <path d="M12 7c0 3-2 4-6 6" />
-                </svg>
+              <span
+                className={`flex items-center gap-0.5 text-[9px] font-medium rounded px-1 py-px max-w-[100px] ${worktreeColor ? '' : 'text-content-tertiary bg-surface-tertiary/60'}`}
+                style={worktreeColor ? { backgroundColor: worktreeColor + '22', color: worktreeColor } : undefined}
+                title={job.worktreeId ? `Worktree: ${job.branch}` : job.branch}
+              >
+                {job.worktreeId ? (
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <path d="M8 2v5" />
+                    <path d="M8 7L4 12" />
+                    <path d="M8 7l4 5" />
+                    <circle cx="4" cy="13" r="1.5" />
+                    <circle cx="12" cy="13" r="1.5" />
+                    <circle cx="8" cy="1" r="1" />
+                  </svg>
+                ) : (
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <line x1="6" y1="3" x2="6" y2="13" />
+                    <circle cx="6" cy="3" r="2" />
+                    <circle cx="12" cy="5" r="2" />
+                    <path d="M12 7c0 3-2 4-6 6" />
+                  </svg>
+                )}
                 <span className="truncate">{job.branch}</span>
               </span>
             )}

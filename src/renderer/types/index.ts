@@ -1,7 +1,7 @@
-export type { KanbanColumn, JobStatus, CompletedJobAction, Project, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit } from '../../shared/types';
-export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
+export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit } from '../../shared/types';
+export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
-import type { Project, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
+import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
 
 // IPC API exposed via preload
 export interface ElectronAPI {
@@ -25,12 +25,12 @@ export interface ElectronAPI {
   projectsReorder: (orderedIds: string[]) => Promise<Project[]>;
   projectsSetDefaultBranch: (id: string, branch: string | null) => Promise<Project | undefined>;
   projectsSetColor: (id: string, color: string | null) => Promise<Project | undefined>;
-  projectsOpenInEditor: (id: string, branch?: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
-  projectsOpenFolder: (id: string) => Promise<{ success: boolean; error?: string }>;
+  projectsOpenInEditor: (id: string, branch?: string, worktreeId?: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
+  projectsOpenFolder: (id: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
 
   // Git
-  gitListBranches: (projectId: string) => Promise<{ branches: string[]; current: string } | null>;
-  gitBranchesStatus: (projectId: string) => Promise<{ name: string; isCurrent: boolean; ahead: number; dirtyFiles: number; hasUpstream: boolean }[] | null>;
+  gitListBranches: (projectId: string) => Promise<{ branches: string[]; current: string; worktreeBranches: Record<string, string> } | null>;
+  gitBranchesStatus: (projectId: string) => Promise<{ name: string; isCurrent: boolean; ahead: number; dirtyFiles: number; hasUpstream: boolean; worktreeId?: string }[] | null>;
   gitPush: (projectId: string, branch: string) => Promise<{ success: boolean; error?: string }>;
   gitDeleteBranch: (projectId: string, branch: string) => Promise<{ success: boolean; error?: string }>;
   gitCreateBranch: (projectId: string, newBranch: string, baseBranch: string) => Promise<{ success: boolean; error?: string }>;
@@ -39,19 +39,27 @@ export interface ElectronAPI {
     message: string,
     branch?: string,
     files?: string[],
+    worktreeId?: string,
   ) => Promise<{ success: boolean; sha?: string; error?: string; deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }>;
-  gitGenerateCommitMessage: (projectId: string, branch?: string) => Promise<string>;
+  gitGenerateCommitMessage: (projectId: string, branch?: string, worktreeId?: string) => Promise<string>;
   gitLog: (projectId: string, page?: number, branch?: string) => Promise<GitLogResult | null>;
-  gitListChangedFiles: (projectId: string) => Promise<ChangedFile[]>;
-  gitDiffFile: (projectId: string, filePath: string, isUntracked: boolean) => Promise<string>;
-  gitDiscardFile: (projectId: string, filePath: string, isUntracked: boolean) => Promise<{ success: boolean; error?: string }>;
-  gitDiscardAll: (projectId: string) => Promise<{ success: boolean; error?: string }>;
+  gitListChangedFiles: (projectId: string, worktreeId?: string) => Promise<ChangedFile[]>;
+  gitDiffFile: (projectId: string, filePath: string, isUntracked: boolean, worktreeId?: string) => Promise<string>;
+  gitDiscardFile: (projectId: string, filePath: string, isUntracked: boolean, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
+  gitDiscardAll: (projectId: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
   gitCheckout: (projectId: string, branch: string) => Promise<{ success: boolean; error?: string }>;
-  gitUnpushedCommits: (projectId: string, branch: string) => Promise<GitCommit[]>;
+  gitUnpushedCommits: (projectId: string, branch: string, worktreeId?: string) => Promise<GitCommit[]>;
+
+  // Worktrees
+  worktreeList: (projectId: string) => Promise<{ path: string; branch: string; head: string }[]>;
+  worktreeCreate: (projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string) => Promise<{ success: boolean; worktree?: Worktree; error?: string }>;
+  worktreeRemove: (projectId: string, worktreeId: string) => Promise<{ success: boolean; error?: string }>;
+  worktreeMerge: (projectId: string, worktreeId: string, targetBranch: string, deleteAfterMerge: boolean) => Promise<{ success: boolean; error?: string }>;
+  worktreeSync: (projectId: string) => Promise<Worktree[]>;
 
   // Jobs
   jobsList: () => Promise<Job[]>;
-  jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel) => Promise<Job>;
+  jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;
   jobsDelete: (jobId: string, options?: { rollback?: boolean }) => Promise<void>;
   jobsArchive: (jobId: string) => Promise<Job>;
@@ -60,7 +68,7 @@ export interface ElectronAPI {
   jobsRespond: (jobId: string, answers: Record<string, string>) => Promise<void>;
   jobsSteer: (jobId: string, message: string, images?: JobImage[]) => Promise<void>;
   jobsUpdateDrafts: (jobId: string, patch: Partial<JobDetailDrafts>, version: number) => Promise<Job | undefined>;
-  jobsAcceptPlan: (jobId: string) => Promise<Job>;
+  jobsAcceptPlan: (jobId: string, overrides?: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel }) => Promise<Job>;
   jobsEditPlan: (jobId: string, feedback: string, images?: JobImage[]) => Promise<Job>;
   jobsGetDiff: (jobId: string) => Promise<string | null>;
   jobsRejectJob: (jobId: string, snapshotIndex?: number) => Promise<void>;
@@ -72,7 +80,7 @@ export interface ElectronAPI {
   jobsRewindMessages: (jobId: string) => Promise<string[]>;
 
   // Files
-  filesList: (projectId: string) => Promise<string[]>;
+  filesList: (projectId: string, worktreeId?: string) => Promise<string[]>;
   filesOpenInEditor: (projectId: string, filePath: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
 
   // Editors
@@ -87,9 +95,9 @@ export interface ElectronAPI {
   onThemeChanged: (callback: (actual: 'light' | 'dark') => void) => () => void;
 
   // CLAUDE.md
-  claudeMdRead: (projectId: string) => Promise<{ exists: boolean; content: string }>;
-  claudeMdInit: (projectId: string) => Promise<{ exists: boolean; content: string }>;
-  claudeMdWrite: (projectId: string, content: string) => Promise<{ success: boolean }>;
+  claudeMdRead: (projectId: string, worktreeId?: string) => Promise<{ exists: boolean; content: string }>;
+  claudeMdInit: (projectId: string, worktreeId?: string) => Promise<{ exists: boolean; content: string }>;
+  claudeMdWrite: (projectId: string, content: string, worktreeId?: string) => Promise<{ success: boolean }>;
 
   // Skills
   skillsList: (projectId?: string) => Promise<Skill[]>;
@@ -103,7 +111,7 @@ export interface ElectronAPI {
   onAccountUpdated: (callback: (info: AccountInfo) => void) => () => void;
 
   // Terminal
-  terminalCreate: (projectId: string | null, terminalId: string) => Promise<void>;
+  terminalCreate: (projectId: string | null, terminalId: string, worktreeId?: string) => Promise<void>;
   terminalWrite: (terminalId: string, data: string) => Promise<void>;
   terminalResize: (terminalId: string, cols: number, rows: number) => Promise<void>;
   terminalKill: (terminalId: string) => Promise<void>;
@@ -140,6 +148,7 @@ export interface ElectronAPI {
   onJobComplete: (callback: (data: { jobId: string }) => void) => () => void;
   onJobFocus: (callback: (data: { jobId: string }) => void) => () => void;
   onJobsAutoArchived: (callback: (jobIds: string[]) => void) => () => void;
+  onProjectUpdated: (callback: (project: Project) => void) => () => void;
 }
 
 declare global {

@@ -10,11 +10,12 @@ import { DiffViewer } from './DiffViewer';
 import { MentionInput, MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { formatDuration, useNow } from '../utils/duration';
-import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion } from '../types/index';
-import { getProjectColor, getThinkingDisplay, normalizeEffortForThinking } from '../types/index';
+import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode } from '../types/index';
+import { getProjectColor, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
 import { CopyButton } from './CopyButton';
 import { PlanMarkdown } from './PlanMarkdown';
+import { SegmentedPicker } from './SegmentedPicker';
 import { StageIcon, getStageShortLabel } from './StageIcon';
 
 /* ─── Streaming isolation containers (Step 1) ─── */
@@ -104,6 +105,9 @@ export function JobDetailPanel() {
   const [planFeedbackText, setPlanFeedbackText] = useState('');
   const [retryText, setRetryText] = useState('');
   const [planAction, setPlanAction] = useState<'accept' | 'edit' | null>(null);
+  const [devModel, setDevModel] = useState<ModelChoice | undefined>(undefined);
+  const [devThinkingMode, setDevThinkingMode] = useState<ThinkingMode | undefined>(undefined);
+  const [devEffort, setDevEffort] = useState<EffortLevel | undefined>(undefined);
   const [planTab, setPlanTab] = useState<'plan' | 'log'>('plan');
   const [doneTab, setDoneTab] = useState<'summary' | 'diff' | 'log'>('summary');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -450,11 +454,23 @@ export function JobDetailPanel() {
     setSteerText('');
   }, [api]);
 
+  const devModelRef = useRef(devModel);
+  devModelRef.current = devModel;
+  const devThinkingModeRef = useRef(devThinkingMode);
+  devThinkingModeRef.current = devThinkingMode;
+  const devEffortRef = useRef(devEffort);
+  devEffortRef.current = devEffort;
+
   const handleAcceptPlan = useCallback(async () => {
     if (!selectedJobIdRef.current) return;
     setPlanAction('accept');
     try {
-      const updated = await api.jobsAcceptPlan(selectedJobIdRef.current);
+      const overrides: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel } = {};
+      if (devModelRef.current) overrides.model = devModelRef.current;
+      if (devThinkingModeRef.current) overrides.thinkingMode = devThinkingModeRef.current;
+      if (devEffortRef.current) overrides.effort = devEffortRef.current;
+      const hasOverrides = Object.keys(overrides).length > 0;
+      const updated = await api.jobsAcceptPlan(selectedJobIdRef.current, hasOverrides ? overrides : undefined);
       if (updated) {
         useKanbanStore.getState().updateJob(updated);
       }
@@ -853,6 +869,12 @@ export function JobDetailPanel() {
         followUpImages={followUpImages}
         retryImages={retryImages}
         planAction={planAction}
+        devModel={devModel}
+        setDevModel={setDevModel}
+        devThinkingMode={devThinkingMode}
+        setDevThinkingMode={setDevThinkingMode}
+        devEffort={devEffort}
+        setDevEffort={setDevEffort}
         onRespond={handleRespond}
         onFollowUp={handleFollowUp}
         onSteer={handleSteer}
@@ -894,6 +916,12 @@ interface ActionAreaProps {
   followUpImages: ReturnType<typeof useImageAttachment>;
   retryImages: ReturnType<typeof useImageAttachment>;
   planAction: 'accept' | 'edit' | null;
+  devModel: ModelChoice | undefined;
+  setDevModel: (v: ModelChoice | undefined) => void;
+  devThinkingMode: ThinkingMode | undefined;
+  setDevThinkingMode: (v: ThinkingMode | undefined) => void;
+  devEffort: EffortLevel | undefined;
+  setDevEffort: (v: EffortLevel | undefined) => void;
   onRespond: () => void;
   onFollowUp: (images?: JobImage[]) => void;
   onSteer: (images?: JobImage[]) => void;
@@ -908,9 +936,22 @@ const ActionArea = memo(function ActionArea({
   currentQuestionStep, setCurrentQuestionStep,
   followUpText, setFollowUpText, steerText, setSteerText,
   planFeedbackText, setPlanFeedbackText, retryText, setRetryText, planAction,
+  devModel, setDevModel, devThinkingMode, setDevThinkingMode, devEffort, setDevEffort,
   steerImages, planImages, followUpImages, retryImages,
   onRespond, onFollowUp, onSteer, onAcceptPlan, onEditPlan, onRetry,
 }: ActionAreaProps) {
+  const settings = useKanbanStore((s) => s.settings);
+  const availableModels = useKanbanStore((s) => s.availableModels);
+
+  // Resolve effective model for development phase (override > job > settings default)
+  const effectiveModel = devModel || job.model || settings.defaultModel;
+  const effectiveThinkingMode = devThinkingMode || job.thinkingMode || settings.defaultThinkingMode;
+  const currentModelOption = availableModels.find((m) => m.value === effectiveModel);
+  const thinkingModeOptions = getThinkingModeOptionsForModel(currentModelOption);
+  const effortOptions = getEffortOptionsForThinking(currentModelOption, effectiveThinkingMode);
+  const effectiveEffort = devEffort || job.effort || settings.defaultEffort;
+  const normalizedEffort = normalizeEffortForThinking(currentModelOption, effectiveThinkingMode, effectiveEffort);
+
   const submitSteer = () => { onSteer(steerImages.toJobImages()); steerImages.clearImages(); };
   const submitPlanEdit = () => { onEditPlan(planImages.toJobImages()); planImages.clearImages(); };
   const submitFollowUp = () => { onFollowUp(followUpImages.toJobImages()); followUpImages.clearImages(); };
@@ -991,6 +1032,43 @@ const ActionArea = memo(function ActionArea({
             rows={3}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
+          {/* Model / Thinking / Effort override for development phase */}
+          {availableModels.length > 0 && (
+            <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-2.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                  Model
+                </label>
+                <SegmentedPicker
+                  options={availableModels}
+                  value={effectiveModel}
+                  onChange={(v) => setDevModel(v as ModelChoice)}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                  Thinking
+                </label>
+                <SegmentedPicker
+                  options={thinkingModeOptions}
+                  value={effectiveThinkingMode}
+                  onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
+                />
+              </div>
+              {effortOptions.length > 0 && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    Effort
+                  </span>
+                  <SegmentedPicker
+                    options={effortOptions}
+                    value={normalizedEffort ?? effortOptions[0]?.value ?? ''}
+                    onChange={(v) => setDevEffort(v as EffortLevel)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <ImageAttachmentBar images={planImages.images} onRemove={planImages.removeImage} onAddFiles={planImages.addFiles} compact />
             <button

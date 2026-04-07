@@ -14,12 +14,17 @@ function sendToRenderer(getWindow: WindowGetter, channel: string, data: unknown)
 export function registerTerminalIpc(getWindow: WindowGetter): void {
   ipcMain.handle(
     'terminal:create',
-    (_event, { projectId, terminalId }: { projectId: string | null; terminalId: string }) => {
+    (_event, { projectId, terminalId, worktreeId }: { projectId: string | null; terminalId: string; worktreeId?: string }) => {
       let cwd: string;
       if (projectId) {
         const project = getProjects().find((p) => p.id === projectId);
         if (!project) throw new Error('Project not found');
-        cwd = project.path;
+        if (worktreeId) {
+          const wt = project.worktrees?.find(w => w.id === worktreeId);
+          cwd = wt ? wt.path : project.path;
+        } else {
+          cwd = project.path;
+        }
       } else {
         cwd = require('os').homedir();
       }

@@ -224,6 +224,26 @@ export function setProjectColor(id: string, color: string | null): Project | und
   return project;
 }
 
+export function addWorktreeToProject(projectId: string, worktree: import('../shared/types').Worktree): Project | undefined {
+  const projects = store.get('projects');
+  const project = projects.find(p => p.id === projectId);
+  if (!project) return undefined;
+  if (!project.worktrees) project.worktrees = [];
+  project.worktrees.push(worktree);
+  store.set('projects', projects);
+  return project;
+}
+
+export function removeWorktreeFromProject(projectId: string, worktreeId: string): Project | undefined {
+  const projects = store.get('projects');
+  const project = projects.find(p => p.id === projectId);
+  if (!project) return undefined;
+  project.worktrees = (project.worktrees || []).filter(w => w.id !== worktreeId);
+  if (project.worktrees.length === 0) delete project.worktrees;
+  store.set('projects', projects);
+  return project;
+}
+
 export function reorderProjects(orderedIds: string[]): Project[] {
   const projects = store.get('projects');
   const byId = new Map(projects.map(p => [p.id, p]));
