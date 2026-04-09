@@ -278,6 +278,8 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: "toggleTerminal", label: "Toggle Terminal", keys: "mod+`", enabled: true },
   { id: "newTerminal", label: "New Terminal", keys: "mod+shift+`", enabled: true },
   { id: "switchTerminalTab", label: "Switch Terminal Tab (1–9)", keys: "mod", enabled: true },
+  { id: "openAdvancedSettings", label: "Advanced Settings", keys: "mod+,", enabled: true },
+  { id: "toggleSidebar", label: "Toggle Project Explorer", keys: "mod+shift+b", enabled: true },
 ];
 
 export const DEFAULT_COMMIT_PROMPT =

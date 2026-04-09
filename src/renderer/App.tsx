@@ -6,6 +6,7 @@ import { ProjectManager } from './components/ProjectManager';
 import { JobDetailPanel } from './components/JobDetailPanel';
 import { NewJobDialog } from './components/NewJobDialog';
 import { SettingsDialog } from './components/SettingsDialog';
+import { SettingsPage } from './components/SettingsPage';
 import { SkillsPanel } from './features/skills';
 import { TerminalPanel } from './features/terminal';
 import { JobConversationView } from './components/JobConversationView';
@@ -34,6 +35,8 @@ export default function App() {
   const setShowNewJobDialog = useKanbanStore((s) => s.setShowNewJobDialog);
   const showSettings = useKanbanStore((s) => s.showSettings);
   const setShowSettings = useKanbanStore((s) => s.setShowSettings);
+  const showAdvancedSettings = useKanbanStore((s) => s.showAdvancedSettings);
+  const setShowAdvancedSettings = useKanbanStore((s) => s.setShowAdvancedSettings);
   const showSkillsPanel = useKanbanStore((s) => s.showSkillsPanel);
   const setShowSkillsPanel = useKanbanStore((s) => s.setShowSkillsPanel);
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
@@ -101,6 +104,12 @@ export default function App() {
   const toggleSettings = useCallback(() => setShowSettings(!showSettings), [setShowSettings, showSettings]);
   useShortcut('openSettings', toggleSettings);
 
+  const toggleAdvancedSettings = useCallback(
+    () => setShowAdvancedSettings(!showAdvancedSettings),
+    [setShowAdvancedSettings, showAdvancedSettings],
+  );
+  useShortcut('openAdvancedSettings', toggleAdvancedSettings);
+
   const terminalTabs = useKanbanStore((s) => s.terminalTabs);
   const terminalExpanded = useKanbanStore((s) => s.terminalExpanded);
   const setTerminalExpanded = useKanbanStore((s) => s.setTerminalExpanded);
@@ -121,6 +130,10 @@ export default function App() {
 
   const openNewTerminal = useCallback(() => setShowAddTerminal(true), [setShowAddTerminal]);
   useShortcut('newTerminal', openNewTerminal);
+
+  const setSidebarCollapsed = useKanbanStore((s) => s.setSidebarCollapsed);
+  const toggleSidebar = useCallback(() => setSidebarCollapsed(!sidebarCollapsed), [setSidebarCollapsed, sidebarCollapsed]);
+  useShortcut('toggleSidebar', toggleSidebar);
 
   // Show splash screen during initial health check
   if (cliHealth === null && cliHealthLoading) {
@@ -151,7 +164,11 @@ export default function App() {
           style={{ WebkitAppRegion: 'drag', ...(isWindows ? { paddingRight: 140 } : {}), ...(sidebarCollapsed && !isWindows ? { paddingLeft: 40 } : {}) } as React.CSSProperties}
         >
           <div className="flex items-center gap-2">
-            {selectedProject ? (
+            {showAdvancedSettings ? (
+              <span className="text-sm font-medium text-content-primary">
+                Settings
+              </span>
+            ) : selectedProject ? (
               <div
                 className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-full border border-chrome/40 bg-surface-elevated/80 shadow-sm backdrop-blur-sm"
                 style={{ borderColor: `${projectColor}40`, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
@@ -177,38 +194,46 @@ export default function App() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            {archivedCount > 0 && (
+          {!showAdvancedSettings && (
+            <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+              {archivedCount > 0 && (
+                <button
+                  onClick={() => setShowArchivedJobs(!showArchivedJobs)}
+                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs
+                    ? 'bg-surface-tertiary text-content-secondary'
+                    : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
+                    }`}
+                  title={showArchivedJobs ? 'Hide archived jobs' : 'Show archived jobs'}
+                >
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
+                    <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
+                    <path d="M6 8h4" />
+                  </svg>
+                  {showArchivedJobs ? 'Hide' : 'Show'} archived ({archivedCount})
+                </button>
+              )}
+              <UpdateButton />
               <button
-                onClick={() => setShowArchivedJobs(!showArchivedJobs)}
-                className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs
-                  ? 'bg-surface-tertiary text-content-secondary'
-                  : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
-                  }`}
-                title={showArchivedJobs ? 'Hide archived jobs' : 'Show archived jobs'}
+                onClick={() => setShowNewJobDialog(true)}
+                disabled={projects.length === 0}
+                className="text-xs px-3 py-1 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
-                  <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
-                  <path d="M6 8h4" />
-                </svg>
-                {showArchivedJobs ? 'Hide' : 'Show'} archived ({archivedCount})
+                + New Job<Kbd shortcutId="newJob" />
               </button>
-            )}
-            <UpdateButton />
-            <button
-              onClick={() => setShowNewJobDialog(true)}
-              disabled={projects.length === 0}
-              className="text-xs px-3 py-1 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              + New Job<Kbd shortcutId="newJob" />
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 flex min-h-0">
-            <KanbanBoard />
-            {selectedJobId && <JobDetailPanel />}
+            {showAdvancedSettings ? (
+              <SettingsPage onClose={() => setShowAdvancedSettings(false)} />
+            ) : (
+              <>
+                <KanbanBoard />
+                {selectedJobId && <JobDetailPanel />}
+              </>
+            )}
           </div>
           <TerminalPanel />
         </div>

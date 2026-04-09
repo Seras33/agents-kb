@@ -92,6 +92,11 @@ const api: ElectronAPI = {
   settingsGet: () => ipcRenderer.invoke('settings:get'),
   settingsUpdate: (partial) => ipcRenderer.invoke('settings:update', partial),
 
+  // Shortcuts Export/Import
+  shortcutsExport: (shortcuts) => ipcRenderer.invoke('shortcuts:export', shortcuts),
+  shortcutsImport: () => ipcRenderer.invoke('shortcuts:import'),
+  shortcutRecordingSet: (active) => ipcRenderer.send('shortcut-recording:set', active),
+
   // Theme
   themeGetActual: () => ipcRenderer.invoke('theme:get-actual'),
   onThemeChanged: (callback) => {

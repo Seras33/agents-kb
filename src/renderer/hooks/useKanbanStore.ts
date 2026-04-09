@@ -15,6 +15,8 @@ interface KanbanState {
   showNewJobDialog: boolean;
   showSettings: boolean;
   showSkillsPanel: boolean;
+  showAdvancedSettings: boolean;
+  advancedSettingsSection: string | null;
   showAddTerminal: boolean;
   terminalTabs: TerminalTab[];
   activeTerminalId: string | null;
@@ -68,6 +70,7 @@ interface KanbanState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   setShowArchivedJobs: (show: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
+  setShowAdvancedSettings: (show: boolean, section?: string | null) => void;
   setShowAddTerminal: (show: boolean) => void;
   addTerminalTab: (projectId: string, name: string, worktreeId?: string) => TerminalTab;
   removeTerminalTab: (tabId: string) => void;
@@ -207,6 +210,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   showNewJobDialog: false,
   showSettings: false,
   showSkillsPanel: false,
+  showAdvancedSettings: false,
+  advancedSettingsSection: null,
   sidebarCollapsed: false,
   showArchivedJobs: false,
   showAddTerminal: false,
@@ -337,9 +342,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectProject: (id) => set((s) => {
     // If a worktree of this project is selected, clear the worktree filter but keep the project selected
     if (s.selectedProjectId === id && s.selectedWorktreeId) {
-      return { selectedWorktreeId: null, selectedJobId: null };
+      return { selectedWorktreeId: null, selectedJobId: null, showAdvancedSettings: false };
     }
-    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null };
+    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null, showAdvancedSettings: false };
   }),
   selectWorktree: (projectId, worktreeId) => set({ selectedProjectId: projectId, selectedWorktreeId: worktreeId, selectedJobId: null }),
   toggleProjectExpanded: (projectId) => set((s) => {
@@ -369,6 +374,11 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
+  setShowAdvancedSettings: (show, section) => set({
+    showAdvancedSettings: show,
+    advancedSettingsSection: section ?? null,
+    ...(show ? { showSettings: false } : {}),
+  }),
   setShowAddTerminal: (show) => set({ showAddTerminal: show }),
   addTerminalTab: (projectId, name, worktreeId) => {
     const tab: TerminalTab = { id: crypto.randomUUID(), projectId, name, createdAt: new Date().toISOString(), ...(worktreeId ? { worktreeId } : {}) };
