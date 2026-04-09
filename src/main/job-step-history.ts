@@ -427,6 +427,16 @@ export function computeRevertTargetStates(
     }
   }
 
+  // Also collect files from rejected steps before targetStepOrder
+  // (these were reverted but need to be re-applied when editing a reverted step)
+  for (const step of steps) {
+    if (step.order >= targetStepOrder) break;
+    if (!step.rejectedAt) continue;
+    for (const file of step.files) {
+      affectedFiles.add(file.path);
+    }
+  }
+
   for (const filePath of affectedFiles) {
     const desired = boundaryState.get(filePath);
     if (desired) {

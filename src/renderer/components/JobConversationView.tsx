@@ -25,13 +25,102 @@ function formatTimestamp(iso: string): string {
   return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`;
 }
 
-/* ─── Sub-components ─── */
+/* ─── Icons ─── */
 
-function PromptBubble({ label, timestamp, text }: { label: string; timestamp: string; text: string }) {
+function RevertIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5M10 3v6" />
+    </svg>
+  );
+}
+
+function RedoIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M10 6H5M7.5 3.5L10 6l-2.5 2.5M2 3v6" />
+    </svg>
+  );
+}
+
+function EditIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8.5 1.5l2 2L4 10H2v-2l6.5-6.5z" />
+    </svg>
+  );
+}
+
+function SpinnerIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className="shrink-0 animate-spin text-content-tertiary">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="28 10" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* ─── Prompt Bubble with action buttons ─── */
+
+function PromptBubble({
+  label,
+  timestamp,
+  text,
+  canRevert,
+  canRedo,
+  canEdit,
+  isPending,
+  onRevert,
+  onRedo,
+  onEdit,
+}: {
+  label: string;
+  timestamp: string;
+  text: string;
+  canRevert?: boolean;
+  canRedo?: boolean;
+  canEdit?: boolean;
+  isPending?: boolean;
+  onRevert?: () => void;
+  onRedo?: () => void;
+  onEdit?: () => void;
+}) {
   return (
     <div className="group/prompt flex gap-2.5 justify-end">
       <div className="flex-1 min-w-0 flex flex-col items-end">
-        <div className="flex items-center gap-1.5 mb-1">
+        <div className="flex items-center gap-1 mb-1">
+          {/* Action buttons — visible on hover */}
+          {isPending && <SpinnerIcon size={12} />}
+
+          {!isPending && canEdit && onEdit && (
+            <button
+              onClick={onEdit}
+              className="p-1 rounded text-content-tertiary/40 hover:text-btn-primary hover:bg-btn-primary/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
+              title="Edit and re-send"
+            >
+              <EditIcon />
+            </button>
+          )}
+
+          {!isPending && canRevert && onRevert && (
+            <button
+              onClick={onRevert}
+              className="p-1 rounded text-content-tertiary/40 hover:text-semantic-error hover:bg-semantic-error-bg/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
+              title="Revert changes from this step"
+            >
+              <RevertIcon />
+            </button>
+          )}
+
+          {!isPending && canRedo && onRedo && (
+            <button
+              onClick={onRedo}
+              className="p-1 rounded text-content-tertiary/40 hover:text-semantic-success hover:bg-semantic-success-bg/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
+              title="Redo this step"
+            >
+              <RedoIcon />
+            </button>
+          )}
+
           <CopyButton text={text} className="opacity-0 group-hover/prompt:opacity-100 transition-opacity" />
           <span className="text-[10px] font-semibold text-content-tertiary">{label}</span>
           <span className="text-[10px] text-content-tertiary/50">{timestamp}</span>
@@ -52,6 +141,88 @@ function PromptBubble({ label, timestamp, text }: { label: string; timestamp: st
     </div>
   );
 }
+
+/* ─── Edit Prompt Bubble ─── */
+
+function EditPromptBubble({
+  originalText,
+  onSubmit,
+  onCancel,
+}: {
+  originalText: string;
+  onSubmit: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const [editText, setEditText] = useState(originalText);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (ta) {
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight}px`;
+    }
+  }, []);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (editText.trim()) onSubmit(editText.trim());
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onCancel();
+    }
+  };
+
+  return (
+    <div className="flex gap-2.5 justify-end">
+      <div className="flex-1 min-w-0 flex flex-col items-end">
+        <div className="max-w-[85%] w-full rounded-xl rounded-tr-sm bg-btn-primary/10 border border-btn-primary/30 px-3.5 py-2.5">
+          <textarea
+            ref={textareaRef}
+            value={editText}
+            onChange={(e) => {
+              setEditText(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${e.target.scrollHeight}px`;
+            }}
+            onKeyDown={handleKeyDown}
+            className="w-full text-[12.5px] leading-relaxed text-content-primary bg-transparent resize-none outline-none"
+            rows={1}
+          />
+          <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-btn-primary/15">
+            <button
+              onClick={onCancel}
+              className="px-2.5 py-1 text-[10px] font-medium text-content-tertiary hover:text-content-secondary rounded transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => { if (editText.trim()) onSubmit(editText.trim()); }}
+              disabled={!editText.trim()}
+              className="px-2.5 py-1 text-[10px] font-medium text-content-inverted bg-btn-primary hover:bg-btn-primary-hover rounded disabled:opacity-40 transition-colors"
+            >
+              Send &amp; re-run
+            </button>
+            <span className="text-[9px] text-content-tertiary/50">⌘↵</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Avatar */}
+      <div className="w-6 h-6 rounded-full bg-btn-primary flex items-center justify-center shrink-0 mt-0.5">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" className="text-content-inverted">
+          <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v2h20v-2c0-3.33-6.67-5-10-5z" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Response Bubble ─── */
 
 function ResponseBubble({ text }: { text: string }) {
   if (!text) return null;
@@ -112,78 +283,23 @@ const IterationStreamingLog = memo(function IterationStreamingLog({
   );
 });
 
-/* ─── Checkpoint Bar ─── */
+/* ─── Checkpoint Info (files changed, no action buttons) ─── */
 
-function CheckpointBar({
-  stepSnapshot,
-  stepOrder,
-  isReverted,
-  canRevert,
-  canRedo,
-  isPending,
-  onRevert,
-  onRedo,
-}: {
-  stepSnapshot?: JobStepSnapshot;
-  stepOrder: number;
-  isReverted: boolean;
-  canRevert: boolean;
-  canRedo: boolean;
-  isPending: boolean;
-  onRevert: (order: number) => void;
-  onRedo: (order: number) => void;
-}) {
-  const filesCount = stepSnapshot?.files.length ?? 0;
-  const label = stepOrder === 0 ? 'Initial development' : `Follow-up #${stepOrder}`;
+function CheckpointInfo({ stepSnapshot }: { stepSnapshot?: JobStepSnapshot }) {
+  if (!stepSnapshot || stepSnapshot.files.length === 0) return null;
+  const filesCount = stepSnapshot.files.length;
+  const isReverted = !!stepSnapshot.rejectedAt;
 
   return (
-    <div className={`flex items-center gap-3 px-4 py-2 rounded-lg border ${
+    <div className={`flex items-center gap-2 px-3 py-1.5 rounded border text-[10px] ${
       isReverted
-        ? 'border-semantic-error/20 bg-semantic-error-bg/5'
-        : 'border-chrome-subtle/30 bg-surface-tertiary/20'
+        ? 'border-semantic-error/15 bg-semantic-error-bg/5 text-content-tertiary'
+        : 'border-chrome-subtle/20 bg-surface-tertiary/10 text-content-tertiary'
     }`}>
-      <div className="flex-1 min-w-0">
-        <span className={`text-[11px] font-medium ${isReverted ? 'text-content-tertiary line-through' : 'text-content-secondary'}`}>
-          {label}
-        </span>
-        {filesCount > 0 && (
-          <span className="text-[10px] text-content-tertiary ml-2">
-            {filesCount} file{filesCount !== 1 ? 's' : ''} changed
-          </span>
-        )}
-      </div>
-
-      {isPending && (
-        <svg width="14" height="14" viewBox="0 0 16 16" className="shrink-0 animate-spin text-content-tertiary">
-          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="28 10" strokeLinecap="round" />
-        </svg>
-      )}
-
-      {!isPending && canRevert && (
-        <button
-          onClick={() => onRevert(stepOrder)}
-          className="shrink-0 flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-content-tertiary hover:text-semantic-error hover:bg-semantic-error-bg/10 transition-all"
-          title="Revert to before this step"
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5M10 3v6" />
-          </svg>
-          Revert
-        </button>
-      )}
-
-      {!isPending && canRedo && (
-        <button
-          onClick={() => onRedo(stepOrder)}
-          className="shrink-0 flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium text-content-tertiary hover:text-semantic-success hover:bg-semantic-success-bg/10 transition-all"
-          title="Redo this step"
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-            <path d="M10 6H5M7.5 3.5L10 6l-2.5 2.5M2 3v6" />
-          </svg>
-          Redo
-        </button>
-      )}
+      <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+        <path d="M6 1v10M1 6h10" />
+      </svg>
+      <span>{filesCount} file{filesCount !== 1 ? 's' : ''} changed</span>
     </div>
   );
 }
@@ -202,9 +318,14 @@ function IterationSection({
   isReverted,
   canRevert,
   canRedo,
+  canEdit,
   isPending,
+  isEditing,
   onRevert,
   onRedo,
+  onEdit,
+  onEditSubmit,
+  onEditCancel,
 }: {
   jobId: string;
   iterationIndex: number;
@@ -217,9 +338,14 @@ function IterationSection({
   isReverted: boolean;
   canRevert: boolean;
   canRedo: boolean;
+  canEdit: boolean;
   isPending: boolean;
-  onRevert: (order: number) => void;
-  onRedo: (order: number) => void;
+  isEditing: boolean;
+  onRevert: () => void;
+  onRedo: () => void;
+  onEdit: () => void;
+  onEditSubmit: (text: string) => void;
+  onEditCancel: () => void;
 }) {
   const [logExpanded, setLogExpanded] = useState(false);
   const toolCount = useMemo(
@@ -229,15 +355,30 @@ function IterationSection({
 
   return (
     <div className={`space-y-4 ${isReverted ? 'opacity-50' : ''}`}>
-      {/* User prompt */}
-      <PromptBubble
-        label={iterationIndex === 0 ? 'You' : (title || `Follow-up #${iterationIndex}`)}
-        timestamp={formatTimestamp(timestamp)}
-        text={prompt}
-      />
+      {/* User prompt — with action buttons or edit mode */}
+      {isEditing ? (
+        <EditPromptBubble
+          originalText={prompt}
+          onSubmit={onEditSubmit}
+          onCancel={onEditCancel}
+        />
+      ) : (
+        <PromptBubble
+          label={iterationIndex === 0 ? 'You' : (title || `Follow-up #${iterationIndex}`)}
+          timestamp={formatTimestamp(timestamp)}
+          text={prompt}
+          canRevert={canRevert}
+          canRedo={canRedo}
+          canEdit={canEdit}
+          isPending={isPending}
+          onRevert={onRevert}
+          onRedo={onRedo}
+          onEdit={onEdit}
+        />
+      )}
 
       {/* Collapsible streaming log */}
-      {entries.length > 0 && (
+      {entries.length > 0 && !isEditing && (
         <div>
           <button
             onClick={() => setLogExpanded(!logExpanded)}
@@ -258,21 +399,10 @@ function IterationSection({
       )}
 
       {/* Agent response */}
-      {summaryText && <ResponseBubble text={summaryText} />}
+      {summaryText && !isEditing && <ResponseBubble text={summaryText} />}
 
-      {/* Checkpoint bar */}
-      {stepSnapshot && (
-        <CheckpointBar
-          stepSnapshot={stepSnapshot}
-          stepOrder={stepSnapshot.order}
-          isReverted={isReverted}
-          canRevert={canRevert}
-          canRedo={canRedo}
-          isPending={isPending}
-          onRevert={onRevert}
-          onRedo={onRedo}
-        />
-      )}
+      {/* Files changed info */}
+      {!isEditing && <CheckpointInfo stepSnapshot={stepSnapshot} />}
     </div>
   );
 }
@@ -286,6 +416,7 @@ export function JobConversationView() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const api = useElectronAPI();
   const [pendingAction, setPendingAction] = useState<{ stepOrder: number; type: 'revert' | 'redo' } | null>(null);
+  const [editingStep, setEditingStep] = useState<number | null>(null);
 
   const job = jobs.find((j) => j.id === promptHistoryJobId);
   const outputLog = useJobOutput(promptHistoryJobId || '');
@@ -293,17 +424,23 @@ export function JobConversationView() {
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPromptHistoryJobId(null);
+      if (e.key === 'Escape') {
+        if (editingStep !== null) {
+          setEditingStep(null);
+        } else {
+          setPromptHistoryJobId(null);
+        }
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [setPromptHistoryJobId]);
+  }, [setPromptHistoryJobId, editingStep]);
 
   const handleRevert = useCallback(async (stepOrder: number) => {
     if (!promptHistoryJobId) return;
-    const label = stepOrder === 0 ? 'original state' : `after follow-up #${stepOrder}`;
+    const label = stepOrder === 0 ? 'original state' : `before follow-up #${stepOrder}`;
     const confirmed = window.confirm(
-      `Revert to "${label}"? This will undo file changes made after that point. You can redo them later.`,
+      `Revert to "${label}"? This will undo file changes. You can redo them later.`,
     );
     if (!confirmed) return;
     setPendingAction({ stepOrder, type: 'revert' });
@@ -336,6 +473,33 @@ export function JobConversationView() {
     }
   }, [api, promptHistoryJobId]);
 
+  const handleEditSubmit = useCallback(async (stepOrder: number, newText: string) => {
+    if (!promptHistoryJobId) return;
+    setEditingStep(null);
+
+    // First revert to before this step
+    setPendingAction({ stepOrder, type: 'revert' });
+    try {
+      const revertResult = await api.jobsRestoreCheckpoint(promptHistoryJobId, stepOrder);
+      if (!revertResult.success) {
+        window.alert(revertResult.error || 'Failed to revert before re-sending');
+        setPendingAction(null);
+        return;
+      }
+
+      // Then send as a new follow-up with the modified text
+      await api.jobsFollowUp(promptHistoryJobId, newText);
+
+      // Close the dialog since the job is now running again
+      setPromptHistoryJobId(null);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to edit and re-send';
+      window.alert(message);
+    } finally {
+      setPendingAction(null);
+    }
+  }, [api, promptHistoryJobId, setPromptHistoryJobId]);
+
   if (!job) return null;
 
   const followUps = job.followUps || [];
@@ -357,7 +521,7 @@ export function JobConversationView() {
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
         className="absolute inset-0 bg-surface-overlay/60 backdrop-blur-[3px]"
-        onClick={() => setPromptHistoryJobId(null)}
+        onClick={() => { if (editingStep === null) setPromptHistoryJobId(null); }}
       />
 
       <div
@@ -398,9 +562,14 @@ export function JobConversationView() {
             isReverted={!!stepByOrder.get(0)?.rejectedAt}
             canRevert={isCompleted && !!stepByOrder.get(0) && !stepByOrder.get(0)!.rejectedAt}
             canRedo={isCompleted && !!stepByOrder.get(0)?.rejectedAt && firstRevertedOrder === 0}
+            canEdit={isCompleted && !!stepByOrder.get(0)}
             isPending={pendingAction?.stepOrder === 0}
-            onRevert={handleRevert}
-            onRedo={handleRedo}
+            isEditing={editingStep === 0}
+            onRevert={() => handleRevert(0)}
+            onRedo={() => handleRedo(0)}
+            onEdit={() => setEditingStep(0)}
+            onEditSubmit={(text) => handleEditSubmit(0, text)}
+            onEditCancel={() => setEditingStep(null)}
           />
 
           {/* Follow-up iterations */}
@@ -430,9 +599,14 @@ export function JobConversationView() {
                   isReverted={isReverted}
                   canRevert={isCompleted && !!step && !step.rejectedAt}
                   canRedo={isCompleted && !!step?.rejectedAt && firstRevertedOrder === stepOrder}
+                  canEdit={isCompleted && !!step}
                   isPending={pendingAction?.stepOrder === stepOrder}
-                  onRevert={handleRevert}
-                  onRedo={handleRedo}
+                  isEditing={editingStep === stepOrder}
+                  onRevert={() => handleRevert(stepOrder)}
+                  onRedo={() => handleRedo(stepOrder)}
+                  onEdit={() => setEditingStep(stepOrder)}
+                  onEditSubmit={(text) => handleEditSubmit(stepOrder, text)}
+                  onEditCancel={() => setEditingStep(null)}
                 />
               </div>
             );

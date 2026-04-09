@@ -2585,14 +2585,18 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
     const filesChanged = await directRestoreFiles(workingPath, targets);
 
-    // Mark steps at order >= targetStepOrder as reverted
+    // Mark steps at order >= targetStepOrder as reverted; un-reject steps before target
     const now = new Date().toISOString();
-    const updatedStepSnapshots = stepSnapshots.map(s =>
-      s.order >= targetStepOrder ? { ...s, rejectedAt: now } : s,
-    );
+    const updatedStepSnapshots = stepSnapshots.map(s => {
+      if (s.order >= targetStepOrder) return { ...s, rejectedAt: now };
+      if (s.rejectedAt) return { ...s, rejectedAt: undefined };
+      return s;
+    });
     const updatedFollowUps = (job.followUps || []).map((f, i) => {
       const stepOrder = i + 1;
-      return stepOrder >= targetStepOrder ? { ...f, rolledBack: true } : f;
+      if (stepOrder >= targetStepOrder) return { ...f, rolledBack: true };
+      if (f.rolledBack) return { ...f, rolledBack: false };
+      return f;
     });
 
     const updated = updateJob(jobId, { stepSnapshots: updatedStepSnapshots, followUps: updatedFollowUps });
