@@ -7,7 +7,16 @@ on:
 
 jobs:
   build-mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-14
+          - arch: x64
+            runner: macos-13
+
+    runs-on: ${{ matrix.runner }}
 
     permissions:
       contents: write
@@ -60,7 +69,7 @@ jobs:
           APPLE_API_KEY: ~/private_keys/AuthKey_${{ secrets.APPLE_API_KEY_ID }}.p8
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: pnpm exec electron-builder --publish always
+        run: pnpm exec electron-builder --${{ matrix.arch }} --publish always
 
   build-win:
     runs-on: windows-latest

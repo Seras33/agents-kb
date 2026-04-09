@@ -1,6 +1,6 @@
 {
   "name": "agents-kb",
-  "version": "0.0.18a",
+  "version": "0.0.19",
   "description": "The Kanban board for terminal-based agents",
   "main": "out/main/main.js",
   "scripts": {
@@ -10,7 +10,10 @@
     "postinstall": "electron-builder install-app-deps",
     "package": "pnpm build && electron-builder --dir",
     "make": "pnpm build && electron-builder",
-    "make:win": "pnpm build && electron-builder  --win --x64",
+    "make:mac": "pnpm build && electron-builder --mac",
+    "make:mac:arm64": "pnpm build && electron-builder --mac --arm64",
+    "make:mac:x64": "pnpm build && electron-builder --mac --x64",
+    "make:win": "pnpm build && electron-builder --win --x64",
     "publish": "pnpm build && electron-builder --publish always"
   },
   "license": "MIT",
