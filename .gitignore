@@ -7,6 +7,7 @@ release/
 .DS_Store
 .cursor/
 .claude/
+.pnpm-store/
 
 AGENTS.md
 CLAUDE.md

@@ -401,6 +401,125 @@ export async function validateRollbackTargets(
   });
 }
 
+export function computeRevertTargetStates(
+  stepSnapshots: JobStepSnapshot[],
+  targetStepOrder: number,
+): { targets: Map<string, FileState>; unsupportedBinary: string[] } {
+  const steps = sortedSteps(stepSnapshots);
+  const targets = new Map<string, FileState>();
+  const unsupportedBinary: string[] = [];
+
+  // Build boundary state: file states after all steps before targetStepOrder
+  const boundaryState = new Map<string, FileState>();
+  for (const step of steps) {
+    if (step.order >= targetStepOrder) break;
+    for (const file of step.files) {
+      boundaryState.set(file.path, fileSnapshotAfterState(file));
+    }
+  }
+
+  // Collect all files affected by steps at or after targetStepOrder
+  const affectedFiles = new Set<string>();
+  for (const step of steps) {
+    if (step.order < targetStepOrder) continue;
+    for (const file of step.files) {
+      affectedFiles.add(file.path);
+    }
+  }
+
+  // Also collect files from rejected steps before targetStepOrder
+  // (these were reverted but need to be re-applied when editing a reverted step)
+  for (const step of steps) {
+    if (step.order >= targetStepOrder) break;
+    if (!step.rejectedAt) continue;
+    for (const file of step.files) {
+      affectedFiles.add(file.path);
+    }
+  }
+
+  for (const filePath of affectedFiles) {
+    const desired = boundaryState.get(filePath);
+    if (desired) {
+      if (desired.isBinary) {
+        unsupportedBinary.push(filePath);
+        continue;
+      }
+      targets.set(filePath, desired);
+    } else {
+      // File was not touched before targetStepOrder — restore to state before first touch
+      let earliest: JobFileSnapshot | undefined;
+      for (const step of steps) {
+        for (const file of step.files) {
+          if (file.path === filePath) { earliest = file; break; }
+        }
+        if (earliest) break;
+      }
+      if (earliest) {
+        const before = fileSnapshotBeforeState(earliest);
+        if (before.isBinary) {
+          unsupportedBinary.push(filePath);
+          continue;
+        }
+        targets.set(filePath, before);
+      }
+    }
+  }
+
+  return { targets, unsupportedBinary };
+}
+
+export function computeRedoTargetStates(
+  step: JobStepSnapshot,
+): { targets: Map<string, FileState>; unsupportedBinary: string[] } {
+  const targets = new Map<string, FileState>();
+  const unsupportedBinary: string[] = [];
+
+  for (const file of step.files) {
+    const after = fileSnapshotAfterState(file);
+    if (after.isBinary) {
+      unsupportedBinary.push(file.path);
+      continue;
+    }
+    targets.set(file.path, after);
+  }
+
+  return { targets, unsupportedBinary };
+}
+
+export async function directRestoreFiles(
+  projectPath: string,
+  targetStates: Map<string, FileState>,
+): Promise<string[]> {
+  const changed: string[] = [];
+
+  for (const [filePath, state] of targetStates) {
+    const absolutePath = path.isAbsolute(filePath)
+      ? filePath
+      : path.join(projectPath, filePath);
+
+    if (!state.exists) {
+      // Delete the file if it currently exists
+      try {
+        await fs.promises.unlink(absolutePath);
+        changed.push(filePath);
+      } catch (err) {
+        const e = err as NodeJS.ErrnoException;
+        if (e.code !== 'ENOENT') throw err;
+        // Already gone — no change needed
+      }
+    } else {
+      if (state.isBinary) {
+        throw new Error(`Cannot restore binary file: ${filePath}`);
+      }
+      await fs.promises.mkdir(path.dirname(absolutePath), { recursive: true });
+      await fs.promises.writeFile(absolutePath, state.content || '', 'utf-8');
+      changed.push(filePath);
+    }
+  }
+
+  return changed;
+}
+
 export function serializeRollbackContext(targets: RollbackFileTarget[], targetLabel: string): string {
   const parts = [
     `Target rollback boundary: ${targetLabel}`,

@@ -602,6 +602,14 @@ export interface Job {
   worktreeId?: string;
 }
 
+/* --- Checkpoint Restore --- */
+
+export interface CheckpointRestoreResult {
+  success: boolean;
+  error?: string;
+  filesChanged?: string[];
+}
+
 /* --- Git Changed Files --- */
 
 export interface ChangedFile {

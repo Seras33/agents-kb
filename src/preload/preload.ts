@@ -53,6 +53,8 @@ const api: ElectronAPI = {
   jobsEditPlan: (jobId, feedback, images) => ipcRenderer.invoke('jobs:edit-plan', jobId, feedback, images),
   jobsGetDiff: (jobId) => ipcRenderer.invoke('jobs:get-diff', jobId),
   jobsRejectJob: (jobId, snapshotIndex) => ipcRenderer.invoke('jobs:reject-job', jobId, snapshotIndex),
+  jobsRestoreCheckpoint: (jobId, targetStepOrder) => ipcRenderer.invoke('jobs:restore-checkpoint', jobId, targetStepOrder),
+  jobsRedoCheckpoint: (jobId, targetStepOrder) => ipcRenderer.invoke('jobs:redo-checkpoint', jobId, targetStepOrder),
   jobsFollowUp: (jobId, prompt, images) => ipcRenderer.invoke('jobs:follow-up', jobId, prompt, images),
 
   // File Rewind
