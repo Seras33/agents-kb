@@ -15,7 +15,7 @@ const api: ElectronAPI = {
   projectsOpenFolder: (id, worktreeId) => ipcRenderer.invoke('projects:open-folder', id, worktreeId),
 
   // Git
-  gitListBranches: (projectId) => ipcRenderer.invoke('git:list-branches', projectId),
+  gitListBranches: (projectId, options) => ipcRenderer.invoke('git:list-branches', projectId, options),
   gitBranchesStatus: (projectId) => ipcRenderer.invoke('git:branches-status', projectId),
   gitCheckout: (projectId, branch) => ipcRenderer.invoke('git:checkout', projectId, branch),
   gitPush: (projectId, branch) => ipcRenderer.invoke('git:push', projectId, branch),

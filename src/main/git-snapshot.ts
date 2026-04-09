@@ -58,18 +58,41 @@ export async function isGitRepoRoot(projectPath: string): Promise<boolean> {
 
 export async function listBranches(
   projectPath: string,
-): Promise<{ branches: string[]; current: string } | null> {
+  options?: { includeRemote?: boolean },
+): Promise<{ branches: string[]; current: string; remoteBranches?: string[] } | null> {
   if (!(await isGitRepoRoot(projectPath))) return null;
 
   try {
     const branchOutput = await git(projectPath, 'branch', '--list', '--no-color');
     const branches = branchOutput
       .split('\n')
-      .map((line) => line.replace(/^\*?\s+/, '').trim())
+      .map((line) => line.replace(/^[*+]?\s+/, '').trim())
       .filter(Boolean);
 
     const current = await git(projectPath, 'rev-parse', '--abbrev-ref', 'HEAD');
-    return { branches, current };
+
+    let remoteBranches: string[] | undefined;
+    if (options?.includeRemote) {
+      try {
+        // Fetch latest remote refs (best-effort, don't block on failure)
+        await execFileAsync('git', ['fetch', '--prune'], {
+          cwd: projectPath,
+          timeout: 10000,
+          env: { ...process.env, FORCE_COLOR: '0' },
+        }).catch(() => {});
+        const remoteOutput = await git(projectPath, 'branch', '-r', '--no-color');
+        remoteBranches = remoteOutput
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line && !line.includes('->'))
+          .map((line) => line.replace(/^origin\//, ''))
+          .filter((name) => !branches.includes(name));
+      } catch {
+        remoteBranches = [];
+      }
+    }
+
+    return { branches, current, remoteBranches };
   } catch {
     return null;
   }
@@ -208,7 +231,7 @@ export async function getBranchesStatus(projectPath: string): Promise<BranchStat
 
     const branches = branchOutput
       .split('\n')
-      .map((line) => line.replace(/^\*?\s+/, '').trim())
+      .map((line) => line.replace(/^[*+]?\s+/, '').trim())
       .filter(Boolean);
 
     const results: BranchStatus[] = [];

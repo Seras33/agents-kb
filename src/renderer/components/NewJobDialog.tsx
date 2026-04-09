@@ -20,7 +20,6 @@ export function NewJobDialog() {
   const storeWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
-  const addWorktreeToProject = useKanbanStore((s) => s.addWorktreeToProject);
   const api = useElectronAPI();
 
   const [selectedProjectId, setSelectedProjectId] = useState(filteredProjectId || projects[0]?.id || '');
@@ -34,6 +33,10 @@ export function NewJobDialog() {
   const [loadingBranches, setLoadingBranches] = useState(false);
   const [isCreatingBranch, setIsCreatingBranch] = useState(false);
   const [isCreatingWorktree, setIsCreatingWorktree] = useState(false);
+  const [worktreeFromExisting, setWorktreeFromExisting] = useState(false);
+  const [worktreeExistingBranch, setWorktreeExistingBranch] = useState('');
+  const [remoteBranches, setRemoteBranches] = useState<string[]>([]);
+  const [loadingRemoteBranches, setLoadingRemoteBranches] = useState(false);
   const [newBranchName, setNewBranchName] = useState('');
   const [branchError, setBranchError] = useState('');
   // Map of branch name → worktreeId (branches that have an existing worktree)
@@ -139,20 +142,52 @@ export function NewJobDialog() {
       let branchToUse: string | undefined;
       let worktreeIdToUse: string | undefined = selectedWorktreeId;
 
-      if (isCreatingWorktree && newBranchName.trim()) {
+      if (isCreatingWorktree && worktreeFromExisting) {
+        if (!worktreeExistingBranch) {
+          setBranchError('Select a branch');
+          setSubmitting(false);
+          return;
+        }
+      }
+      if (isCreatingWorktree && !worktreeFromExisting) {
+        if (!newBranchName.trim()) {
+          setBranchError('Branch name is required');
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      if (isCreatingWorktree && worktreeFromExisting && worktreeExistingBranch) {
+        // Worktree from an existing branch (local or remote)
+        const isRemote = worktreeExistingBranch.startsWith('remote:');
+        const branchName = isRemote ? worktreeExistingBranch.slice('remote:'.length) : worktreeExistingBranch;
+        // For remote branches, we create a local tracking branch; for local branches, no new branch needed
+        const result = await api.worktreeCreate(
+          selectedProjectId,
+          branchName,
+          isRemote,
+          isRemote ? `origin/${branchName}` : undefined,
+        );
+        if (!result.success) {
+          setError(result.error || 'Failed to create worktree');
+          setSubmitting(false);
+          return;
+        }
+        branchToUse = branchName;
+        worktreeIdToUse = result.worktree?.id;
+      } else if (isCreatingWorktree && !worktreeFromExisting && newBranchName.trim()) {
+        // Worktree with a new branch
         const validationError = validateBranchName(newBranchName.trim());
         if (validationError) {
           setBranchError(validationError);
           setSubmitting(false);
           return;
         }
-        // Check if branch already exists
-        const branchExists = branches.includes(newBranchName.trim());
         const result = await api.worktreeCreate(
           selectedProjectId,
           newBranchName.trim(),
-          !branchExists,
-          !branchExists ? selectedBranch : undefined,
+          true,
+          selectedBranch,
         );
         if (!result.success) {
           setError(result.error || 'Failed to create worktree');
@@ -161,9 +196,6 @@ export function NewJobDialog() {
         }
         branchToUse = newBranchName.trim();
         worktreeIdToUse = result.worktree?.id;
-        if (result.worktree) {
-          addWorktreeToProject(selectedProjectId, result.worktree);
-        }
       } else if (isCreatingBranch && newBranchName.trim()) {
         const validationError = validateBranchName(newBranchName.trim());
         if (validationError) {
@@ -294,9 +326,19 @@ export function NewJobDialog() {
                     } else if (e.target.value === CREATE_WORKTREE_VALUE) {
                       setIsCreatingWorktree(true);
                       setIsCreatingBranch(false);
+                      setWorktreeFromExisting(false);
+                      setWorktreeExistingBranch('');
                       setBranchError('');
                       setNewBranchName('');
                       setSelectedWorktreeId(undefined);
+                      // Fetch remote branches for worktree creation
+                      setLoadingRemoteBranches(true);
+                      api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => {
+                        setLoadingRemoteBranches(false);
+                        if (result?.remoteBranches) {
+                          setRemoteBranches(result.remoteBranches);
+                        }
+                      });
                       requestAnimationFrame(() => newBranchInputRef.current?.focus());
                     } else {
                       setIsCreatingBranch(false);
@@ -331,8 +373,8 @@ export function NewJobDialog() {
                 </svg>
               </div>
 
-              {/* New branch/worktree fields — revealed when "Create new branch" or "Create worktree" is selected */}
-              {(isCreatingBranch || isCreatingWorktree) && (
+              {/* New branch fields — revealed when "Create new branch" is selected */}
+              {isCreatingBranch && (
                 <div className="mt-2 space-y-2">
                   <Input
                     ref={newBranchInputRef}
@@ -374,6 +416,133 @@ export function NewJobDialog() {
                       </svg>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Worktree fields — revealed when "Create worktree" is selected */}
+              {isCreatingWorktree && (
+                <div className="mt-2 space-y-2">
+                  {/* Toggle: Existing branch vs New branch */}
+                  <div className="flex gap-1 p-0.5 rounded-lg bg-surface-tertiary/60 border border-chrome-subtle/30">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorktreeFromExisting(true);
+                        setBranchError('');
+                        setNewBranchName('');
+                      }}
+                      className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${
+                        worktreeFromExisting
+                          ? 'bg-surface-elevated text-content-primary shadow-sm'
+                          : 'text-content-tertiary hover:text-content-secondary'
+                      }`}
+                    >
+                      Existing branch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorktreeFromExisting(false);
+                        setBranchError('');
+                        setWorktreeExistingBranch('');
+                        requestAnimationFrame(() => newBranchInputRef.current?.focus());
+                      }}
+                      className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${
+                        !worktreeFromExisting
+                          ? 'bg-surface-elevated text-content-primary shadow-sm'
+                          : 'text-content-tertiary hover:text-content-secondary'
+                      }`}
+                    >
+                      New branch
+                    </button>
+                  </div>
+
+                  {worktreeFromExisting ? (
+                    <>
+                      {/* Existing branch picker (local + remote) */}
+                      <div className="relative">
+                        <select
+                          value={worktreeExistingBranch}
+                          onChange={(e) => {
+                            setWorktreeExistingBranch(e.target.value);
+                            if (branchError) setBranchError('');
+                          }}
+                          disabled={loadingRemoteBranches}
+                          className="w-full appearance-none px-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
+                        >
+                          <option value="" disabled>Select a branch...</option>
+                          {branches.filter((b) => !worktreeBranches[b] && b !== currentBranch).length > 0 && (
+                            <optgroup label="Local branches">
+                              {branches
+                                .filter((b) => !worktreeBranches[b] && b !== currentBranch)
+                                .map((b) => (
+                                  <option key={`local-${b}`} value={b}>{b}</option>
+                                ))}
+                            </optgroup>
+                          )}
+                          {remoteBranches.length > 0 && (
+                            <optgroup label="Remote branches">
+                              {remoteBranches.map((b) => (
+                                <option key={`remote-${b}`} value={`remote:${b}`}>
+                                  origin/{b}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M4 6l4 4 4-4" />
+                        </svg>
+                      </div>
+                      {loadingRemoteBranches && (
+                        <p className="text-[11px] text-content-tertiary">Loading remote branches...</p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* New branch name input */}
+                      <Input
+                        ref={newBranchInputRef}
+                        type="text"
+                        value={newBranchName}
+                        onChange={(e) => {
+                          setNewBranchName(e.target.value);
+                          if (branchError) setBranchError('');
+                        }}
+                        placeholder="feature/my-branch"
+                        error={!!branchError}
+                      />
+                      <div>
+                        <span className="text-[11px] text-content-tertiary mb-1 block">Based on</span>
+                        <div className="relative">
+                          <select
+                            value={selectedBranch}
+                            onChange={(e) => setSelectedBranch(e.target.value)}
+                            disabled={loadingBranches}
+                            className="w-full appearance-none px-3 pr-10 py-1.5 text-xs rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
+                          >
+                            {branches.map((b) => {
+                              const suffixes: string[] = [];
+                              if (b === currentBranch) suffixes.push('current');
+                              if (b === selectedProject?.defaultBranch) suffixes.push('default');
+                              const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
+                              return (
+                                <option key={b} value={b}>
+                                  {b}{suffix}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 6l4 4 4-4" />
+                          </svg>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {branchError && (
+                    <p className="text-[11px] text-semantic-error">{branchError}</p>
+                  )}
                 </div>
               )}
             </div>

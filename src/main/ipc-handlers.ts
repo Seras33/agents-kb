@@ -1594,10 +1594,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       : { success: true, editor: 'default' };
   });
 
-  ipcMain.handle('git:list-branches', async (_event, projectId: string) => {
+  ipcMain.handle('git:list-branches', async (_event, projectId: string, options?: { includeRemote?: boolean }) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return null;
-    const result = await listBranches(project.path);
+    const result = await listBranches(project.path, options);
     if (!result) return null;
     // Annotate branches that have an existing worktree
     const worktreeMap = new Map<string, string>();

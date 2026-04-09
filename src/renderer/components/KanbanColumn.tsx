@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useKanbanStore } from '../hooks/useKanbanStore';
+import { useElectronAPI } from '../hooks/useElectronAPI';
 import { JobCard } from './JobCard';
 import { StageIcon } from './StageIcon';
 import type { Job, KanbanColumn as ColumnType } from '../types/index';
@@ -11,6 +12,7 @@ interface KanbanColumnProps {
 }
 
 export function KanbanColumn({ column, label, jobs }: KanbanColumnProps) {
+  const api = useElectronAPI();
   const selectJob = useKanbanStore((s) => s.selectJob);
   const [isDragOver, setIsDragOver] = useState(false);
   const isDevelopmentColumn = column === 'development';
@@ -36,7 +38,15 @@ export function KanbanColumn({ column, label, jobs }: KanbanColumnProps) {
     setIsDragOver(false);
     const jobId = e.dataTransfer.getData('text/plain');
     if (jobId) {
-      await window.api.jobsAcceptPlan(jobId);
+      try {
+        const updated = await api.jobsAcceptPlan(jobId);
+        if (updated) {
+          useKanbanStore.getState().updateJob(updated);
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to start development';
+        window.alert(message);
+      }
     }
   };
 

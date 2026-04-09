@@ -29,7 +29,7 @@ export interface ElectronAPI {
   projectsOpenFolder: (id: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
 
   // Git
-  gitListBranches: (projectId: string) => Promise<{ branches: string[]; current: string; worktreeBranches: Record<string, string> } | null>;
+  gitListBranches: (projectId: string, options?: { includeRemote?: boolean }) => Promise<{ branches: string[]; current: string; worktreeBranches: Record<string, string>; remoteBranches?: string[] } | null>;
   gitBranchesStatus: (projectId: string) => Promise<{ name: string; isCurrent: boolean; ahead: number; dirtyFiles: number; hasUpstream: boolean; worktreeId?: string }[] | null>;
   gitPush: (projectId: string, branch: string) => Promise<{ success: boolean; error?: string }>;
   gitDeleteBranch: (projectId: string, branch: string) => Promise<{ success: boolean; error?: string }>;
