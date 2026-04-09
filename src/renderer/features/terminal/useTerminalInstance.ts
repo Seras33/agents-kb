@@ -11,6 +11,7 @@ import {
 interface UseTerminalInstanceOptions {
   terminalId: string;
   projectId: string;
+  worktreeId?: string;
   isActive: boolean;
 }
 
@@ -24,6 +25,7 @@ interface UseTerminalInstanceReturn {
 export function useTerminalInstance({
   terminalId,
   projectId,
+  worktreeId,
   isActive,
 }: UseTerminalInstanceOptions): UseTerminalInstanceReturn {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -56,7 +58,7 @@ export function useTerminalInstance({
       try {
         let instance = getInstance(terminalId);
         if (!instance) {
-          instance = await createInstance(terminalId, projectId);
+          instance = await createInstance(terminalId, projectId, worktreeId);
         }
 
         if (!mounted) return;
@@ -85,7 +87,7 @@ export function useTerminalInstance({
         window.clearTimeout(activationTimeout);
       }
     };
-  }, [attachAndActivate, projectId, terminalId]);
+  }, [attachAndActivate, projectId, worktreeId, terminalId]);
 
   // Subscribe to status changes
   useEffect(() => {

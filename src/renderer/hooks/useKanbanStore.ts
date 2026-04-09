@@ -69,7 +69,7 @@ interface KanbanState {
   setShowArchivedJobs: (show: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
   setShowAddTerminal: (show: boolean) => void;
-  addTerminalTab: (projectId: string, name: string) => TerminalTab;
+  addTerminalTab: (projectId: string, name: string, worktreeId?: string) => TerminalTab;
   removeTerminalTab: (tabId: string) => void;
   renameTerminalTab: (tabId: string, name: string) => void;
   setActiveTerminal: (tabId: string) => void;
@@ -82,7 +82,7 @@ interface KanbanState {
   setActiveSplitPane: (pane: 'left' | 'right') => void;
   setActivePaneTab: (pane: 'left' | 'right', tabId: string) => void;
   moveTabToPane: (tabId: string, targetPane: 'left' | 'right') => void;
-  addTerminalTabToPane: (projectId: string, name: string, pane: 'left' | 'right') => TerminalTab;
+  addTerminalTabToPane: (projectId: string, name: string, pane: 'left' | 'right', worktreeId?: string) => TerminalTab;
   reorderPaneTabs: (pane: 'left' | 'right' | 'single', orderedTabIds: string[]) => void;
   setPromptHistoryJobId: (id: string | null) => void;
   setShowWhatsNew: (show: boolean) => void;
@@ -370,8 +370,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
   setShowAddTerminal: (show) => set({ showAddTerminal: show }),
-  addTerminalTab: (projectId, name) => {
-    const tab: TerminalTab = { id: crypto.randomUUID(), projectId, name, createdAt: new Date().toISOString() };
+  addTerminalTab: (projectId, name, worktreeId) => {
+    const tab: TerminalTab = { id: crypto.randomUUID(), projectId, name, createdAt: new Date().toISOString(), ...(worktreeId ? { worktreeId } : {}) };
     set((s) => {
       const newTabs = [...s.terminalTabs, tab];
       if (s.terminalSplit) {
@@ -569,8 +569,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       activeTerminalId: tabId,
     };
   }),
-  addTerminalTabToPane: (projectId, name, pane) => {
-    const tab: TerminalTab = { id: crypto.randomUUID(), projectId, name, createdAt: new Date().toISOString() };
+  addTerminalTabToPane: (projectId, name, pane, worktreeId) => {
+    const tab: TerminalTab = { id: crypto.randomUUID(), projectId, name, createdAt: new Date().toISOString(), ...(worktreeId ? { worktreeId } : {}) };
     set((s) => {
       const newTabs = [...s.terminalTabs, tab];
       if (!s.terminalSplit) {

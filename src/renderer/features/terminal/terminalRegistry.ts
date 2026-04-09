@@ -75,7 +75,7 @@ function cleanupInstance(
   instance.terminal.dispose();
 }
 
-export async function createInstance(terminalId: string, projectId: string): Promise<TerminalInstance> {
+export async function createInstance(terminalId: string, projectId: string, worktreeId?: string): Promise<TerminalInstance> {
   const existing = instances.get(terminalId);
   if (existing) return existing;
 
@@ -142,7 +142,7 @@ export async function createInstance(terminalId: string, projectId: string): Pro
 
     try {
       // Spawn the PTY (open/fit happens later via attachInstance once in DOM)
-      await window.electronAPI.terminalCreate(projectId, terminalId);
+      await window.electronAPI.terminalCreate(projectId, terminalId, worktreeId);
     } catch (error) {
       cleanupInstance(terminalId, instance, { killPty: false });
       throw error;

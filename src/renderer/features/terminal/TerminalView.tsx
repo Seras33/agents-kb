@@ -5,11 +5,12 @@ import { focusInstance } from './terminalRegistry';
 interface TerminalViewProps {
   terminalId: string;
   projectId: string;
+  worktreeId?: string;
   isActive: boolean;
 }
 
-export function TerminalView({ terminalId, projectId, isActive }: TerminalViewProps) {
-  const { containerRef } = useTerminalInstance({ terminalId, projectId, isActive });
+export function TerminalView({ terminalId, projectId, worktreeId, isActive }: TerminalViewProps) {
+  const { containerRef } = useTerminalInstance({ terminalId, projectId, worktreeId, isActive });
 
   const handleMouseDown = useCallback(() => {
     focusInstance(terminalId);

@@ -67,6 +67,7 @@ export function TerminalPane({
             key={tab.id}
             terminalId={tab.id}
             projectId={tab.projectId}
+            worktreeId={tab.worktreeId}
             isActive={tab.id === activeTabId}
           />
         ))}

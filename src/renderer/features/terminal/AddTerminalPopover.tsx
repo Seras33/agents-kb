@@ -19,13 +19,19 @@ export function AddTerminalPopover({ defaultProjectId, pane, onClose }: AddTermi
   const addTerminalTabToPane = useKanbanStore((s) => s.addTerminalTabToPane);
 
   const [projectId, setProjectId] = useState<string>(defaultProjectId ?? projects[0]?.id ?? '');
+  const [worktreeId, setWorktreeId] = useState<string>('');
   const [name, setName] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const projectSelectRef = useRef<HTMLSelectElement>(null);
 
-  // Set default name based on project
+  // Get worktrees for selected project
+  const selectedProject = projects.find((p) => p.id === projectId);
+  const worktrees = selectedProject?.worktrees ?? [];
+
+  // Reset worktree and default name when project changes
   useEffect(() => {
+    setWorktreeId('');
     const count = terminalTabs.filter((t) => t.projectId === projectId).length + 1;
     setName(`Terminal ${count}`);
   }, [projectId, terminalTabs]);
@@ -51,14 +57,15 @@ export function AddTerminalPopover({ defaultProjectId, pane, onClose }: AddTermi
   const handleSubmit = useCallback(
     () => {
       if (!projectId || !name.trim()) return;
+      const wId = worktreeId || undefined;
       if (pane) {
-        addTerminalTabToPane(projectId, name.trim(), pane);
+        addTerminalTabToPane(projectId, name.trim(), pane, wId);
       } else {
-        addTerminalTab(projectId, name.trim());
+        addTerminalTab(projectId, name.trim(), wId);
       }
       onClose();
     },
-    [projectId, name, pane, addTerminalTab, addTerminalTabToPane, onClose],
+    [projectId, name, worktreeId, pane, addTerminalTab, addTerminalTabToPane, onClose],
   );
 
   useShortcut('submitForm', handleSubmit, {
@@ -99,6 +106,42 @@ export function AddTerminalPopover({ defaultProjectId, pane, onClose }: AddTermi
             onChange={setProjectId}
           />
         </div>
+
+        {/* Worktree selector (only if project has worktrees) */}
+        {worktrees.length > 0 && (
+          <div className="mb-4">
+            <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
+              Worktree
+            </label>
+            <div className="relative">
+              <select
+                value={worktreeId}
+                onChange={(e) => setWorktreeId(e.target.value)}
+                className="w-full appearance-none pl-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
+              >
+                <option value="">Main directory</option>
+                {worktrees.map((wt) => (
+                  <option key={wt.id} value={wt.id}>
+                    {wt.label || wt.branch}
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary"
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </div>
+          </div>
+        )}
 
         {/* Name input */}
         <div className="mb-4">
