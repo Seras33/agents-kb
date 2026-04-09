@@ -143,7 +143,7 @@ function shortenPath(p: string): string {
 }
 
 /** Shared section list renderer — used for both top-level and nested sub-agent rendering */
-const SectionList = memo(function SectionList({ sections }: { sections: OutputSection[] }) {
+export const SectionList = memo(function SectionList({ sections }: { sections: OutputSection[] }) {
   return (
     <>
       {sections.map((section) => {

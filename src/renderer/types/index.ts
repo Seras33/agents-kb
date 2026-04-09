@@ -1,7 +1,7 @@
-export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit } from '../../shared/types';
+export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult } from '../../shared/types';
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
-import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
+import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
 
 // IPC API exposed via preload
 export interface ElectronAPI {
@@ -73,6 +73,8 @@ export interface ElectronAPI {
   jobsEditPlan: (jobId: string, feedback: string, images?: JobImage[]) => Promise<Job>;
   jobsGetDiff: (jobId: string) => Promise<string | null>;
   jobsRejectJob: (jobId: string, snapshotIndex?: number) => Promise<void>;
+  jobsRestoreCheckpoint: (jobId: string, targetStepOrder: number) => Promise<CheckpointRestoreResult>;
+  jobsRedoCheckpoint: (jobId: string, targetStepOrder: number) => Promise<CheckpointRestoreResult>;
   jobsFollowUp: (jobId: string, prompt: string, images?: JobImage[]) => Promise<Job>;
 
   // File Rewind

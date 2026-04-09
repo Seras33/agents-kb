@@ -38,12 +38,15 @@ import { registerGitHistoryIpc } from './git-history/index';
 import { registerTerminalIpc, terminalManager as terminalManagerInstance } from './terminal/index';
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
-import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot } from '../shared/types';
+import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import {
   JobStepHistoryTracker,
   buildRollbackTargets,
   buildStoredDiff,
+  computeRevertTargetStates,
+  computeRedoTargetStates,
+  directRestoreFiles,
   getLatestProjectAppliedSeq,
   getNextProjectAppliedSeq,
   normalizeToolPath,
@@ -2547,6 +2550,116 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   nativeTheme.on('updated', () => {
     const actual = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
     sendToRenderer(getWindow, 'theme:changed', actual);
+  });
+
+  // === Direct Checkpoint Restore / Redo ===
+
+  ipcMain.handle('jobs:restore-checkpoint', async (_event, jobId: string, targetStepOrder: number): Promise<CheckpointRestoreResult> => {
+    const job = getJob(jobId);
+    if (!job) return { success: false, error: 'Job not found' };
+    if (job.status !== 'completed') return { success: false, error: 'Job is not completed' };
+
+    const stepSnapshots = job.stepSnapshots || [];
+    if (stepSnapshots.length === 0) return { success: false, error: 'No step snapshots available' };
+    if (targetStepOrder < 0 || targetStepOrder >= stepSnapshots.length) {
+      return { success: false, error: 'Invalid step order' };
+    }
+
+    const project = getProjects().find(p => p.id === job.projectId);
+    if (!project) return { success: false, error: 'Project not found' };
+
+    // Guard: refuse if another job on the same project is currently running
+    const runningOnSameProject = getJobs().some(
+      j => j.id !== job.id && j.projectId === job.projectId && (j.status === 'running' || j.status === 'waiting-input'),
+    );
+    if (runningOnSameProject) {
+      return { success: false, error: 'Cannot restore while another job on this project is running' };
+    }
+
+    const workingPath = resolveJobPath(job, project);
+    const { targets, unsupportedBinary } = computeRevertTargetStates(stepSnapshots, targetStepOrder);
+
+    if (unsupportedBinary.length > 0) {
+      return { success: false, error: `Cannot restore binary files: ${unsupportedBinary.join(', ')}` };
+    }
+
+    const filesChanged = await directRestoreFiles(workingPath, targets);
+
+    // Mark steps at order >= targetStepOrder as reverted
+    const now = new Date().toISOString();
+    const updatedStepSnapshots = stepSnapshots.map(s =>
+      s.order >= targetStepOrder ? { ...s, rejectedAt: now } : s,
+    );
+    const updatedFollowUps = (job.followUps || []).map((f, i) => {
+      const stepOrder = i + 1;
+      return stepOrder >= targetStepOrder ? { ...f, rolledBack: true } : f;
+    });
+
+    const updated = updateJob(jobId, { stepSnapshots: updatedStepSnapshots, followUps: updatedFollowUps });
+    if (updated) {
+      sendToRenderer(getWindow, 'job:status-changed', updated);
+    }
+
+    return { success: true, filesChanged };
+  });
+
+  ipcMain.handle('jobs:redo-checkpoint', async (_event, jobId: string, targetStepOrder: number): Promise<CheckpointRestoreResult> => {
+    const job = getJob(jobId);
+    if (!job) return { success: false, error: 'Job not found' };
+    if (job.status !== 'completed') return { success: false, error: 'Job is not completed' };
+
+    const stepSnapshots = job.stepSnapshots || [];
+    if (targetStepOrder < 0 || targetStepOrder >= stepSnapshots.length) {
+      return { success: false, error: 'Invalid step order' };
+    }
+
+    const targetStep = stepSnapshots.find(s => s.order === targetStepOrder);
+    if (!targetStep || !targetStep.rejectedAt) {
+      return { success: false, error: 'Step is not reverted' };
+    }
+
+    // Enforce sequential redo: only allow redo of the first reverted step
+    const sortedReverted = stepSnapshots
+      .filter(s => s.rejectedAt)
+      .sort((a, b) => a.order - b.order);
+    if (sortedReverted.length > 0 && sortedReverted[0].order !== targetStepOrder) {
+      return { success: false, error: `Must redo step ${sortedReverted[0].order} first (sequential redo)` };
+    }
+
+    const project = getProjects().find(p => p.id === job.projectId);
+    if (!project) return { success: false, error: 'Project not found' };
+
+    const runningOnSameProject = getJobs().some(
+      j => j.id !== job.id && j.projectId === job.projectId && (j.status === 'running' || j.status === 'waiting-input'),
+    );
+    if (runningOnSameProject) {
+      return { success: false, error: 'Cannot redo while another job on this project is running' };
+    }
+
+    const workingPath = resolveJobPath(job, project);
+    const { targets, unsupportedBinary } = computeRedoTargetStates(targetStep);
+
+    if (unsupportedBinary.length > 0) {
+      return { success: false, error: `Cannot redo binary files: ${unsupportedBinary.join(', ')}` };
+    }
+
+    const filesChanged = await directRestoreFiles(workingPath, targets);
+
+    // Clear reverted state on this step
+    const updatedStepSnapshots = stepSnapshots.map(s =>
+      s.order === targetStepOrder ? { ...s, rejectedAt: undefined } : s,
+    );
+    const updatedFollowUps = (job.followUps || []).map((f, i) => {
+      const stepOrder = i + 1;
+      return stepOrder === targetStepOrder ? { ...f, rolledBack: false } : f;
+    });
+
+    const updated = updateJob(jobId, { stepSnapshots: updatedStepSnapshots, followUps: updatedFollowUps });
+    if (updated) {
+      sendToRenderer(getWindow, 'job:status-changed', updated);
+    }
+
+    return { success: true, filesChanged };
   });
 
   ipcMain.handle('jobs:reject-job', async (_event, jobId: string, snapshotIndex?: number) => {

@@ -8,7 +8,7 @@ import { NewJobDialog } from './components/NewJobDialog';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SkillsPanel } from './features/skills';
 import { TerminalPanel } from './features/terminal';
-import { PromptHistoryDialog } from './components/PromptHistoryDialog';
+import { JobConversationView } from './components/JobConversationView';
 import { WhatsNewDialog } from './components/WhatsNewDialog';
 import { SetupScreen } from './components/SetupScreen';
 import { SplashScreen } from './components/SplashScreen';
@@ -218,7 +218,7 @@ export default function App() {
       {showNewJobDialog && <NewJobDialog />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showSkillsPanel && <SkillsPanel onClose={() => setShowSkillsPanel(false)} />}
-      {promptHistoryJobId && <PromptHistoryDialog />}
+      {promptHistoryJobId && <JobConversationView />}
       {showWhatsNew && whatsNewContent && whatsNewVersion && (
         <WhatsNewDialog
           version={whatsNewVersion}

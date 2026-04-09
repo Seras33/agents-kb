@@ -508,13 +508,29 @@ export function JobDetailPanel() {
       ? 'original state'
       : `after follow-up #${targetIndex}`;
     const confirmed = window.confirm(
-      `Roll back to "${label}"? This will undo all file changes made after that point. This cannot be undone.`
+      `Revert to "${label}"? This will undo file changes made after that point. You can redo them later.`
     );
     if (!confirmed) return;
     try {
-      await api.jobsRejectJob(selectedJobIdRef.current, targetIndex);
+      const result = await api.jobsRestoreCheckpoint(selectedJobIdRef.current, targetIndex);
+      if (!result.success) {
+        window.alert(result.error || 'Failed to restore checkpoint');
+      }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to reject job';
+      const message = err instanceof Error ? err.message : 'Failed to restore checkpoint';
+      window.alert(message);
+    }
+  }, [api]);
+
+  const handleRedoCheckpoint = useCallback(async (stepOrder: number) => {
+    if (!selectedJobIdRef.current) return;
+    try {
+      const result = await api.jobsRedoCheckpoint(selectedJobIdRef.current, stepOrder);
+      if (!result.success) {
+        window.alert(result.error || 'Failed to redo checkpoint');
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to redo checkpoint';
       window.alert(message);
     }
   }, [api]);
@@ -721,8 +737,9 @@ export function JobDetailPanel() {
             prompt={job.prompt}
             jobTitle={job.title}
             followUps={job.followUps}
-            rewindPoints={job.status === 'completed' ? job.userMessageUuids : undefined}
+            stepSnapshots={job.status === 'completed' ? job.stepSnapshots : undefined}
             onRollback={job.status === 'completed' ? handleRejectJob : undefined}
+            onRedo={job.status === 'completed' ? handleRedoCheckpoint : undefined}
             isActive={isActive}
           />
         </div>
@@ -1669,28 +1686,35 @@ const PromptTimeline = memo(function PromptTimeline({
   prompt,
   jobTitle,
   followUps,
-  rewindPoints,
+  stepSnapshots,
   onRollback,
+  onRedo,
   isActive,
 }: {
   prompt: string;
   jobTitle?: string;
   followUps?: FollowUp[];
-  rewindPoints?: string[];
+  stepSnapshots?: import('../types/index').JobStepSnapshot[];
   onRollback?: (index: number) => void;
+  onRedo?: (index: number) => void;
   isActive?: boolean;
 }) {
   const hasFollowUps = followUps && followUps.length > 0;
-  const canRollback = rewindPoints && rewindPoints.length > 0 && onRollback;
+  const hasSnapshots = stepSnapshots && stepSnapshots.length > 0;
 
-  // Simple case: no follow-ups and no rollback
-  if (!hasFollowUps && !canRollback) {
+  // Simple case: no follow-ups and no snapshots
+  if (!hasFollowUps && !hasSnapshots) {
     return (
       <div className="mt-1">
         <div className="text-sm font-semibold text-content-primary leading-snug">{jobTitle || prompt}</div>
       </div>
     );
   }
+
+  // Find the first reverted step order for sequential redo constraint
+  const firstRevertedOrder = stepSnapshots
+    ? stepSnapshots.filter(s => s.rejectedAt).sort((a, b) => a.order - b.order)[0]?.order
+    : undefined;
 
   return (
     <div className="mt-1">
@@ -1704,8 +1728,10 @@ const PromptTimeline = memo(function PromptTimeline({
             const isLast = i === followUps!.length - 1;
             const isCurrent = isLast && isActive;
             const isRolledBack = !!f.rolledBack;
-            // Rewind point index is i+1 because index 0 is the original task
-            const hasRewindPoint = canRollback && i + 1 < rewindPoints.length;
+            const stepOrder = i + 1;
+            const hasSnapshot = hasSnapshots && stepSnapshots.some(s => s.order === stepOrder);
+            const canRevert = hasSnapshot && !isRolledBack && onRollback;
+            const canRedo = isRolledBack && onRedo && hasSnapshot && firstRevertedOrder === stepOrder;
 
             return (
               <div key={i} className={`flex items-center gap-1.5 group/step ${isRolledBack ? 'opacity-50' : ''}`}>
@@ -1714,21 +1740,32 @@ const PromptTimeline = memo(function PromptTimeline({
                     <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="28 10" strokeLinecap="round" />
                   </svg>
                 ) : isRolledBack ? (
-                  <span className="text-semantic-error/60 shrink-0 text-xs w-[12px] text-center">×</span>
+                  <span className="text-semantic-error/60 shrink-0 text-xs w-[12px] text-center">&times;</span>
                 ) : (
                   <span className="text-content-tertiary/60 shrink-0 text-xs w-[12px] text-center">+</span>
                 )}
                 <span className={`text-xs leading-snug truncate min-w-0 flex-1 ${isRolledBack ? 'line-through text-content-tertiary' : isCurrent ? 'font-medium text-content-primary' : 'text-content-secondary'}`}>
                   {f.title || f.prompt}
                 </span>
-                {!isRolledBack && hasRewindPoint && onRollback && (
+                {canRevert && (
                   <button
-                    onClick={() => onRollback(i + 1)}
+                    onClick={() => onRollback!(stepOrder)}
                     className="shrink-0 p-1 rounded text-content-tertiary/40 hover:text-semantic-error hover:bg-semantic-error-bg/10 opacity-0 group-hover/step:opacity-100 transition-all"
-                    title={`Roll back to after follow-up #${i}`}
+                    title={`Revert to before this step`}
                   >
                     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                       <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5M10 3v6" />
+                    </svg>
+                  </button>
+                )}
+                {canRedo && (
+                  <button
+                    onClick={() => onRedo!(stepOrder)}
+                    className="shrink-0 p-1 rounded text-content-tertiary/40 hover:text-semantic-success hover:bg-semantic-success-bg/10 opacity-0 group-hover/step:opacity-100 transition-all"
+                    title="Redo this step"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                      <path d="M10 6H5M7.5 3.5L10 6l-2.5 2.5M2 3v6" />
                     </svg>
                   </button>
                 )}

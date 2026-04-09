@@ -410,3 +410,53 @@ export function useJobOutputAnalysis(jobId: string, entries: OutputEntry[]): {
     return next;
   }, [entries, jobId]);
 }
+
+/* ─── Output Log Splitting by Iteration ─── */
+
+const FOLLOW_UP_DELIMITER = /^--- Follow-up #\d+:.*---$/;
+
+export interface IterationOutput {
+  /** 0 = original, 1+ = follow-ups */
+  iterationIndex: number;
+  /** The entries belonging to this iteration */
+  entries: OutputEntry[];
+  /** The system entry that delimited this iteration (undefined for iteration 0) */
+  delimiter?: OutputEntry;
+}
+
+export function splitOutputByIteration(entries: OutputEntry[]): IterationOutput[] {
+  const iterations: IterationOutput[] = [];
+  let currentEntries: OutputEntry[] = [];
+  let currentIndex = 0;
+  let currentDelimiter: OutputEntry | undefined;
+
+  for (const entry of entries) {
+    if (entry.type === 'system' && FOLLOW_UP_DELIMITER.test(entry.content.trim())) {
+      // Flush current iteration
+      iterations.push({ iterationIndex: currentIndex, entries: currentEntries, delimiter: currentDelimiter });
+      currentIndex++;
+      currentEntries = [];
+      currentDelimiter = entry;
+      continue;
+    }
+    currentEntries.push(entry);
+  }
+
+  // Flush last iteration
+  iterations.push({ iterationIndex: currentIndex, entries: currentEntries, delimiter: currentDelimiter });
+
+  return iterations;
+}
+
+export function useIterationOutputs(entries: OutputEntry[]): IterationOutput[] {
+  const prevRef = useRef<{ entries: OutputEntry[]; result: IterationOutput[] } | null>(null);
+
+  return useMemo(() => {
+    if (prevRef.current && prevRef.current.entries === entries) {
+      return prevRef.current.result;
+    }
+    const result = splitOutputByIteration(entries);
+    prevRef.current = { entries, result };
+    return result;
+  }, [entries]);
+}
