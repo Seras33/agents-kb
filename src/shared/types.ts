@@ -280,6 +280,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: "switchTerminalTab", label: "Switch Terminal Tab (1–9)", keys: "mod", enabled: true },
   { id: "openAdvancedSettings", label: "Advanced Settings", keys: "mod+,", enabled: true },
   { id: "toggleSidebar", label: "Toggle Project Explorer", keys: "mod+shift+b", enabled: true },
+  { id: "closeJobDetail", label: "Close Job Panel", keys: "escape", enabled: true },
 ];
 
 export const DEFAULT_COMMIT_PROMPT =
