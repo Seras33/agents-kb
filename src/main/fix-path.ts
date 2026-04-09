@@ -42,6 +42,7 @@ function fixPathDarwin(): void {
   const home = os.homedir();
   const extraPaths = [
     `${home}/.local/bin`,
+    `${home}/.bun/bin`,
     `${home}/.cargo/bin`,
     `${home}/.nvm/versions/node`,  // won't match exactly but covers some cases
     '/usr/local/bin',
