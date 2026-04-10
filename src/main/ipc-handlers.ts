@@ -31,7 +31,8 @@ import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady }
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
-import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees } from './git-snapshot';
+import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees, getRemoteUrl } from './git-snapshot';
+import type { GitHubRepoInfo, GitHubIssueDetail } from '../shared/types';
 import { addWorktreeToProject, removeWorktreeFromProject } from './store';
 import { setSkillsCache, registerSkillsIpc } from './skills/index';
 import { registerGitHistoryIpc } from './git-history/index';
@@ -2819,4 +2820,134 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       }
     }
   });
+
+  // === GitHub Issues ===
+
+  function parseGitHubUrl(url: string): GitHubRepoInfo | null {
+    const m = url.match(/github\.com[/:]([^/]+)\/([^/.]+)/);
+    return m ? { owner: m[1], repo: m[2] } : null;
+  }
+
+  /** Try to get a GitHub auth token from the `gh` CLI. Returns null if unavailable. */
+  let ghTokenCache: { token: string; fetchedAt: number } | null = null;
+  const GH_TOKEN_TTL = 10 * 60 * 1000; // cache token for 10 minutes
+
+  async function getGitHubToken(): Promise<string | null> {
+    // Check cache first
+    if (ghTokenCache && Date.now() - ghTokenCache.fetchedAt < GH_TOKEN_TTL) {
+      return ghTokenCache.token;
+    }
+    try {
+      const { execFile } = await import('child_process');
+      const { promisify } = await import('util');
+      const execFileAsync = promisify(execFile);
+      const { stdout } = await execFileAsync('gh', ['auth', 'token'], { timeout: 5000 });
+      const token = stdout.trim();
+      if (token) {
+        ghTokenCache = { token, fetchedAt: Date.now() };
+        return token;
+      }
+    } catch {
+      // gh CLI not installed or not authenticated — fall through
+    }
+    return null;
+  }
+
+  ipcMain.handle('github:get-repo-info', async (_event, projectId: string) => {
+    const projects = getProjects();
+    const project = projects.find((p) => p.id === projectId);
+    if (!project?.isGitRepo) return null;
+    const remoteUrl = await getRemoteUrl(project.path);
+    if (!remoteUrl) return null;
+    return parseGitHubUrl(remoteUrl);
+  });
+
+  ipcMain.handle(
+    'github:list-issues',
+    async (_event, owner: string, repo: string, options?: { state?: string; page?: number; perPage?: number }) => {
+      const state = options?.state ?? 'open';
+      const page = options?.page ?? 1;
+      const perPage = options?.perPage ?? 30;
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=${state}&page=${page}&per_page=${perPage}&sort=updated&direction=desc`;
+
+      const headers: Record<string, string> = {
+        Accept: 'application/vnd.github.v3+json',
+        'User-Agent': 'Agents-KB',
+      };
+      const token = await getGitHubToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await net.fetch(url, { headers });
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const data = (await res.json()) as any[];
+      return data
+        .filter((item) => !item.pull_request)
+        .map((item) => ({
+          number: item.number,
+          title: item.title,
+          state: item.state,
+          labels: (item.labels || []).map((l: any) => ({ name: l.name, color: l.color })),
+          assignees: (item.assignees || []).map((a: any) => a.login),
+          milestone: item.milestone?.title ?? null,
+          author: item.user?.login ?? 'unknown',
+          createdAt: item.created_at,
+          updatedAt: item.updated_at,
+          htmlUrl: item.html_url,
+          body: item.body ?? '',
+        }));
+    },
+  );
+
+  ipcMain.handle(
+    'github:get-issue',
+    async (_event, owner: string, repo: string, issueNumber: number): Promise<GitHubIssueDetail> => {
+      const headers: Record<string, string> = {
+        Accept: 'application/vnd.github.v3+json',
+        'User-Agent': 'Agents-KB',
+      };
+      const token = await getGitHubToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const baseUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+      // Fetch issue and comments in parallel
+      const [issueRes, commentsRes] = await Promise.all([
+        net.fetch(`${baseUrl}/issues/${issueNumber}`, { headers }),
+        net.fetch(`${baseUrl}/issues/${issueNumber}/comments?per_page=100`, { headers }),
+      ]);
+
+      if (!issueRes.ok) throw new Error(`GitHub API ${issueRes.status}`);
+      if (!commentsRes.ok) throw new Error(`GitHub API ${commentsRes.status}`);
+
+      const issueData = (await issueRes.json()) as any;
+      const commentsData = (await commentsRes.json()) as any[];
+
+      return {
+        issue: {
+          number: issueData.number,
+          title: issueData.title,
+          state: issueData.state,
+          labels: (issueData.labels || []).map((l: any) => ({ name: l.name, color: l.color })),
+          assignees: (issueData.assignees || []).map((a: any) => a.login),
+          milestone: issueData.milestone?.title ?? null,
+          author: issueData.user?.login ?? 'unknown',
+          createdAt: issueData.created_at,
+          updatedAt: issueData.updated_at,
+          htmlUrl: issueData.html_url,
+          body: issueData.body ?? '',
+        },
+        comments: commentsData.map((c: any) => ({
+          id: c.id,
+          author: c.user?.login ?? 'unknown',
+          body: c.body ?? '',
+          createdAt: c.created_at,
+          htmlUrl: c.html_url,
+        })),
+      };
+    },
+  );
 }

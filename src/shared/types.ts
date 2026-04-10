@@ -647,3 +647,42 @@ export interface GitLogResult {
   hasMore: boolean;
   totalCount: number;
 }
+
+/* --- GitHub Issues --- */
+
+export interface GitHubLabel {
+  name: string;
+  color: string;
+}
+
+export interface GitHubIssue {
+  number: number;
+  title: string;
+  state: 'open' | 'closed';
+  labels: GitHubLabel[];
+  assignees: string[];
+  milestone: string | null;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  htmlUrl: string;
+  body?: string;
+}
+
+export interface GitHubComment {
+  id: number;
+  author: string;
+  body: string;
+  createdAt: string;
+  htmlUrl: string;
+}
+
+export interface GitHubIssueDetail {
+  issue: GitHubIssue;
+  comments: GitHubComment[];
+}
+
+export interface GitHubRepoInfo {
+  owner: string;
+  repo: string;
+}

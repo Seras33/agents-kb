@@ -17,6 +17,7 @@ import { Kbd } from './components/Kbd';
 import { UpdateButton } from './components/UpdateButton';
 import { XIcon } from './components/Icons';
 import { SearchInput } from './components/SearchInput';
+import { IssuesList } from './components/IssuesList';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
 import { getProjectColor } from '../shared/types';
 
@@ -56,6 +57,8 @@ export default function App() {
   const showArchivedJobs = useKanbanStore((s) => s.showArchivedJobs);
   const setShowArchivedJobs = useKanbanStore((s) => s.setShowArchivedJobs);
   const jobs = useKanbanStore((s) => s.jobs);
+  const activeTab = useKanbanStore((s) => s.activeTab);
+  const setActiveTab = useKanbanStore((s) => s.setActiveTab);
   const theme = useKanbanStore((s) => s.settings.theme);
 
   const applyResolvedTheme = useCallback((actual: 'light' | 'dark') => {
@@ -162,43 +165,21 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Drag region / title bar */}
         <div
-          className="h-10 flex items-center justify-between px-3 shrink-0"
+          className="h-10 flex items-center px-3 shrink-0 relative"
           style={{ WebkitAppRegion: 'drag', ...(isWindows ? { paddingRight: 140 } : {}), ...(sidebarCollapsed && !isWindows ? { paddingLeft: 40 } : {}) } as React.CSSProperties}
         >
-          <div className="flex items-center gap-2">
-            {showAdvancedSettings ? (
-              <span className="text-sm font-medium text-content-primary">
-                Settings
-              </span>
-            ) : selectedProject ? (
-              <div
-                className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-full border border-chrome/40 bg-surface-elevated/80 shadow-sm backdrop-blur-sm"
-                style={{ borderColor: `${projectColor}40`, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: projectColor!, boxShadow: `0 0 0 3px ${projectColor}20` }}
-                />
-                <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[200px]">
-                  {selectedProject.name}
-                </span>
-                <button
-                  onClick={() => selectProject(null)}
-                  className="ml-0.5 w-5 h-5 flex items-center justify-center rounded-full text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/80 transition-colors duration-150"
-                  title="Clear project filter"
-                >
-                  <XIcon size={10} />
-                </button>
-              </div>
-            ) : (
-              <span className="text-sm font-medium text-content-tertiary">
-                All Projects
-              </span>
-            )}
-          </div>
+          <div className="flex-1" />
+
+          {/* Center: search (absolutely centered) */}
           {!showAdvancedSettings && (
-            <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+            <div className="absolute left-1/2 -translate-x-1/2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
               <SearchInput />
+            </div>
+          )}
+
+          {/* Right: action buttons */}
+          {!showAdvancedSettings && (
+            <div className="flex items-center gap-2 flex-1 justify-end" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
               {archivedCount > 0 && (
                 <button
                   onClick={() => setShowArchivedJobs(!showArchivedJobs)}
@@ -227,10 +208,71 @@ export default function App() {
           )}
         </div>
 
+        {/* Project name + tabs row (below title bar) */}
+        {!showAdvancedSettings && (
+          <div className="flex items-center gap-2 px-3 pb-1 shrink-0">
+            {selectedProject ? (
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: projectColor! }}
+                />
+                <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[200px]">
+                  {selectedProject.name}
+                </span>
+                <button
+                  onClick={() => selectProject(null)}
+                  className="w-4 h-4 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/80 transition-colors duration-150"
+                  title="Clear project filter"
+                >
+                  <XIcon size={9} />
+                </button>
+              </div>
+            ) : (
+              <span className="text-sm font-medium text-content-tertiary">
+                All Projects
+              </span>
+            )}
+            {selectedProject && selectedProject.isGitRepo && (
+              <div className="flex items-center gap-0.5 ml-1">
+                <button
+                  onClick={() => setActiveTab('kanban')}
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
+                    activeTab === 'kanban'
+                      ? 'text-content-primary bg-surface-tertiary'
+                      : 'text-content-tertiary hover:text-content-secondary'
+                  }`}
+                >
+                  Kanban
+                </button>
+                <button
+                  onClick={() => setActiveTab('issues')}
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
+                    activeTab === 'issues'
+                      ? 'text-content-primary bg-surface-tertiary'
+                      : 'text-content-tertiary hover:text-content-secondary'
+                  }`}
+                >
+                  Issues
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {showAdvancedSettings && (
+          <div className="flex items-center gap-2 px-3 pb-1 shrink-0">
+            <span className="text-sm font-medium text-content-primary">
+              Settings
+            </span>
+          </div>
+        )}
+
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 flex min-h-0">
             {showAdvancedSettings ? (
               <SettingsPage onClose={() => setShowAdvancedSettings(false)} />
+            ) : activeTab === 'issues' && selectedProjectId ? (
+              <IssuesList />
             ) : (
               <>
                 {!(selectedJobId && jobPanelExpanded) && <KanbanBoard />}
