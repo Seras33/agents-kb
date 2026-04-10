@@ -1796,7 +1796,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return { success: true, worktree };
   });
 
-  ipcMain.handle('worktree:remove', async (_event, projectId: string, worktreeId: string) => {
+  ipcMain.handle('worktree:remove', async (_event, projectId: string, worktreeId: string, deleteBranch?: boolean) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
 
@@ -1815,6 +1815,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         // Worktree still genuinely exists in git — report the original error
         return { success: false, error: result.error };
       }
+    }
+
+    if (deleteBranch) {
+      await gitDeleteBranch(project.path, wt.branch).catch(() => { });
     }
 
     const updated = removeWorktreeFromProject(projectId, worktreeId);

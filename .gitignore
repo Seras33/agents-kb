@@ -8,6 +8,7 @@ release/
 .cursor/
 .claude/
 .pnpm-store/
+.analysis/
 
 AGENTS.md
 CLAUDE.md
