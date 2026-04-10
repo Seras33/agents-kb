@@ -39,6 +39,14 @@ function parsePorcelainPath(line: string): string | null {
   return (renameParts[renameParts.length - 1] || '').trim() || null;
 }
 
+export async function getRemoteUrl(projectPath: string): Promise<string | null> {
+  try {
+    return await git(projectPath, 'remote', 'get-url', 'origin');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Checks if the project directory is a git repo root.
  * Returns false for subdirectories of a parent repo — snapshot operations

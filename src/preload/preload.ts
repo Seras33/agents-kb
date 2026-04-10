@@ -30,10 +30,15 @@ const api: ElectronAPI = {
   gitDiscardAll: (projectId, worktreeId) => ipcRenderer.invoke('git:discard-all', projectId, worktreeId),
   gitUnpushedCommits: (projectId, branch, worktreeId) => ipcRenderer.invoke('git:unpushed-commits', projectId, branch, worktreeId),
 
+  // GitHub
+  githubGetRepoInfo: (projectId) => ipcRenderer.invoke('github:get-repo-info', projectId),
+  githubListIssues: (owner, repo, options) => ipcRenderer.invoke('github:list-issues', owner, repo, options),
+  githubGetIssue: (owner, repo, issueNumber) => ipcRenderer.invoke('github:get-issue', owner, repo, issueNumber),
+
   // Worktrees
   worktreeList: (projectId) => ipcRenderer.invoke('worktree:list', projectId),
   worktreeCreate: (projectId, branch, createNewBranch, baseBranch) => ipcRenderer.invoke('worktree:create', projectId, branch, createNewBranch, baseBranch),
-  worktreeRemove: (projectId, worktreeId) => ipcRenderer.invoke('worktree:remove', projectId, worktreeId),
+  worktreeRemove: (projectId, worktreeId, deleteBranch) => ipcRenderer.invoke('worktree:remove', projectId, worktreeId, deleteBranch),
   worktreeMerge: (projectId, worktreeId, targetBranch, deleteAfterMerge) => ipcRenderer.invoke('worktree:merge', projectId, worktreeId, targetBranch, deleteAfterMerge),
   worktreeMergeAbort: (projectId) => ipcRenderer.invoke('worktree:merge-abort', projectId),
   worktreeSync: (projectId) => ipcRenderer.invoke('worktree:sync', projectId),

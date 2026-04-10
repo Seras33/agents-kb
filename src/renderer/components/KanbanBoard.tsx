@@ -68,6 +68,7 @@ export function KanbanBoard() {
           column={col.id}
           label={col.label}
           jobs={columnJobs[col.id]}
+          archivableJobs={col.id === 'done' ? activeDoneJobs : undefined}
         />
       ))}
     </div>

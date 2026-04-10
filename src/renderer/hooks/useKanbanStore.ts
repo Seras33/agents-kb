@@ -1,5 +1,21 @@
 import { create } from 'zustand';
-import type { Project, Worktree, Job, OutputEntry, RawMessage, PendingQuestion, AppSettings, CliHealthStatus, ModelOption, TerminalTab, TerminalSplit, ProviderHealthStatus, ProviderId } from '../types/index';
+import type {
+  Project,
+  Worktree,
+  Job,
+  OutputEntry,
+  RawMessage,
+  PendingQuestion,
+  AppSettings,
+  CliHealthStatus,
+  ModelOption,
+  TerminalTab,
+  TerminalSplit,
+  ProviderHealthStatus,
+  ProviderId,
+  GitHubIssue,
+  GitHubRepoInfo,
+} from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
 
@@ -39,6 +55,11 @@ interface KanbanState {
   /** Provider health statuses detected at startup */
   providerStatuses: Record<ProviderId, ProviderHealthStatus> | null;
 
+  // Tab navigation
+  activeTab: 'kanban' | 'issues';
+  issuesCache: Record<string, { issues: GitHubIssue[]; fetchedAt: number; repoInfo: GitHubRepoInfo }>;
+  selectedIssueNumber: number | null;
+
   // Separate streaming data — not on jobs array
   outputLogs: Record<string, OutputEntry[]>;
   rawMessages: Record<string, RawMessage[]>;
@@ -73,6 +94,9 @@ interface KanbanState {
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSearchQuery: (query: string) => void;
+  setActiveTab: (tab: 'kanban' | 'issues') => void;
+  setIssuesCache: (projectId: string, issues: GitHubIssue[], repoInfo: GitHubRepoInfo) => void;
+  selectIssue: (issueNumber: number | null) => void;
   setShowArchivedJobs: (show: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
   setShowAdvancedSettings: (show: boolean, section?: string | null) => void;
@@ -222,6 +246,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   advancedSettingsSection: null,
   sidebarCollapsed: false,
   searchQuery: '',
+  activeTab: 'kanban',
+  issuesCache: {},
+  selectedIssueNumber: null,
   showArchivedJobs: false,
   showAddTerminal: false,
   terminalTabs: [],
@@ -353,9 +380,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectProject: (id) => set((s) => {
     // If a worktree of this project is selected, clear the worktree filter but keep the project selected
     if (s.selectedProjectId === id && s.selectedWorktreeId) {
-      return { selectedWorktreeId: null, selectedJobId: null, showAdvancedSettings: false };
+      return { selectedWorktreeId: null, selectedJobId: null, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null };
     }
-    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null, showAdvancedSettings: false };
+    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null };
   }),
   selectWorktree: (projectId, worktreeId) => set({ selectedProjectId: projectId, selectedWorktreeId: worktreeId, selectedJobId: null }),
   toggleProjectExpanded: (projectId) => set((s) => {
@@ -384,6 +411,11 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setShowSettings: (show) => set({ showSettings: show }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setSearchQuery: (query) => set({ searchQuery: query }),
+  setActiveTab: (tab) => set({ activeTab: tab, selectedIssueNumber: null }),
+  setIssuesCache: (projectId, issues, repoInfo) => set((s) => ({
+    issuesCache: { ...s.issuesCache, [projectId]: { issues, fetchedAt: Date.now(), repoInfo } },
+  })),
+  selectIssue: (issueNumber) => set({ selectedIssueNumber: issueNumber }),
   setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
   setShowAdvancedSettings: (show, section) => set({
