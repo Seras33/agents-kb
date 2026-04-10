@@ -266,6 +266,7 @@ export interface AppSettings {
   autoArchiveDays: number | null;
   permissionMode: PermissionMode;
   lastSeenVersion: string;
+  providerSettings: import('./providers').ProviderSettings;
 }
 
 export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
@@ -323,6 +324,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoArchiveDays: null,
   permissionMode: "bypassPermissions",
   lastSeenVersion: "0.0.0",
+  providerSettings: {},
 };
 
 /* ─── File Rewind ─── */
@@ -597,9 +599,12 @@ export interface Job {
   rejectedAt?: string;
   committedSha?: string;
   editedFiles?: string[];
+  provider?: import('./providers').ProviderId;
   model?: ModelChoice;
   thinkingMode?: ThinkingMode;
   effort?: EffortLevel;
+  /** Cursor model override (only when provider is 'cursor') */
+  cursorModel?: string;
   jobDetailDrafts?: JobDetailDrafts;
   jobDetailDraftVersion?: number;
   archivedAt?: string;

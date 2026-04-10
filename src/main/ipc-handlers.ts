@@ -27,8 +27,10 @@ import {
   updateSettings,
 } from './store';
 import { sessionManager } from './session-manager';
+import { createSession } from './session-factory';
 import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady } from './notifications';
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
+import { checkAllProviderHealth } from './provider-health';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
 import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees } from './git-snapshot';
@@ -40,6 +42,8 @@ import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
 import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
+import { PROVIDER_CATALOG } from '../shared/providers';
+import type { ProviderId } from '../shared/providers';
 import {
   JobStepHistoryTracker,
   buildRollbackTargets,
@@ -617,40 +621,33 @@ async function startClaudeSession(
   const images = pendingImages.get(job.id);
   pendingImages.delete(job.id);
 
-  const session = sessionManager.create({
+  // Determine the effective provider (default to 'claude')
+  const provider: ProviderId = job.provider || settings.providerSettings?.defaultProvider || 'claude';
+  const isClaudeProvider = provider === 'claude';
+
+  const session = createSession({
     jobId: job.id,
     projectPath: workingPath,
     prompt,
     phase,
-    sessionId,
-    images,
-    model: overrides?.model || effectiveThinking.model,
-    thinkingMode: effectiveThinking.thinkingMode,
-    effort: overrides?.effort || effectiveThinking.effort,
+    provider,
+    providerSettings: settings.providerSettings,
+    // Claude-specific options
+    sessionId: isClaudeProvider ? sessionId : undefined,
+    images: isClaudeProvider ? images : undefined,
+    model: isClaudeProvider ? (overrides?.model || effectiveThinking.model) : undefined,
+    thinkingMode: isClaudeProvider ? effectiveThinking.thinkingMode : undefined,
+    effort: isClaudeProvider ? (overrides?.effort || effectiveThinking.effort) : undefined,
     permissionMode: settings.permissionMode,
+    // Cursor-specific
+    cursorModel: provider === 'cursor' ? job.cursorModel : undefined,
   });
+  sessionManager.register(session);
 
-  session.on('session-id', (sid: string) => {
-    updateJob(job.id, { sessionId: sid });
-  });
-
-  session.on('raw-message', (raw: RawMessage) => {
-    batchedSender.pushRawMessage(job.id, raw);
-  });
+  // --- Universal event listeners (all providers) ---
 
   session.on('output', (entry: OutputEntry) => {
     batchedSender.pushOutput(job.id, entry);
-  });
-
-  // Live context usage updates — throttle to at most once per second
-  let lastContextPush = 0;
-  session.on('context-update', (ctx: { inputTokens: number; contextWindow: number }) => {
-    const now = Date.now();
-    if (now - lastContextPush < 1000) return;
-    lastContextPush = now;
-    const contextUsage = { used: ctx.inputTokens, limit: ctx.contextWindow };
-    const updated = updateJob(job.id, { contextUsage });
-    if (updated) sendToRenderer(getWindow, 'job:status-changed', updated);
   });
 
   // Defer persistence to the batch flush cycle — aligns disk writes with IPC interval
@@ -660,39 +657,62 @@ async function startClaudeSession(
     for (const raw of messages) appendRawMessage(job.id, raw);
   });
 
-  // Capture file "before" state from canUseTool (pre-tool-call) — fires BEFORE
-  // the SDK executes the tool, so the file hasn't been modified yet.
-  session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
-    void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
-  });
+  // --- Claude-specific event listeners ---
 
-  session.on('user-message-uuid', (uuid: string) => {
-    const current = getJob(job.id);
-    if (current) {
-      const uuids = [...(current.userMessageUuids || []), uuid];
-      updateJob(job.id, { userMessageUuids: uuids });
-    }
-  });
+  if (isClaudeProvider) {
+    session.on('session-id', (sid: string) => {
+      updateJob(job.id, { sessionId: sid });
+    });
 
-  session.on('supported-models', (models: DynamicModelInfo[]) => {
-    if (models?.length && !cachedDynamicModels) {
-      cachedDynamicModels = models;
-      sendToRenderer(getWindow, 'models:updated', buildModelCatalog(models));
-    }
-  });
+    session.on('raw-message', (raw: RawMessage) => {
+      batchedSender.pushRawMessage(job.id, raw);
+    });
 
-  session.on('skills', (skills: Skill[]) => {
-    if (skills.length > 0) {
-      setSkillsCache(workingPath, skills);
-    }
-  });
+    // Live context usage updates — throttle to at most once per second
+    let lastContextPush = 0;
+    session.on('context-update', (ctx: { inputTokens: number; contextWindow: number }) => {
+      const now = Date.now();
+      if (now - lastContextPush < 1000) return;
+      lastContextPush = now;
+      const contextUsage = { used: ctx.inputTokens, limit: ctx.contextWindow };
+      const updated = updateJob(job.id, { contextUsage });
+      if (updated) sendToRenderer(getWindow, 'job:status-changed', updated);
+    });
 
-  session.on('account-info', (info: AccountInfo) => {
-    if (info && !cachedAccountInfo) {
-      cachedAccountInfo = info;
-      sendToRenderer(getWindow, 'account:updated', info);
-    }
-  });
+    // Capture file "before" state from canUseTool (pre-tool-call) — fires BEFORE
+    // the SDK executes the tool, so the file hasn't been modified yet.
+    session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
+      void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
+    });
+
+    session.on('user-message-uuid', (uuid: string) => {
+      const current = getJob(job.id);
+      if (current) {
+        const uuids = [...(current.userMessageUuids || []), uuid];
+        updateJob(job.id, { userMessageUuids: uuids });
+      }
+    });
+
+    session.on('supported-models', (models: DynamicModelInfo[]) => {
+      if (models?.length && !cachedDynamicModels) {
+        cachedDynamicModels = models;
+        sendToRenderer(getWindow, 'models:updated', buildModelCatalog(models));
+      }
+    });
+
+    session.on('skills', (skills: Skill[]) => {
+      if (skills.length > 0) {
+        setSkillsCache(workingPath, skills);
+      }
+    });
+
+    session.on('account-info', (info: AccountInfo) => {
+      if (info && !cachedAccountInfo) {
+        cachedAccountInfo = info;
+        sendToRenderer(getWindow, 'account:updated', info);
+      }
+    });
+  }
 
   session.on('needs-input', (question: PendingQuestion) => {
     const current = getJob(job.id);
@@ -788,7 +808,7 @@ async function startClaudeSession(
         // Rollback sessions: move back to done with error instead of staying in development
         const errorMsg = rollbackCtx
           ? `Rollback failed: process exited with code ${code}`
-          : `Claude process exited with code ${code}`;
+          : `${PROVIDER_CATALOG.find(p => p.id === provider)?.name ?? 'Agent'} process exited with code ${code}`;
         const updated = updateJob(job.id, {
           ...(rollbackCtx ? { column: 'done' as const } : {}),
           status: 'error',
@@ -1165,6 +1185,11 @@ function enqueueTitleGeneration(
 function registerDemoHandlers(getWindow: WindowGetter): void {
   // Data handlers
   ipcMain.handle('cli:check-health', () => ({ installed: true, authenticated: true, version: '1.0.0 (demo)' }));
+  ipcMain.handle('providers:check-health', () => ({
+    claude: { installed: true, authenticated: true, version: '1.0.0 (demo)' },
+    cursor: { installed: true, authenticated: null, version: '0.50.0' },
+    codex: { installed: false, authenticated: false },
+  }));
   ipcMain.handle('projects:list', () => getDemoProjects());
   ipcMain.handle('jobs:list', () => getDemoJobs());
   ipcMain.handle('settings:get', () => getDemoSettings());
@@ -1951,7 +1976,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return updated;
   });
 
-  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string) => {
+  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string, provider?: ProviderId, cursorModel?: string) => {
     const now = new Date().toISOString();
 
     // Strip base64 data for persistence — keep only metadata
@@ -1971,9 +1996,11 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         : { planningStartedAt: now }),
       ...(persistImages ? { images: persistImages } : {}),
       ...(branch ? { branch } : {}),
+      ...(provider ? { provider } : {}),
       ...(model ? { model } : {}),
       ...(thinkingMode ? { thinkingMode } : {}),
       ...(effort ? { effort } : {}),
+      ...(cursorModel ? { cursorModel } : {}),
       ...(worktreeId ? { worktreeId } : {}),
       outputLog: [],
       rawMessages: [],
@@ -2199,7 +2226,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     );
   });
 
-  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string }) => {
+  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string; provider?: string; cursorModel?: string }) => {
     const job = getJob(jobId);
     if (!job) throw new Error('Job not found');
     if (job.column !== 'planning' || job.status !== 'plan-ready') {
@@ -2215,6 +2242,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     if (overrides?.model) modelOverrides.model = overrides.model;
     if (overrides?.thinkingMode) modelOverrides.thinkingMode = overrides.thinkingMode as Job['thinkingMode'];
     if (overrides?.effort) modelOverrides.effort = overrides.effort;
+    if (overrides?.provider) modelOverrides.provider = overrides.provider as Job['provider'];
+    if (overrides?.cursorModel) modelOverrides.cursorModel = overrides.cursorModel;
 
     const updated = await startDevelopmentPhase(jobId, getWindow, batchedSender, job.sessionId, {
       ...modelOverrides,
@@ -2490,6 +2519,12 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   ipcMain.handle('cli:login-kill', () => {
     loginCleanup?.kill();
     loginCleanup = null;
+  });
+
+  // === Provider Health ===
+  ipcMain.handle('providers:check-health', async () => {
+    const settings = getSettings();
+    return checkAllProviderHealth(settings.providerSettings);
   });
 
   ipcMain.handle('shell:open-external', (_event, url: string) => {

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Project, Worktree, Job, OutputEntry, RawMessage, PendingQuestion, AppSettings, CliHealthStatus, ModelOption, TerminalTab, TerminalSplit } from '../types/index';
+import type { Project, Worktree, Job, OutputEntry, RawMessage, PendingQuestion, AppSettings, CliHealthStatus, ModelOption, TerminalTab, TerminalSplit, ProviderHealthStatus, ProviderId } from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
 
@@ -36,6 +36,8 @@ interface KanbanState {
   availableModels: ModelOption[];
   /** Installed editors detected once at startup */
   installedEditors: Record<string, boolean> | null;
+  /** Provider health statuses detected at startup */
+  providerStatuses: Record<ProviderId, ProviderHealthStatus> | null;
 
   // Separate streaming data — not on jobs array
   outputLogs: Record<string, OutputEntry[]>;
@@ -96,6 +98,8 @@ interface KanbanState {
   setSettings: (settings: AppSettings) => void;
   setAvailableModels: (models: ModelOption[]) => void;
   setInstalledEditors: (editors: Record<string, boolean>) => void;
+  setProviderStatuses: (statuses: Record<ProviderId, ProviderHealthStatus>) => void;
+  refreshProviderStatuses: () => Promise<void>;
 
   // CLI Health
   checkCliHealth: () => Promise<void>;
@@ -233,6 +237,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   availableModels: [],
   installedEditors: null,
+  providerStatuses: null,
   outputLogs: {},
   rawMessages: {},
 
@@ -626,6 +631,13 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setSettings: (settings) => set({ settings }),
   setAvailableModels: (models) => set({ availableModels: models }),
   setInstalledEditors: (editors) => set({ installedEditors: editors }),
+  setProviderStatuses: (statuses) => set({ providerStatuses: statuses }),
+  refreshProviderStatuses: async () => {
+    try {
+      const statuses = await window.electronAPI.providersCheckHealth();
+      if (statuses) set({ providerStatuses: statuses });
+    } catch { /* provider health check failed, leave current state */ }
+  },
 
   checkCliHealth: async () => {
     set({ cliHealthLoading: true });
@@ -683,6 +695,11 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     api.editorsDetectInstalled().then((editors) => {
       if (editors) set({ installedEditors: editors });
     }).catch(() => { /* editor detection failed, leave as null */ });
+
+    // Detect provider health statuses once at startup
+    api.providersCheckHealth().then((statuses) => {
+      if (statuses) set({ providerStatuses: statuses });
+    }).catch(() => { /* provider health check failed, leave as null */ });
 
     // Listen for model updates from the SDK (pushed at startup or when sessions discover new models)
     api.onModelsUpdated((models) => {

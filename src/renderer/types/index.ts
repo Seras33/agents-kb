@@ -1,7 +1,12 @@
 export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult } from '../../shared/types';
+
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
+export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings, CursorModelOption } from '../../shared/providers';
+export { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
+
 import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile } from '../../shared/types';
+import type { ProviderId, ProviderHealthStatus } from '../../shared/providers';
 
 // IPC API exposed via preload
 export interface ElectronAPI {
@@ -60,7 +65,7 @@ export interface ElectronAPI {
 
   // Jobs
   jobsList: () => Promise<Job[]>;
-  jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string) => Promise<Job>;
+  jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string, provider?: ProviderId, cursorModel?: string) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;
   jobsDelete: (jobId: string, options?: { rollback?: boolean }) => Promise<void>;
   jobsArchive: (jobId: string) => Promise<Job>;
@@ -69,7 +74,7 @@ export interface ElectronAPI {
   jobsRespond: (jobId: string, answers: Record<string, string>) => Promise<void>;
   jobsSteer: (jobId: string, message: string, images?: JobImage[]) => Promise<void>;
   jobsUpdateDrafts: (jobId: string, patch: Partial<JobDetailDrafts>, version: number) => Promise<Job | undefined>;
-  jobsAcceptPlan: (jobId: string, overrides?: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel }) => Promise<Job>;
+  jobsAcceptPlan: (jobId: string, overrides?: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string }) => Promise<Job>;
   jobsEditPlan: (jobId: string, feedback: string, images?: JobImage[]) => Promise<Job>;
   jobsGetDiff: (jobId: string) => Promise<string | null>;
   jobsRejectJob: (jobId: string, snapshotIndex?: number) => Promise<void>;
@@ -88,6 +93,9 @@ export interface ElectronAPI {
 
   // Editors
   editorsDetectInstalled: () => Promise<Record<string, boolean>>;
+
+  // Providers
+  providersCheckHealth: () => Promise<Record<ProviderId, ProviderHealthStatus>>;
 
   // Settings
   settingsGet: () => Promise<AppSettings>;

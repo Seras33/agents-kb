@@ -1,23 +1,26 @@
-import { ClaudeSession, ClaudeSessionOptions } from './claude-session';
+import type { BaseSession } from './base-session';
 
 class SessionManager {
-  private sessions = new Map<string, ClaudeSession>();
+  private sessions = new Map<string, BaseSession>();
 
-  create(options: ClaudeSessionOptions): ClaudeSession {
+  /**
+   * Register a pre-built session. Kills any existing session for the same job.
+   * The caller is responsible for calling session.start() after registration.
+   */
+  register(session: BaseSession): BaseSession {
     // Kill existing session for this job if any
-    this.kill(options.jobId);
+    this.kill(session.jobId);
 
-    const session = new ClaudeSession(options);
-    this.sessions.set(options.jobId, session);
+    this.sessions.set(session.jobId, session);
 
     session.on('close', () => {
-      this.sessions.delete(options.jobId);
+      this.sessions.delete(session.jobId);
     });
 
     return session;
   }
 
-  get(jobId: string): ClaudeSession | undefined {
+  get(jobId: string): BaseSession | undefined {
     return this.sessions.get(jobId);
   }
 

@@ -1,12 +1,14 @@
 import * as fs from "fs";
 import * as path from "path";
-import { EventEmitter } from "events";
 import { v4 as uuidv4 } from "uuid";
 import { query, withProjectScopedClaudeCodeOptions } from "./sdk";
+import { BaseSession } from "./base-session";
+import type { SessionPhase } from "./base-session";
 import type { PermissionResult, CanUseTool } from "@anthropic-ai/claude-agent-sdk";
 import type { OutputEntry, PendingQuestion, QuestionOption, SubQuestion, PermissionMode, Skill, JobImage, ThinkingMode } from "../shared/types";
+import type { ProviderId } from "../shared/providers";
 
-export type SessionPhase = "plan" | "dev";
+export type { SessionPhase } from "./base-session";
 
 export interface ClaudeSessionOptions {
   jobId: string;
@@ -48,8 +50,9 @@ interface PendingInputContext {
 /** Options passed to the canUseTool callback by the SDK */
 type CanUseToolOptions = Parameters<CanUseTool>[2];
 
-export class ClaudeSession extends EventEmitter {
+export class ClaudeSession extends BaseSession {
   readonly jobId: string;
+  readonly provider: ProviderId = 'claude';
   sessionId: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private queryInstance: any = null;
