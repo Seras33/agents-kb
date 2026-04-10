@@ -94,6 +94,12 @@ export function JobDetailPanel() {
   const selectJob = useKanbanStore((s) => s.selectJob);
   const removeJob = useKanbanStore((s) => s.removeJob);
   const settings = useKanbanStore((s) => s.settings);
+  const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
+  const showNewJobDialog = useKanbanStore((s) => s.showNewJobDialog);
+  const showSettings = useKanbanStore((s) => s.showSettings);
+  const showAdvancedSettings = useKanbanStore((s) => s.showAdvancedSettings);
+  const showSkillsPanel = useKanbanStore((s) => s.showSkillsPanel);
+  const showWhatsNew = useKanbanStore((s) => s.showWhatsNew);
   const api = useElectronAPI();
   const [responseText, setResponseText] = useState('');
   const [selectedOptions, setSelectedOptionsState] = useState<Set<string>>(new Set());
@@ -113,6 +119,24 @@ export function JobDetailPanel() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const draftTimeoutsRef = useRef<Partial<Record<DraftSectionKey, ReturnType<typeof setTimeout>>>>({});
+
+  const closeJobPanelShortcutEnabled =
+    !promptHistoryJobId &&
+    !showNewJobDialog &&
+    !showSettings &&
+    !showAdvancedSettings &&
+    !showSkillsPanel &&
+    !showWhatsNew;
+
+  const closeJobPanel = useCallback(() => {
+    if (confirmDelete) {
+      setConfirmDelete(false);
+      return;
+    }
+    selectJob(null);
+  }, [confirmDelete, selectJob]);
+
+  useShortcut('closeJobDetail', closeJobPanel, { enabled: closeJobPanelShortcutEnabled });
 
   const questionId = job?.pendingQuestion?.questionId;
   const initialSteerImages = useMemo(() => draftImagesToAttachedImages(job?.jobDetailDrafts?.steer), [job?.id]);
@@ -722,11 +746,16 @@ export function JobDetailPanel() {
 
             {/* Close */}
             <button
+              type="button"
               onClick={() => selectJob(null)}
-              className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
+              className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded inline-flex items-center gap-1"
               aria-label="Close panel"
+              title="Close panel"
             >
               <XIcon size={14} />
+              {settings.showShortcutHints && (
+                <Kbd shortcutId="closeJobDetail" />
+              )}
             </button>
           </div>
         </div>
@@ -1168,10 +1197,10 @@ const ActionArea = memo(function ActionArea({
                     <div
                       key={i}
                       className={`w-1.5 h-1.5 rounded-full transition-colors ${i === step
-                          ? 'bg-focus-ring'
-                          : i < step
-                            ? 'bg-content-tertiary'
-                            : 'bg-chrome'
+                        ? 'bg-focus-ring'
+                        : i < step
+                          ? 'bg-content-tertiary'
+                          : 'bg-chrome'
                         }`}
                     />
                   ))}
@@ -1263,8 +1292,8 @@ const ActionArea = memo(function ActionArea({
                         }
                       }}
                       className={`text-left px-2.5 py-1.5 rounded border transition-colors ${isSelected
-                          ? 'border-focus-ring bg-focus-ring/10'
-                          : 'border-chrome hover:bg-surface-tertiary'
+                        ? 'border-focus-ring bg-focus-ring/10'
+                        : 'border-chrome hover:bg-surface-tertiary'
                         }`}
                     >
                       <div className="flex items-center gap-2">
@@ -1428,8 +1457,8 @@ function SubQuestionSection({
                     }
                   }}
                   className={`text-left px-2.5 py-1.5 rounded border transition-colors ${isSelected
-                      ? 'border-focus-ring bg-focus-ring/10'
-                      : 'border-chrome hover:bg-surface-tertiary'
+                    ? 'border-focus-ring bg-focus-ring/10'
+                    : 'border-chrome hover:bg-surface-tertiary'
                     }`}
                 >
                   <div className="flex items-center gap-2">
@@ -1487,8 +1516,8 @@ const TabButton = memo(function TabButton({ active, onClick, children }: { activ
     <button
       onClick={onClick}
       className={`px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider border-b-2 transition-colors ${active
-          ? 'border-content-primary text-content-primary'
-          : 'border-transparent text-content-tertiary hover:text-content-secondary'
+        ? 'border-content-primary text-content-primary'
+        : 'border-transparent text-content-tertiary hover:text-content-secondary'
         }`}
     >
       {children}

@@ -36,6 +36,8 @@ export function TerminalPanel() {
 
   const projects = useKanbanStore((s) => s.projects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const selectedJobId = useKanbanStore((s) => s.selectedJobId);
+  const jobs = useKanbanStore((s) => s.jobs);
 
   const showAddPopover = useKanbanStore((s) => s.showAddTerminal);
   const setShowAddPopover = useKanbanStore((s) => s.setShowAddTerminal);
@@ -189,7 +191,10 @@ export function TerminalPanel() {
     [projects],
   );
 
-  const defaultAddProjectId = activeProjectId ?? selectedProjectId ?? projects[0]?.id ?? null;
+  // Derive context from the selected job (if any) for terminal pre-population
+  const selectedJob = selectedJobId ? jobs.find((j) => j.id === selectedJobId) : null;
+  const defaultAddProjectId = selectedJob?.projectId ?? activeProjectId ?? selectedProjectId ?? projects[0]?.id ?? null;
+  const defaultAddWorktreeId = selectedJob?.worktreeId ?? null;
   const showExpanded = expanded && hasTabs;
 
 
@@ -364,6 +369,7 @@ export function TerminalPanel() {
       {showAddPopover && (
         <AddTerminalPopover
           defaultProjectId={defaultAddProjectId}
+          defaultWorktreeId={defaultAddWorktreeId}
           pane={addPaneTarget}
           onClose={() => { setShowAddPopover(false); setAddPaneTarget(null); }}
         />

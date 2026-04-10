@@ -13,7 +13,14 @@ import { terminalManager } from './terminal/index';
 import { flushNow, getSettings } from './store';
 import { setupAutoUpdater } from './auto-updater';
 
+import { ipcMain } from 'electron';
+
 let mainWindow: BrowserWindow | null = null;
+let shortcutRecordingActive = false;
+
+ipcMain.on('shortcut-recording:set', (_event, active: boolean) => {
+  shortcutRecordingActive = active;
+});
 
 interface ParsedModifierShortcut {
   mod: boolean;
@@ -68,12 +75,31 @@ function getSwitchTerminalTabDigit(input: Electron.Input): number | null {
   return modifiersMatch(parseModifierShortcut(shortcut.keys), input, true) ? digit : null;
 }
 
+/** Check if any non-modifier shortcut is explicitly mapped to the given mod+digit combo. */
+function isDigitClaimedByOtherShortcut(input: Electron.Input): boolean {
+  const shortcuts = getSettings().shortcuts;
+  for (const binding of shortcuts) {
+    if (binding.id === 'switchTerminalTab' || !binding.enabled) continue;
+    const parts = binding.keys.toLowerCase().split('+');
+    const lastPart = parts[parts.length - 1];
+    if (!/^[1-9]$/.test(lastPart)) continue;
+    // Check if the modifier prefix matches and the digit matches the input key
+    const parsed = parseModifierShortcut(binding.keys);
+    if (modifiersMatch(parsed, input) && lastPart === input.key) return true;
+  }
+  return false;
+}
+
 function registerWindowShortcuts(window: BrowserWindow): void {
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
+    if (shortcutRecordingActive) return;
 
     const digit = getSwitchTerminalTabDigit(input);
     if (digit === null) return;
+
+    // Don't intercept if another shortcut explicitly claims this mod+digit combo
+    if (isDigitClaimedByOtherShortcut(input)) return;
 
     event.preventDefault();
     window.webContents.send('shortcut:switch-terminal-tab', digit);

@@ -432,6 +432,7 @@ export function ProjectManager() {
   const toggleProjectExpanded = useKanbanStore((s) => s.toggleProjectExpanded);
   const setProjectDefaultBranch = useKanbanStore((s) => s.setProjectDefaultBranch);
   const setProjectColor = useKanbanStore((s) => s.setProjectColor);
+  const removeWorktreeFromProject = useKanbanStore((s) => s.removeWorktreeFromProject);
   const api = useElectronAPI();
 
   const sidebarCollapsed = useKanbanStore((s) => s.sidebarCollapsed);
@@ -1238,7 +1239,10 @@ export function ProjectManager() {
                 setWtMenu(null);
                 setWtActionLoading(worktree.id);
                 try {
-                  await api.worktreeRemove(projectId, worktree.id);
+                  const result = await api.worktreeRemove(projectId, worktree.id);
+                  if (result.success) {
+                    removeWorktreeFromProject(projectId, worktree.id);
+                  }
                   await refreshProjectBranchStatus(projectId);
                 } catch { /* ignore */ }
                 setWtActionLoading(null);
@@ -1334,6 +1338,9 @@ export function ProjectManager() {
                     }
                     setWtMergeError(result.error || 'Merge failed');
                     return;
+                  }
+                  if (wtMergeDialog.deleteAfterMerge) {
+                    removeWorktreeFromProject(wtMergeDialog.projectId, wtMergeDialog.worktree.id);
                   }
                   setWtMergeDialog(null);
                   await refreshProjectBranchStatus(wtMergeDialog.projectId);

@@ -8,18 +8,19 @@ import { Kbd } from '../../components/Kbd';
 
 interface AddTerminalDialogProps {
   defaultProjectId: string | null;
+  defaultWorktreeId?: string | null;
   pane?: 'left' | 'right' | null;
   onClose: () => void;
 }
 
-export function AddTerminalPopover({ defaultProjectId, pane, onClose }: AddTerminalDialogProps) {
+export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, onClose }: AddTerminalDialogProps) {
   const projects = useKanbanStore((s) => s.projects);
   const terminalTabs = useKanbanStore((s) => s.terminalTabs);
   const addTerminalTab = useKanbanStore((s) => s.addTerminalTab);
   const addTerminalTabToPane = useKanbanStore((s) => s.addTerminalTabToPane);
 
   const [projectId, setProjectId] = useState<string>(defaultProjectId ?? projects[0]?.id ?? '');
-  const [worktreeId, setWorktreeId] = useState<string>('');
+  const [worktreeId, setWorktreeId] = useState<string>(defaultWorktreeId ?? '');
   const [name, setName] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -30,11 +31,17 @@ export function AddTerminalPopover({ defaultProjectId, pane, onClose }: AddTermi
   const worktrees = selectedProject?.worktrees ?? [];
 
   // Reset worktree and default name when project changes
+  const initialProjectRef = useRef(projectId);
   useEffect(() => {
-    setWorktreeId('');
+    // Keep the defaultWorktreeId on the initial project; reset on manual project change
+    if (projectId === initialProjectRef.current && defaultWorktreeId) {
+      setWorktreeId(defaultWorktreeId);
+    } else {
+      setWorktreeId('');
+    }
     const count = terminalTabs.filter((t) => t.projectId === projectId).length + 1;
     setName(`Terminal ${count}`);
-  }, [projectId, terminalTabs]);
+  }, [projectId, terminalTabs, defaultWorktreeId]);
 
   // Focus and select name input on mount
   useEffect(() => {

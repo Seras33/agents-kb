@@ -25,13 +25,24 @@ export function ImageLightbox({ images, initialIndex, onClose }: ImageLightboxPr
   }, [images.length]);
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    // Capture Escape so it does not also trigger the "close job panel" shortcut (bubble on window).
+    const handleCapture = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    const handleBubble = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' && hasMultiple) goNext();
       if (e.key === 'ArrowLeft' && hasMultiple) goPrev();
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleCapture, true);
+    window.addEventListener('keydown', handleBubble);
+    return () => {
+      window.removeEventListener('keydown', handleCapture, true);
+      window.removeEventListener('keydown', handleBubble);
+    };
   }, [onClose, goNext, goPrev, hasMultiple]);
 
   if (!image) return null;

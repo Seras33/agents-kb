@@ -1,76 +1,47 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../hooks/useKanbanStore';
-import { useElectronAPI } from '../hooks/useElectronAPI';
-import { KbdRaw } from './Kbd';
+import { useSettingsEditor, EDITOR_OPTIONS } from '../hooks/useSettingsEditor';
+import { Kbd } from './Kbd';
 import { SegmentedPicker } from './SegmentedPicker';
 import { CompactSelect } from './CompactSelect';
 import { CheckForUpdatesButton } from './UpdateButton';
-import type { AppSettings, ShortcutBinding, ThemeMode, PreferredEditor, AccountInfo, CompletedJobAction } from '../types/index';
-import { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingModeOptionsForModel, normalizeEffortForThinking, PERMISSION_MODE_CATALOG } from '../types/index';
+import type { AccountInfo } from '../types/index';
+import { PERMISSION_MODE_CATALOG } from '../types/index';
 import { XIcon } from './Icons';
-import { Textarea } from './Input';
-
-const isMac =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
-/** Convert a KeyboardEvent into a shortcut string like "mod+shift+k" */
-function eventToKeys(e: KeyboardEvent): string | null {
-  // Must have at least one modifier
-  const hasMod = e.metaKey || e.ctrlKey;
-  const hasShift = e.shiftKey;
-  const hasAlt = e.altKey;
-  if (!hasMod && !hasShift && !hasAlt) return null;
-
-  // Ignore bare modifier presses (Tab is allowed when combined with a modifier)
-  const ignore = new Set(['Meta', 'Control', 'Shift', 'Alt', 'CapsLock']);
-  if (ignore.has(e.key)) return null;
-
-  const parts: string[] = [];
-  if (hasMod) parts.push('mod');
-  if (hasShift) parts.push('shift');
-  if (hasAlt) parts.push('alt');
-  parts.push(e.key.toLowerCase());
-  return parts.join('+');
-}
-
-const MODIFIER_SHORTCUT_IDS = new Set(['switchTerminalTab']);
-const MODIFIER_KEYS = new Set(['mod', 'shift', 'alt']);
-const DEFAULT_SHORTCUT_LABELS = new Map(DEFAULT_SHORTCUTS.map((shortcut) => [shortcut.id, shortcut.label]));
-
-/** Strip trailing non-modifier key from a shortcut string, keeping only modifier prefix. */
-function stripToModifiers(keys: string): string {
-  const parts = keys.toLowerCase().split('+');
-  const modifiers = parts.filter((p) => MODIFIER_KEYS.has(p));
-  return modifiers.length > 0 ? modifiers.join('+') : keys;
-}
+import {
+  Toggle,
+  SectionHeader,
+  Divider,
+  CommitPromptEditor,
+  ShortcutRow,
+  ModifierShortcutRow,
+  THEME_OPTIONS,
+  COMPLETED_JOB_ACTION_OPTIONS,
+  MODIFIER_SHORTCUT_IDS,
+} from './settings/shared';
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const settings = useKanbanStore((s) => s.settings);
-  const setSettings = useKanbanStore((s) => s.setSettings);
-  const availableModels = useKanbanStore((s) => s.availableModels);
-  const api = useElectronAPI();
+  const setShowAdvancedSettings = useKanbanStore((s) => s.setShowAdvancedSettings);
 
-  const [local, setLocal] = useState<AppSettings>(() => structuredClone(settings));
-  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const {
+    local,
+    patchSettings,
+    resetDefaults,
+    recordingId,
+    setRecordingId,
+    toggleHints,
+    toggleShortcut,
+    availableModels,
+    installedEditors,
+    defaultModelOption,
+    thinkingModeOptions,
+    effortOptions,
+    normalizedDefaultEffort,
+  } = useSettingsEditor();
+
   const [appVersion, setAppVersion] = useState<string>('');
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
-  const installedEditors = useKanbanStore((s) => s.installedEditors);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const localRef = useRef(local);
-  const saveQueueRef = useRef(Promise.resolve());
-  const defaultModelOption = availableModels.find((m) => m.value === local.defaultModel);
-  const thinkingModeOptions = getThinkingModeOptionsForModel(defaultModelOption);
-  const effortOptions = getEffortOptionsForThinking(defaultModelOption, local.defaultThinkingMode);
-  const normalizedDefaultEffort = normalizeEffortForThinking(
-    defaultModelOption,
-    local.defaultThinkingMode,
-    local.defaultEffort,
-  );
-
-  useEffect(() => {
-    localRef.current = local;
-  }, [local]);
 
   useEffect(() => {
     window.electronAPI.appGetVersion().then(setAppVersion).catch(() => { });
@@ -78,50 +49,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     const unsub = window.electronAPI.onAccountUpdated(setAccountInfo);
     return unsub;
   }, []);
-
-  // Persist changes
-  const persistSettings = useCallback(
-    (next: AppSettings) => {
-      localRef.current = next;
-      setLocal(next);
-      setSettings(next);
-      saveQueueRef.current = saveQueueRef.current
-        .catch(() => undefined)
-        .then(() => api.settingsUpdate(next))
-        .then(() => undefined);
-    },
-    [api, setSettings],
-  );
-
-  const patchSettings = useCallback(
-    (updater: Partial<AppSettings> | ((current: AppSettings) => AppSettings)) => {
-      const current = localRef.current;
-      const next = typeof updater === 'function'
-        ? updater(current)
-        : { ...current, ...updater };
-      persistSettings(next);
-    },
-    [persistSettings],
-  );
-
-  useEffect(() => {
-    if (normalizedDefaultEffort !== local.defaultEffort) {
-      patchSettings({ defaultEffort: normalizedDefaultEffort });
-    }
-  }, [local.defaultEffort, normalizedDefaultEffort, patchSettings]);
-
-  // Fall back to the first installed editor if the current preference is unavailable
-  useEffect(() => {
-    if (!installedEditors) return;
-    const preferred = local.preferredEditor;
-    const isAvailable = preferred && preferred !== 'auto' && installedEditors[preferred];
-    if (!isAvailable) {
-      const firstInstalled = EDITOR_OPTIONS.find((o) => installedEditors[o.value]);
-      if (firstInstalled) {
-        patchSettings({ preferredEditor: firstInstalled.value });
-      }
-    }
-  }, [installedEditors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Escape to close (or cancel recording)
   useEffect(() => {
@@ -137,56 +64,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     };
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [recordingId, onClose]);
-
-  // Key recorder
-  useEffect(() => {
-    if (!recordingId) return;
-
-    const isModifierShortcut = MODIFIER_SHORTCUT_IDS.has(recordingId);
-
-    const handler = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      const keys = eventToKeys(e);
-      if (!keys) return;
-
-      // For modifier shortcuts, strip the trailing non-modifier key to save only the prefix
-      const finalKeys = isModifierShortcut ? stripToModifiers(keys) : keys;
-
-      patchSettings((current) => ({
-        ...current,
-        shortcuts: current.shortcuts.map((s) =>
-          s.id === recordingId ? { ...s, keys: finalKeys } : s,
-        ),
-      }));
-      setRecordingId(null);
-    };
-
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [patchSettings, recordingId]);
-
-  const toggleHints = () => {
-    patchSettings((current) => ({ ...current, showShortcutHints: !current.showShortcutHints }));
-  };
-
-  const toggleShortcut = (id: string) => {
-    patchSettings((current) => ({
-      ...current,
-      shortcuts: current.shortcuts.map((s) =>
-        s.id === id ? { ...s, enabled: !s.enabled } : s,
-      ),
-    }));
-  };
-
-  const resetDefaults = () => {
-    const fresh = structuredClone(DEFAULT_SETTINGS);
-    fresh.defaultModel = getPreferredDefaultModel(availableModels, fresh.defaultModel);
-    persistSettings(fresh);
-    setRecordingId(null);
-  };
+  }, [recordingId, onClose, setRecordingId]);
 
   return createPortal(
     <div
@@ -198,7 +76,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
       {/* Dialog */}
       <div
-        ref={dialogRef}
         className="relative w-[520px] rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl shadow-surface-overlay/20 overflow-hidden animate-[dialogIn_150ms_ease-out] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -222,11 +99,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           {/* Account */}
           {accountInfo && (
             <>
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-                  Account
-                </span>
-              </div>
+              <SectionHeader label="Account" />
 
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -247,16 +120,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 )}
               </div>
 
-              <div className="border-t border-chrome-subtle/40" />
+              <Divider />
             </>
           )}
 
           {/* Appearance */}
-          <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-              Appearance
-            </span>
-          </div>
+          <SectionHeader label="Appearance" />
 
           <div className="flex items-center justify-between">
             <div>
@@ -308,13 +177,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <Toggle checked={local.notificationsEnabled} onChange={() => patchSettings((current) => ({ ...current, notificationsEnabled: !current.notificationsEnabled }))} />
           </div>
 
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
-          <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-              Git
-            </span>
-          </div>
+          <SectionHeader label="Git" />
 
           <div className="flex items-center justify-between">
             <div>
@@ -377,14 +242,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             }}
           />
 
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
           {/* Claude section */}
-          <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-              Claude
-            </span>
-          </div>
+          <SectionHeader label="Claude" />
 
           <div className="flex items-center justify-between">
             <div>
@@ -503,14 +364,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
           </div>
 
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
           {/* Keyboard Shortcuts */}
-          <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-              Keyboard Shortcuts
-            </span>
-          </div>
+          <SectionHeader label="Keyboard Shortcuts" />
 
           <div className="flex items-center justify-between">
             <div>
@@ -522,7 +379,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <Toggle checked={local.showShortcutHints} onChange={toggleHints} />
           </div>
 
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
           <div className="space-y-1">
             {local.shortcuts
@@ -551,16 +408,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               ))}
           </div>
 
-
-
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
           {/* About */}
-          <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-              About
-            </span>
-          </div>
+          <SectionHeader label="About" />
 
           {appVersion && (
             <div className="flex items-center justify-between">
@@ -584,212 +435,27 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <CheckForUpdatesButton />
           </div>
 
-          <div className="border-t border-chrome-subtle/40" />
+          <Divider />
 
-          {/* Reset */}
-          <div className="pt-1">
+          {/* Footer */}
+          <div className="pt-1 flex items-center justify-between">
             <button
               onClick={resetDefaults}
               className="text-[11px] text-content-tertiary hover:text-content-secondary transition-colors"
             >
               Reset all to defaults
             </button>
+            <button
+              onClick={() => setShowAdvancedSettings(true)}
+              className="text-[11px] text-content-secondary hover:text-content-primary transition-colors flex items-center gap-1"
+            >
+              Open full settings...
+              <Kbd shortcutId="openAdvancedSettings" />
+            </button>
           </div>
         </div>
       </div>
     </div>,
     document.body,
-  );
-}
-
-/* ─── Toggle ─── */
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={onChange}
-      className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${checked ? 'bg-btn-primary' : 'bg-chrome/40'
-        }`}
-    >
-      <div
-        className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[14px] left-[2px]' : 'left-[2px]'
-          }`}
-      />
-    </button>
-  );
-}
-
-/* ─── Prompt Config Editor ─── */
-
-function CommitPromptEditor({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (prompt: string) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <div>
-        <div className="text-[13px] text-content-primary">Commit message prompt</div>
-        <div className="text-[11px] text-content-tertiary mt-0.5">
-          Used to generate the suggested commit message for git branches
-        </div>
-      </div>
-      <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={3}
-        className="text-xs font-mono"
-      />
-    </div>
-  );
-}
-
-/* ─── Picker Options ─── */
-
-const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
-
-const EDITOR_OPTIONS: { value: PreferredEditor; label: string }[] = [
-  { value: 'cursor', label: 'Cursor' },
-  { value: 'vscode', label: 'VS Code' },
-];
-
-const COMPLETED_JOB_ACTION_OPTIONS: { value: CompletedJobAction; label: string }[] = [
-  { value: 'none', label: 'Nothing' },
-  { value: 'archive', label: 'Archive' },
-  { value: 'delete', label: 'Delete' },
-];
-
-
-/* ─── Shortcut Row ─── */
-
-function ShortcutRow({
-  shortcut,
-  isRecording,
-  onToggle,
-  onStartRecording,
-  onCancelRecording,
-}: {
-  shortcut: ShortcutBinding;
-  isRecording: boolean;
-  onToggle: () => void;
-  onStartRecording: () => void;
-  onCancelRecording: () => void;
-}) {
-  const label = DEFAULT_SHORTCUT_LABELS.get(shortcut.id) ?? shortcut.label;
-  return (
-    <div
-      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${isRecording
-        ? 'bg-focus-ring/8 ring-1 ring-focus-ring/30'
-        : 'hover:bg-surface-tertiary/40'
-        }`}
-    >
-      {/* Toggle */}
-      <Toggle checked={shortcut.enabled} onChange={onToggle} />
-
-      {/* Label */}
-      <span
-        className={`flex-1 text-[13px] transition-colors ${shortcut.enabled ? 'text-content-primary' : 'text-content-tertiary'
-          }`}
-      >
-        {label}
-      </span>
-
-      {/* Key badge */}
-      {isRecording ? (
-        <button
-          onClick={onCancelRecording}
-          className="relative px-2.5 py-1 rounded-md border border-focus-ring/50 bg-focus-ring/8 min-w-[72px] flex items-center justify-center"
-        >
-          <span className="text-[10px] text-content-secondary animate-pulse">
-            Press keys…
-          </span>
-        </button>
-      ) : (
-        <button
-          onClick={onStartRecording}
-          disabled={!shortcut.enabled}
-          className={`group relative px-2.5 py-1 rounded-md border min-w-[72px] flex items-center justify-center transition-all ${shortcut.enabled
-            ? 'border-chrome/60 bg-surface-tertiary/40 hover:border-chrome-focus/60 hover:bg-surface-tertiary/80 cursor-pointer'
-            : 'border-chrome/30 bg-surface-tertiary/20 opacity-40 cursor-not-allowed'
-            }`}
-          title={shortcut.enabled ? 'Click to rebind' : ''}
-        >
-          <KbdRaw keys={shortcut.keys} />
-        </button>
-      )}
-    </div>
-  );
-}
-
-
-/* ─── Modifier Shortcut Row ─── */
-
-function ModifierShortcutRow({
-  shortcut,
-  isRecording,
-  onToggle,
-  onStartRecording,
-  onCancelRecording,
-}: {
-  shortcut: ShortcutBinding;
-  isRecording: boolean;
-  onToggle: () => void;
-  onStartRecording: () => void;
-  onCancelRecording: () => void;
-}) {
-  const label = DEFAULT_SHORTCUT_LABELS.get(shortcut.id) ?? shortcut.label;
-  return (
-    <div
-      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${isRecording
-        ? 'bg-focus-ring/8 ring-1 ring-focus-ring/30'
-        : 'hover:bg-surface-tertiary/40'
-        }`}
-    >
-      {/* Toggle */}
-      <Toggle checked={shortcut.enabled} onChange={onToggle} />
-
-      {/* Label */}
-      <span
-        className={`flex-1 text-[13px] transition-colors ${shortcut.enabled ? 'text-content-primary' : 'text-content-tertiary'
-          }`}
-      >
-        {label}
-      </span>
-
-      {/* Key badge — shows modifier + "1–9" */}
-      {isRecording ? (
-        <button
-          onClick={onCancelRecording}
-          className="relative px-2.5 py-1 rounded-md border border-focus-ring/50 bg-focus-ring/8 min-w-[72px] flex items-center justify-center"
-        >
-          <span className="text-[10px] text-content-secondary animate-pulse">
-            Press keys…
-          </span>
-        </button>
-      ) : (
-        <button
-          onClick={onStartRecording}
-          disabled={!shortcut.enabled}
-          className={`group relative px-2.5 py-1 rounded-md border min-w-[72px] flex items-center justify-center transition-all ${shortcut.enabled
-            ? 'border-chrome/60 bg-surface-tertiary/40 hover:border-chrome-focus/60 hover:bg-surface-tertiary/80 cursor-pointer'
-            : 'border-chrome/30 bg-surface-tertiary/20 opacity-40 cursor-not-allowed'
-            }`}
-          title={shortcut.enabled ? 'Click to rebind' : ''}
-        >
-          <span className="inline-flex items-center gap-px text-[10px] leading-none font-normal tracking-wide">
-            <KbdRaw keys={shortcut.keys} />
-            <kbd className="font-sans not-italic ml-px">1–9</kbd>
-          </span>
-        </button>
-      )}
-    </div>
   );
 }

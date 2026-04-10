@@ -38,7 +38,7 @@ import { registerGitHistoryIpc } from './git-history/index';
 import { registerTerminalIpc, terminalManager as terminalManagerInstance } from './terminal/index';
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
-import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
+import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import {
   JobStepHistoryTracker,
@@ -2508,6 +2508,48 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       }
     }
     return getEffectiveSettings();
+  });
+
+  // === Shortcuts Export/Import ===
+  ipcMain.handle('shortcuts:export', async (_event, shortcuts: ShortcutBinding[]) => {
+    const win = getWindow();
+    if (!win) return false;
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Export Keyboard Shortcuts',
+      defaultPath: 'keyboard-shortcuts.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await fs.promises.writeFile(result.filePath, JSON.stringify(shortcuts, null, 2), 'utf-8');
+    return true;
+  });
+
+  ipcMain.handle('shortcuts:import', async () => {
+    const win = getWindow();
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Import Keyboard Shortcuts',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    try {
+      const raw = await fs.promises.readFile(result.filePaths[0], 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+      const valid = parsed.every(
+        (s: unknown) =>
+          typeof s === 'object' &&
+          s !== null &&
+          typeof (s as Record<string, unknown>).id === 'string' &&
+          typeof (s as Record<string, unknown>).keys === 'string' &&
+          typeof (s as Record<string, unknown>).enabled === 'boolean',
+      );
+      if (!valid) return null;
+      return parsed as ShortcutBinding[];
+    } catch {
+      return null;
+    }
   });
 
   // === Models ===
