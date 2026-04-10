@@ -459,6 +459,12 @@ export function ProjectManager() {
     isDirty: boolean;
   } | null>(null);
   const [wtActionLoading, setWtActionLoading] = useState<string | null>(null);
+  const [wtRemoveDialog, setWtRemoveDialog] = useState<{
+    projectId: string;
+    worktree: Worktree;
+    deleteBranch: boolean;
+  } | null>(null);
+  const [wtRemoveLoading, setWtRemoveLoading] = useState(false);
   const [wtMergeDialog, setWtMergeDialog] = useState<{
     projectId: string;
     worktree: Worktree;
@@ -1237,24 +1243,81 @@ export function ProjectManager() {
             {/* Remove */}
             <button
               disabled={wtActionLoading === wtMenu.worktree.id}
-              onClick={async () => {
+              onClick={() => {
                 const { projectId, worktree } = wtMenu;
                 setWtMenu(null);
-                setWtActionLoading(worktree.id);
-                try {
-                  const result = await api.worktreeRemove(projectId, worktree.id);
-                  if (result.success) {
-                    removeWorktreeFromProject(projectId, worktree.id);
-                  }
-                  await refreshProjectBranchStatus(projectId);
-                } catch { /* ignore */ }
-                setWtActionLoading(null);
+                setWtRemoveDialog({ projectId, worktree, deleteBranch: false });
               }}
               className="w-full px-3 py-1.5 text-left text-xs text-status-error hover:bg-status-error/10 transition-colors flex items-center gap-2"
             >
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4h12" /><path d="M5.333 4V2.667a1.333 1.333 0 011.334-1.334h2.666a1.333 1.333 0 011.334 1.334V4" /><path d="M12.667 4v9.333a1.333 1.333 0 01-1.334 1.334H4.667a1.333 1.333 0 01-1.334-1.334V4" /></svg>
               Remove worktree
             </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Remove worktree confirmation dialog */}
+      {wtRemoveDialog && createPortal(
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center"
+          onClick={() => { if (!wtRemoveLoading) setWtRemoveDialog(null); }}
+        >
+          <div className="absolute inset-0 bg-surface-overlay/40 backdrop-blur-[2px]" />
+          <div
+            className="relative w-[400px] max-w-[90vw] rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl animate-[dialogIn_150ms_ease-out] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 pt-4 pb-3">
+              <h3 className="text-sm font-semibold text-content-primary">Remove worktree</h3>
+              <p className="text-xs text-content-secondary mt-1">
+                Remove worktree for branch <span className="font-mono font-medium text-content-primary">{wtRemoveDialog.worktree.branch}</span>?
+              </p>
+
+              <label className="flex items-center gap-2 mt-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wtRemoveDialog.deleteBranch}
+                  onChange={(e) => setWtRemoveDialog({ ...wtRemoveDialog, deleteBranch: e.target.checked })}
+                  disabled={wtRemoveLoading}
+                  className="rounded border-chrome text-btn-primary focus:ring-btn-primary"
+                />
+                <span className="text-xs text-content-secondary">Also delete branch <span className="font-mono font-medium text-content-primary">{wtRemoveDialog.worktree.branch}</span></span>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-4 pb-4">
+              <button
+                onClick={() => setWtRemoveDialog(null)}
+                disabled={wtRemoveLoading}
+                className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  setWtRemoveLoading(true);
+                  try {
+                    const result = await api.worktreeRemove(
+                      wtRemoveDialog.projectId,
+                      wtRemoveDialog.worktree.id,
+                      wtRemoveDialog.deleteBranch,
+                    );
+                    if (result.success) {
+                      removeWorktreeFromProject(wtRemoveDialog.projectId, wtRemoveDialog.worktree.id);
+                    }
+                    await refreshProjectBranchStatus(wtRemoveDialog.projectId);
+                  } catch { /* ignore */ }
+                  setWtRemoveLoading(false);
+                  setWtRemoveDialog(null);
+                }}
+                disabled={wtRemoveLoading}
+                className="px-3 py-1.5 text-xs font-medium rounded bg-status-error text-content-inverted hover:bg-status-error/80 transition-colors disabled:opacity-50"
+              >
+                {wtRemoveLoading ? 'Removing...' : 'Remove'}
+              </button>
+            </div>
           </div>
         </div>,
         document.body,
