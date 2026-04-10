@@ -2,6 +2,14 @@ import { CliSession } from './cli-session';
 import type { ProviderId } from '../shared/providers';
 import type { SessionPhase } from './base-session';
 
+/** Maps Cursor tool names to canonical names used by JobStepHistoryTracker's FILE_TOOLS set. */
+const CURSOR_TOOL_MAP: Record<string, string> = {
+  write: 'Write',
+  edit: 'Edit',
+  create: 'Write',
+  notebookEdit: 'NotebookEdit',
+};
+
 export interface CursorSessionOptions {
   jobId: string;
   projectPath: string;
@@ -50,6 +58,9 @@ export class CursorSession extends CliSession {
 
   /** Accumulates assistant text for plan extraction in plan phase. */
   private planBuffer = '';
+  /** Full assistant text in dev phase — fallback when stream-json omits `result`. */
+  private devTextBuffer = '';
+  private summaryEmitted = false;
   private readonly phase: SessionPhase;
   private lineBuffer = '';
   /** Tracks accumulated text from partial-output events to compute deltas. */
@@ -73,7 +84,7 @@ export class CursorSession extends CliSession {
     this.phase = opts.phase;
 
     // One-shot: avoid duplicate plan-text / plan-complete if start() were ever called twice
-    this.once('close', () => {
+    this.once('close', (code: number) => {
       if (this.lineBuffer.trim()) {
         this.processLine(this.lineBuffer);
         this.lineBuffer = '';
@@ -81,6 +92,13 @@ export class CursorSession extends CliSession {
       if (this.phase === 'plan' && this.planBuffer.trim()) {
         this.emit('plan-text', this.planBuffer.trim());
         this.emit('plan-complete');
+      }
+      if (this.phase === 'dev' && !this.summaryEmitted && code === 0) {
+        const fallback = this.devTextBuffer.trim();
+        if (fallback) {
+          this.summaryEmitted = true;
+          this.emit('summary-text', fallback);
+        }
       }
     });
   }
@@ -137,9 +155,16 @@ export class CursorSession extends CliSession {
           this.lastAssistantText = '';
           const toolCall = parsed.tool_call || {};
           const toolName = this.extractToolName(toolCall);
-          const toolPath = this.extractToolPath(toolCall);
-          const detail = toolPath ? `${toolName}: ${toolPath}` : toolName;
-          this.emitOutput('tool-use', detail, { toolName });
+          const content = this.buildToolStartedContent(toolCall) || toolName;
+          this.emitOutput('tool-use', content, { toolName });
+
+          // Emit pre-tool-call for file-modifying tools so the step history
+          // tracker can capture "before" file states (enables diffs & checkpoints).
+          const canonicalName = CURSOR_TOOL_MAP[toolName];
+          if (canonicalName) {
+            const input = this.extractToolInput(toolCall);
+            if (input) this.emit('pre-tool-call', { name: canonicalName, input });
+          }
         } else if (parsed.subtype === 'completed') {
           const toolCall = parsed.tool_call || {};
           const toolName = this.extractToolName(toolCall);
@@ -154,6 +179,14 @@ export class CursorSession extends CliSession {
       case 'result': {
         if (parsed.duration_ms !== undefined) {
           this.emitOutput('system', `Completed in ${(parsed.duration_ms / 1000).toFixed(1)}s`);
+        }
+        if (this.phase === 'dev' && !this.summaryEmitted && parsed.subtype === 'success') {
+          const fromResult = typeof parsed.result === 'string' ? parsed.result.trim() : '';
+          const summary = fromResult || this.devTextBuffer.trim();
+          if (summary) {
+            this.summaryEmitted = true;
+            this.emit('summary-text', summary);
+          }
         }
         break;
       }
@@ -207,7 +240,24 @@ export class CursorSession extends CliSession {
     this.emitOutput('text', delta);
     if (this.phase === 'plan') {
       this.planBuffer += delta;
+    } else {
+      this.devTextBuffer += delta;
     }
+  }
+
+  /** Extract tool input (args) as { file_path } for step history tracking. */
+  private extractToolInput(toolCall: Record<string, unknown>): Record<string, unknown> | null {
+    for (const key of Object.keys(toolCall)) {
+      if (!key.endsWith('ToolCall')) continue;
+      const inner = toolCall[key] as Record<string, unknown> | undefined;
+      const args = inner?.args as Record<string, unknown> | undefined;
+      if (!args) continue;
+      const filePath = args.path ?? args.file_path ?? args.filePath;
+      if (typeof filePath === 'string' && filePath.length > 0) {
+        return { file_path: filePath };
+      }
+    }
+    return null;
   }
 
   /** Extract the tool name from a stream-json tool_call object. */
@@ -221,16 +271,55 @@ export class CursorSession extends CliSession {
     return 'tool';
   }
 
-  /** Extract file path from a tool call if available. */
-  private extractToolPath(toolCall: Record<string, unknown>): string | undefined {
+  /**
+   * JSON payload for tool-use rows so StreamingLog can show command / path / pattern
+   * (same shape as Claude tool JSON where possible).
+   */
+  private buildToolStartedContent(toolCall: Record<string, unknown>): string {
     for (const key of Object.keys(toolCall)) {
-      if (key.endsWith('ToolCall')) {
-        const inner = toolCall[key] as Record<string, unknown> | undefined;
-        const args = inner?.args as Record<string, unknown> | undefined;
-        return (args?.path as string) || undefined;
+      if (!key.endsWith('ToolCall')) continue;
+      const inner = toolCall[key] as Record<string, unknown> | undefined;
+      const args = inner?.args as Record<string, unknown> | undefined;
+      if (!args) continue;
+
+      if (key === 'shellToolCall') {
+        const cmd = String(args.command ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!cmd) continue;
+        const short = cmd.length > 400 ? `${cmd.slice(0, 400)}…` : cmd;
+        return JSON.stringify({ command: short });
+      }
+
+      if (key === 'createPlanToolCall') {
+        const plan = String(args.plan ?? '').trim();
+        const headline = plan.split('\n').find((l) => l.trim()) ?? 'Plan';
+        return JSON.stringify({ prompt: headline.slice(0, 160) });
+      }
+
+      const path = args.path ?? args.file_path ?? args.filePath;
+      if (path !== undefined && String(path).length > 0) {
+        const p = String(path);
+        const pat = args.pattern ?? args.regex;
+        if (pat !== undefined) {
+          return JSON.stringify({ pattern: String(pat), path: p });
+        }
+        return JSON.stringify({ file_path: p });
+      }
+
+      if (args.pattern !== undefined || args.regex !== undefined) {
+        return JSON.stringify({ pattern: String(args.pattern ?? args.regex) });
+      }
+
+      if (args.command !== undefined) {
+        const cmd = String(args.command)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 400);
+        return JSON.stringify({ command: cmd });
       }
     }
-    return undefined;
+    return '';
   }
 
   /** Extract a brief result summary from a completed tool call. */
@@ -241,13 +330,32 @@ export class CursorSession extends CliSession {
       const result = inner?.result as Record<string, unknown> | undefined;
       if (!result) continue;
       const success = result.success as Record<string, unknown> | undefined;
-      if (!success) continue;
+      if (success) {
+        if (success.linesCreated !== undefined) {
+          return `Created ${success.linesCreated} lines (${success.fileSize ?? '?'} bytes)`;
+        }
+        if (success.totalLines !== undefined) {
+          return `Read ${success.totalLines} lines`;
+        }
 
-      if (success.linesCreated !== undefined) {
-        return `Created ${success.linesCreated} lines (${success.fileSize ?? '?'} bytes)`;
+        const exitCode = success.exitCode as number | undefined;
+        const stdout = typeof success.stdout === 'string' ? success.stdout.trim() : '';
+        if (exitCode !== undefined || stdout) {
+          if (stdout) {
+            const preview = stdout.length > 600 ? `${stdout.slice(0, 600)}…` : stdout;
+            return exitCode != null && exitCode !== 0
+              ? `exit ${exitCode}\n${preview}`
+              : preview;
+          }
+          if (exitCode != null) {
+            return `exit ${exitCode}`;
+          }
+        }
       }
-      if (success.totalLines !== undefined) {
-        return `Read ${success.totalLines} lines`;
+
+      const errMsg = result.error as string | undefined;
+      if (typeof errMsg === 'string' && errMsg.trim()) {
+        return errMsg.trim().slice(0, 500);
       }
     }
     return undefined;
@@ -268,6 +376,8 @@ interface StreamJsonEvent {
   subtype?: string;
   model?: string;
   duration_ms?: number;
+  /** Final assistant text on success (dev / plan runs). */
+  result?: string;
   message?: {
     content?: Array<{ text?: string }>;
   };

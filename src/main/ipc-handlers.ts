@@ -210,7 +210,7 @@ export async function initModels(getWindow: WindowGetter): Promise<void> {
 
 /** Extract file paths touched by Write/Edit tools from the output log */
 function extractEditedFilePaths(entries: OutputEntry[], projectPath: string): string[] {
-  const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+  const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit', 'write', 'edit', 'create', 'notebookEdit']);
   const seen = new Set<string>();
   let currentTool = '';
   let toolBuffer = '';
@@ -658,6 +658,13 @@ async function startClaudeSession(
     for (const raw of messages) appendRawMessage(job.id, raw);
   });
 
+  // Capture file "before" state from pre-tool-call — fires BEFORE the tool
+  // executes, so the file hasn't been modified yet. Works for all providers:
+  // Claude emits this from the SDK canUseTool hook, Cursor from stream-json parsing.
+  session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
+    void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
+  });
+
   // --- Claude-specific event listeners ---
 
   if (isClaudeProvider) {
@@ -678,12 +685,6 @@ async function startClaudeSession(
       const contextUsage = { used: ctx.inputTokens, limit: ctx.contextWindow };
       const updated = updateJob(job.id, { contextUsage });
       if (updated) sendToRenderer(getWindow, 'job:status-changed', updated);
-    });
-
-    // Capture file "before" state from canUseTool (pre-tool-call) — fires BEFORE
-    // the SDK executes the tool, so the file hasn't been modified yet.
-    session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
-      void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
     });
 
     session.on('user-message-uuid', (uuid: string) => {

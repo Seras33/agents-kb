@@ -43,7 +43,7 @@ interface OutputAnalysisState {
   childStates: Map<string, OutputAnalysisState>;
 }
 
-const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit', 'write', 'edit', 'create', 'notebookEdit']);
 
 export function useJobOutput(jobId: string): OutputEntry[] {
   return useKanbanStore((s) => s.outputLogs[jobId] ?? EMPTY_OUTPUT);

@@ -630,8 +630,9 @@ export function JobDetailPanel() {
 
   const projectColor = getProjectColor(project?.color);
 
+  const hasChanges = (job.userMessageUuids?.length ?? 0) > 0 || (job.stepSnapshots?.length ?? 0) > 0 || (job.editedFiles?.length ?? 0) > 0;
   const hasUncommittedChanges =
-    (job.userMessageUuids?.length ?? 0) > 0 && !job.committedSha && job.status !== 'rejected' && (job.editedFiles?.length ?? 0) > 0;
+    hasChanges && !job.committedSha && job.status !== 'rejected' && (job.editedFiles?.length ?? 0) > 0;
 
   const isDone = job.status === 'completed' || job.status === 'rejected';
   const isPlanReady = job.status === 'plan-ready';
