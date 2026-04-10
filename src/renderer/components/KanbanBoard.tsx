@@ -13,17 +13,28 @@ export function KanbanBoard() {
   const jobs = useKanbanStore((s) => s.jobs);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
+  const searchQuery = useKanbanStore((s) => s.searchQuery);
   const selectJob = useKanbanStore((s) => s.selectJob);
   const showArchived = useKanbanStore((s) => s.showArchivedJobs);
 
   const filteredJobs = useMemo(
     () => {
-      if (!selectedProjectId) return jobs;
-      const projectJobs = jobs.filter((j) => j.projectId === selectedProjectId);
-      if (selectedWorktreeId) return projectJobs.filter((j) => j.worktreeId === selectedWorktreeId);
-      return projectJobs;
+      let result = jobs;
+      if (selectedProjectId) {
+        result = result.filter((j) => j.projectId === selectedProjectId);
+        if (selectedWorktreeId) result = result.filter((j) => j.worktreeId === selectedWorktreeId);
+      }
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        result = result.filter((j) =>
+          (j.title && j.title.toLowerCase().includes(q)) ||
+          j.prompt.toLowerCase().includes(q) ||
+          (j.branch && j.branch.toLowerCase().includes(q)),
+        );
+      }
+      return result;
     },
-    [jobs, selectedProjectId, selectedWorktreeId],
+    [jobs, selectedProjectId, selectedWorktreeId, searchQuery],
   );
 
   // Archived jobs are hidden from all columns by default

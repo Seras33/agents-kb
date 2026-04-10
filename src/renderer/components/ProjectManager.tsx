@@ -845,6 +845,21 @@ export function ProjectManager() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
+                    api.projectsOpenInEditor(project.id);
+                  }}
+                  className="p-0.5 rounded flex items-center justify-center transition-all shrink-0 opacity-0 group-hover:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50"
+                  title="Open in editor"
+                  aria-label="Open in editor"
+                >
+                  <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 7.5V12a1 1 0 01-1 1H2a1 1 0 01-1-1V3a1 1 0 011-1h4.5" />
+                    <path d="M8 1h5v5" />
+                    <path d="M13 1L6 8" />
+                  </svg>
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
                     setDetailProjectId(isDetailOpen ? null : project.id);
                   }}
                   className={`p-0.5 rounded flex items-center justify-center transition-all shrink-0 ${isDetailOpen

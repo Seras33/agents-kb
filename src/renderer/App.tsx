@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useMemo } from 'react';
+import { useEffect, useCallback, useMemo, useRef } from 'react';
 import { useKanbanStore } from './hooks/useKanbanStore';
 import { useShortcut } from './hooks/useShortcut';
 import { KanbanBoard } from './components/KanbanBoard';
@@ -16,6 +16,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { Kbd } from './components/Kbd';
 import { UpdateButton } from './components/UpdateButton';
 import { XIcon } from './components/Icons';
+import { SearchInput } from './components/SearchInput';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
 import { getProjectColor } from '../shared/types';
 
@@ -31,6 +32,7 @@ export default function App() {
   const checkCliHealth = useKanbanStore((s) => s.checkCliHealth);
   const init = useKanbanStore((s) => s.init);
   const selectedJobId = useKanbanStore((s) => s.selectedJobId);
+  const jobPanelExpanded = useKanbanStore((s) => s.jobPanelExpanded);
   const showNewJobDialog = useKanbanStore((s) => s.showNewJobDialog);
   const setShowNewJobDialog = useKanbanStore((s) => s.setShowNewJobDialog);
   const showSettings = useKanbanStore((s) => s.showSettings);
@@ -196,6 +198,7 @@ export default function App() {
           </div>
           {!showAdvancedSettings && (
             <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+              <SearchInput />
               {archivedCount > 0 && (
                 <button
                   onClick={() => setShowArchivedJobs(!showArchivedJobs)}
@@ -230,7 +233,7 @@ export default function App() {
               <SettingsPage onClose={() => setShowAdvancedSettings(false)} />
             ) : (
               <>
-                <KanbanBoard />
+                {!(selectedJobId && jobPanelExpanded) && <KanbanBoard />}
                 {selectedJobId && <JobDetailPanel />}
               </>
             )}

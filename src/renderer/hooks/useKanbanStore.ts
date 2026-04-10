@@ -21,10 +21,12 @@ interface KanbanState {
   terminalTabs: TerminalTab[];
   activeTerminalId: string | null;
   sidebarCollapsed: boolean;
+  searchQuery: string;
   showArchivedJobs: boolean;
   terminalExpanded: boolean;
   terminalSplit: TerminalSplit | null;
   activeSplitPane: 'left' | 'right';
+  jobPanelExpanded: boolean;
   promptHistoryJobId: string | null;
   showWhatsNew: boolean;
   whatsNewContent: string | null;
@@ -68,6 +70,7 @@ interface KanbanState {
   setShowNewJobDialog: (show: boolean) => void;
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  setSearchQuery: (query: string) => void;
   setShowArchivedJobs: (show: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
   setShowAdvancedSettings: (show: boolean, section?: string | null) => void;
@@ -87,6 +90,7 @@ interface KanbanState {
   moveTabToPane: (tabId: string, targetPane: 'left' | 'right') => void;
   addTerminalTabToPane: (projectId: string, name: string, pane: 'left' | 'right', worktreeId?: string) => TerminalTab;
   reorderPaneTabs: (pane: 'left' | 'right' | 'single', orderedTabIds: string[]) => void;
+  setJobPanelExpanded: (expanded: boolean) => void;
   setPromptHistoryJobId: (id: string | null) => void;
   setShowWhatsNew: (show: boolean) => void;
   setSettings: (settings: AppSettings) => void;
@@ -213,6 +217,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   showAdvancedSettings: false,
   advancedSettingsSection: null,
   sidebarCollapsed: false,
+  searchQuery: '',
   showArchivedJobs: false,
   showAddTerminal: false,
   terminalTabs: [],
@@ -220,6 +225,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   terminalExpanded: false,
   terminalSplit: null,
   activeSplitPane: 'left',
+  jobPanelExpanded: false,
   promptHistoryJobId: null,
   showWhatsNew: false,
   whatsNewContent: null,
@@ -338,7 +344,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     ),
   })),
 
-  selectJob: (id) => set({ selectedJobId: id }),
+  selectJob: (id) => set({ selectedJobId: id, ...(id === null ? { jobPanelExpanded: false } : {}) }),
   selectProject: (id) => set((s) => {
     // If a worktree of this project is selected, clear the worktree filter but keep the project selected
     if (s.selectedProjectId === id && s.selectedWorktreeId) {
@@ -372,6 +378,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setShowNewJobDialog: (show) => set({ showNewJobDialog: show }),
   setShowSettings: (show) => set({ showSettings: show }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
+  setSearchQuery: (query) => set({ searchQuery: query }),
   setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
   setShowAdvancedSettings: (show, section) => set({
@@ -613,6 +620,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     }
     return { terminalSplit: { ...s.terminalSplit, rightTabIds: orderedTabIds } };
   }),
+  setJobPanelExpanded: (expanded) => set({ jobPanelExpanded: expanded }),
   setPromptHistoryJobId: (id) => set({ promptHistoryJobId: id }),
   setShowWhatsNew: (show) => set({ showWhatsNew: show }),
   setSettings: (settings) => set({ settings }),

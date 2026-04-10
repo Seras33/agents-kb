@@ -93,6 +93,8 @@ export function JobDetailPanel() {
   const project = useKanbanStore((s) => projectId ? s.projects.find((p) => p.id === projectId) : undefined);
   const selectJob = useKanbanStore((s) => s.selectJob);
   const removeJob = useKanbanStore((s) => s.removeJob);
+  const jobPanelExpanded = useKanbanStore((s) => s.jobPanelExpanded);
+  const setJobPanelExpanded = useKanbanStore((s) => s.setJobPanelExpanded);
   const settings = useKanbanStore((s) => s.settings);
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
   const showNewJobDialog = useKanbanStore((s) => s.showNewJobDialog);
@@ -630,7 +632,7 @@ export function JobDetailPanel() {
   const canDelete = job.status !== 'running' && job.status !== 'waiting-input';
 
   return (
-    <div className="w-[480px] shrink-0 border-l border-chrome-subtle/70 bg-surface-secondary flex flex-col overflow-hidden">
+    <div className={`${jobPanelExpanded ? 'flex-1' : 'w-[480px]'} shrink-0 border-l border-chrome-subtle/70 bg-surface-secondary flex flex-col overflow-hidden`}>
       {/* Project color accent bar */}
       <div className="h-[3px] shrink-0" style={{ backgroundColor: projectColor }} />
 
@@ -743,6 +745,31 @@ export function JobDetailPanel() {
                 )}
               </div>
             )}
+
+            {/* Expand / Collapse */}
+            <button
+              type="button"
+              onClick={() => setJobPanelExpanded(!jobPanelExpanded)}
+              className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
+              aria-label={jobPanelExpanded ? 'Collapse panel' : 'Expand panel'}
+              title={jobPanelExpanded ? 'Collapse panel' : 'Expand panel'}
+            >
+              {jobPanelExpanded ? (
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 9 1 9 1 15 7 15 7 12" />
+                  <polyline points="12 7 15 7 15 1 9 1 9 4" />
+                  <line x1="1" y1="15" x2="6" y2="10" />
+                  <line x1="15" y1="1" x2="10" y2="6" />
+                </svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="10 1 15 1 15 6" />
+                  <polyline points="6 15 1 15 1 10" />
+                  <line x1="15" y1="1" x2="9" y2="7" />
+                  <line x1="1" y1="15" x2="7" y2="9" />
+                </svg>
+              )}
+            </button>
 
             {/* Close */}
             <button

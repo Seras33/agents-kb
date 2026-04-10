@@ -281,6 +281,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: "openAdvancedSettings", label: "Advanced Settings", keys: "mod+,", enabled: true },
   { id: "toggleSidebar", label: "Toggle Project Explorer", keys: "mod+shift+b", enabled: true },
   { id: "closeJobDetail", label: "Close Job Panel", keys: "escape", enabled: true },
+  { id: "searchJobs", label: "Search Jobs", keys: "mod+f", enabled: true },
 ];
 
 export const DEFAULT_COMMIT_PROMPT =
