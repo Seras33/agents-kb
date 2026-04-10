@@ -57,7 +57,7 @@ export function GitPanel({
       <div
         className={`relative flex flex-col rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl animate-[dialogIn_150ms_ease-out] overflow-hidden ${
           isCompact
-            ? 'w-[560px] max-w-[90vw]'
+            ? 'w-[clamp(600px,70vw,1100px)]'
             : 'max-w-5xl w-[90vw] max-h-[85vh]'
         }`}
         onClick={(e) => e.stopPropagation()}

@@ -67,7 +67,7 @@ export function UnpushedCommitsList({ commits, loading, onDetailToggle }: Unpush
           ({commits.length})
         </span>
       </div>
-      <div className="rounded-lg border border-chrome-subtle/50 bg-surface-tertiary/10 overflow-hidden max-h-[200px] overflow-y-auto">
+      <div className="rounded-lg border border-chrome-subtle/50 bg-surface-tertiary/10 overflow-hidden max-h-[clamp(200px,40vh,500px)] overflow-y-auto">
         {layout.nodes.map((node, i) => (
           <GitCommitRow key={node.commit.fullHash} commit={node.commit} graphData={layout.rowGraphData[i]} onClick={handleCommitClick} />
         ))}

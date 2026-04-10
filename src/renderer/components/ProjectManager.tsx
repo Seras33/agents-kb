@@ -6,7 +6,7 @@ import { ClaudeMdEditor } from './ClaudeMdEditor';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
 import type { KanbanColumn, Project, Worktree } from '../types/index';
-import { PROJECT_COLORS, getProjectColor } from '../types/index';
+import { PROJECT_COLORS, getProjectColor, getWorktreeColor } from '../types/index';
 import { GitHistoryPanel } from '../features/git-history';
 import { GitPanel } from '../features/git-panel';
 import { NotificationBadge } from './NotificationBadge';
@@ -896,8 +896,9 @@ export function ProjectManager() {
                           ? 'bg-column-development/10 text-column-development hover:bg-column-development/20 cursor-pointer'
                           : isActionable
                             ? 'bg-semantic-warning/10 text-semantic-warning hover:bg-semantic-warning/20 cursor-pointer'
-                            : 'text-content-tertiary bg-surface-tertiary/40'
+                            : ''
                           }`}
+                        style={!canPush && !isActionable ? { backgroundColor: projectColor + '18', color: projectColor } : undefined}
                       >
                         <span className="truncate max-w-[64px]">{b.name}</span>
                         {b.dirtyFiles > 0 && (
@@ -946,13 +947,15 @@ export function ProjectManager() {
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {/* Branch icon */}
-                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"
+                      style={{ color: getWorktreeColor(project.worktrees!.indexOf(wt)) }}>
                       <line x1="6" y1="3" x2="6" y2="13" />
                       <circle cx="6" cy="3" r="1.5" />
                       <circle cx="12" cy="5" r="1.5" />
                       <path d="M12 6.5c0 2.5-2 3.5-6 5.5" />
                     </svg>
-                    <span className={`text-[12px] truncate min-w-0 flex-1 transition-colors ${isWtSelected ? 'text-content-primary font-medium' : 'text-content-secondary'}`}>
+                    <span className={`text-[12px] truncate min-w-0 flex-1 transition-colors ${isWtSelected ? 'font-medium' : ''}`}
+                      style={{ color: getWorktreeColor(project.worktrees!.indexOf(wt)) }}>
                       {wt.label || wt.branch}
                     </span>
                     {/* Open in editor button */}

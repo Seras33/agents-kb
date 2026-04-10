@@ -103,8 +103,8 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
             )}
             {job.branch && (
               <span
-                className={`flex items-center gap-0.5 text-[9px] font-medium rounded px-1 py-px max-w-[100px] ${worktreeColor ? '' : 'text-content-tertiary bg-surface-tertiary/60'}`}
-                style={worktreeColor ? { backgroundColor: worktreeColor + '22', color: worktreeColor } : undefined}
+                className={`flex items-center gap-0.5 text-[9px] font-medium rounded px-1 py-px max-w-[100px]`}
+                style={{ backgroundColor: (worktreeColor || projectColor) + '22', color: worktreeColor || projectColor }}
                 title={job.worktreeId ? `Worktree: ${job.branch}` : job.branch}
               >
                 {job.worktreeId ? (

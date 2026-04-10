@@ -1803,8 +1803,17 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     if (!wt) return { success: false, error: 'Worktree not found' };
 
     const result = await removeWorktree(project.path, wt.path);
+
     if (!result.success) {
-      return { success: false, error: result.error };
+      // The git command failed — the worktree directory may already be gone
+      // (deleted externally, stale entry, etc.).  Prune + re-check git state
+      // so the store stays in sync rather than leaving a ghost entry.
+      await pruneWorktrees(project.path);
+      const gitWorktrees = await listWorktrees(project.path);
+      if (gitWorktrees.some(g => g.path === wt.path)) {
+        // Worktree still genuinely exists in git — report the original error
+        return { success: false, error: result.error };
+      }
     }
 
     const updated = removeWorktreeFromProject(projectId, worktreeId);
