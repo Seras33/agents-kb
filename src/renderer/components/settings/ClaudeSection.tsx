@@ -183,14 +183,20 @@ export function ClaudeSection({
         )}
 
         {show.caveman && (
-          <div className="flex items-center justify-between opacity-50">
+          <div className="flex items-center justify-between">
             <div>
               <div className="text-[13px] text-content-primary">{t('settings.claude.cavemanMode')}</div>
               <div className="text-[11px] text-content-tertiary mt-0.5">
-                Coming soon
+                {t('settings.claude.cavemanModeDescription')}
+              </div>
+              <div className="text-[11px] text-content-tertiary/90 mt-1">
+                {t('settings.claude.cavemanModeAppliesAll')}
               </div>
             </div>
-            <Toggle checked={false} onChange={() => {}} />
+            <Toggle
+              checked={local.cavemanMode}
+              onChange={() => patchSettings({ cavemanMode: !local.cavemanMode })}
+            />
           </div>
         )}
       </div>

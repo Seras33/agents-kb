@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
@@ -6,12 +6,13 @@ import { useShortcut } from '../hooks/useShortcut';
 import { useImageAttachment } from '../hooks/useImageAttachment';
 import { Kbd } from './Kbd';
 import { SegmentedPicker } from './SegmentedPicker';
+import { CompactSelect } from './CompactSelect';
 import { MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { ProjectSelect } from './ProjectSelect';
 import { Input } from './Input';
-import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking } from '../types/index';
-import type { ModelChoice, EffortLevel, ThinkingMode } from '../types/index';
+import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../types/index';
+import type { ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
 
 export function NewJobDialog() {
   const { t } = useTranslation();
@@ -47,9 +48,30 @@ export function NewJobDialog() {
   const [worktreeBranches, setWorktreeBranches] = useState<Record<string, string>>({});
   // The worktreeId to use for the job (auto-set when selecting a worktree branch)
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | undefined>(storeWorktreeId ?? undefined);
+  const providerStatuses = useKanbanStore((s) => s.providerStatuses);
+  const defaultProvider = settings.providerSettings?.defaultProvider || 'claude';
+  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(defaultProvider);
+  const [selectedCursorModel, setSelectedCursorModel] = useState(settings.providerSettings?.cursorModel || 'auto');
   const [selectedModel, setSelectedModel] = useState<ModelChoice>(settings.defaultModel);
   const [selectedThinkingMode, setSelectedThinkingMode] = useState<ThinkingMode>(settings.defaultThinkingMode);
   const [selectedEffort, setSelectedEffort] = useState<EffortLevel | undefined>(settings.defaultEffort);
+
+  // Providers that are installed and authenticated
+  const availableProviders = useMemo(() => {
+    if (!providerStatuses) return PROVIDER_CATALOG.filter((p) => p.id === 'claude');
+    return PROVIDER_CATALOG.filter((p) => {
+      const s = providerStatuses[p.id];
+      if (!s?.installed) return false;
+      if (p.authType === 'interactive' && !s.authenticated) return false;
+      if (p.authType === 'api-key' && !s.authenticated) return false;
+      return true;
+    });
+  }, [providerStatuses]);
+
+  const providerPickerOptions = useMemo(() =>
+    availableProviders.map((p) => ({ value: p.id, label: p.name, description: p.description })),
+    [availableProviders],
+  );
 
   const currentModelOption = availableModels.find((m) => m.value === selectedModel);
   const thinkingModeOptions = getThinkingModeOptionsForModel(currentModelOption);
@@ -243,10 +265,15 @@ export function NewJobDialog() {
       } else {
         branchToUse = branches.length > 0 ? selectedBranch : undefined;
       }
-      const modelToUse = selectedModel !== settings.defaultModel ? selectedModel : undefined;
-      const thinkingModeToUse = selectedThinkingMode !== settings.defaultThinkingMode ? selectedThinkingMode : undefined;
+      // Provider — only send if different from default
+      const providerToUse = selectedProvider !== defaultProvider ? selectedProvider : undefined;
+      // Claude-specific options
+      const modelToUse = selectedProvider === 'claude' && selectedModel !== settings.defaultModel ? selectedModel : undefined;
+      const thinkingModeToUse = selectedProvider === 'claude' && selectedThinkingMode !== settings.defaultThinkingMode ? selectedThinkingMode : undefined;
       const fallbackEffort = normalizeEffortForThinking(currentModelOption, selectedThinkingMode, settings.defaultEffort);
-      const effortToUse = normalizedSelectedEffort !== fallbackEffort ? normalizedSelectedEffort : undefined;
+      const effortToUse = selectedProvider === 'claude' && normalizedSelectedEffort !== fallbackEffort ? normalizedSelectedEffort : undefined;
+      // Cursor-specific options
+      const cursorModelToUse = selectedProvider === 'cursor' && selectedCursorModel !== (settings.providerSettings?.cursorModel || 'auto') ? selectedCursorModel : undefined;
       const job = await api.jobsCreate(
         selectedProjectId,
         prompt.trim(),
@@ -257,6 +284,8 @@ export function NewJobDialog() {
         thinkingModeToUse,
         effortToUse,
         worktreeIdToUse,
+        providerToUse,
+        cursorModelToUse,
       );
       addJob(job);
       setShowNewJobDialog(false);
@@ -293,7 +322,7 @@ export function NewJobDialog() {
       />
 
       {/* Dialog */}
-      <div ref={dialogRef} className="relative bg-surface-elevated rounded-xl shadow-2xl border border-chrome/50 w-full max-w-lg mx-4 p-6">
+      <div ref={dialogRef} className="relative bg-surface-elevated rounded-xl shadow-2xl border border-chrome/50 w-full max-w-2xl mx-4 p-6">
         <h2 className="text-lg font-semibold mb-4">{t('newJob.title')}</h2>
 
         {/* Project selector */}
@@ -590,7 +619,9 @@ export function NewJobDialog() {
             onDrop={imageAttachment.handleDrop}
             onDragOver={imageAttachment.handleDragOver}
             projectId={selectedProjectId}
-            placeholder={t('newJob.promptPlaceholder')}
+            placeholder={t('newJob.promptPlaceholderWithAgent', {
+              agent: availableProviders.find((p) => p.id === selectedProvider)?.name ?? t('common.agent'),
+            })}
             rows={6}
             className="w-full px-3 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40 resize-none"
             autoFocus
@@ -629,49 +660,93 @@ export function NewJobDialog() {
           </div>
         </div>
 
-        {/* Model & Thinking */}
-        {settings.showModelEffortInNewJob && <div className="mb-6 space-y-3">
-          <div className="space-y-1.5">
+        {/* Provider + Model row */}
+        {availableProviders.length > 1 && (
+          <div className="mb-4 space-y-1.5">
             <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider">
-              {t('newJob.model')}
+              {t('newJob.provider')}
             </label>
-            <SegmentedPicker
-              options={availableModels}
-              value={selectedModel}
-              onChange={(v) => setSelectedModel(v as ModelChoice)}
-            />
-          </div>
-          <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
-                {t('newJob.thinking')}
-              </label>
+            <div className="flex flex-wrap items-center gap-3">
               <SegmentedPicker
-                options={thinkingModeOptions}
-                value={selectedThinkingMode}
-                onChange={(v) => setSelectedThinkingMode(v as ThinkingMode)}
+                options={providerPickerOptions}
+                value={selectedProvider}
+                onChange={(v) => setSelectedProvider(v as ProviderId)}
+              />
+              <div className="ml-auto flex items-center gap-2 min-w-0">
+                <span className="text-[11px] text-content-tertiary shrink-0">{t('newJob.model')}</span>
+                {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+                  <CompactSelect
+                    options={availableModels}
+                    value={selectedModel}
+                    onChange={(v) => setSelectedModel(v as ModelChoice)}
+                  />
+                )}
+                {selectedProvider === 'cursor' && (
+                  <CompactSelect
+                    options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                    value={selectedCursorModel}
+                    onChange={setSelectedCursorModel}
+                  />
+                )}
+                {selectedProvider === 'codex' && (
+                  <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Single-provider fallback: just model selector */}
+        {availableProviders.length <= 1 && selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                {t('newJob.model')}
+              </label>
+              <CompactSelect
+                options={availableModels}
+                value={selectedModel}
+                onChange={(v) => setSelectedModel(v as ModelChoice)}
               />
             </div>
-            {effortOptions.length > 0 ? (
+          </div>
+        )}
+
+        {/* Claude-specific: Thinking & Effort */}
+        {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+          <div className="mb-6">
+            <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-content-tertiary">
-                  {t('newJob.effort')}
-                </span>
+                <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                  {t('newJob.thinking')}
+                </label>
                 <SegmentedPicker
-                  options={effortOptions}
-                  value={normalizedSelectedEffort ?? effortOptions[0]?.value ?? ''}
-                  onChange={(v) => setSelectedEffort(v as EffortLevel)}
+                  options={thinkingModeOptions}
+                  value={selectedThinkingMode}
+                  onChange={(v) => setSelectedThinkingMode(v as ThinkingMode)}
                 />
               </div>
-            ) : (
-              <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
-                {selectedThinkingMode === 'disabled'
-                  ? t('settings.claude.effortDisabledThinking')
-                  : t('settings.claude.effortNoSdk')}
-              </div>
-            )}
+              {effortOptions.length > 0 ? (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-content-tertiary">
+                    {t('newJob.effort')}
+                  </span>
+                  <SegmentedPicker
+                    options={effortOptions}
+                    value={normalizedSelectedEffort ?? effortOptions[0]?.value ?? ''}
+                    onChange={(v) => setSelectedEffort(v as EffortLevel)}
+                  />
+                </div>
+              ) : (
+                <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
+                  {selectedThinkingMode === 'disabled'
+                    ? t('settings.claude.effortDisabledThinking')
+                    : t('settings.claude.effortNoSdk')}
+                </div>
+              )}
+            </div>
           </div>
-        </div>}
+        )}
 
         {/* Error */}
         {error && (

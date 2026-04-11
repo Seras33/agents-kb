@@ -45,7 +45,7 @@ const api: ElectronAPI = {
 
   // Jobs
   jobsList: () => ipcRenderer.invoke('jobs:list'),
-  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId),
+  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
   jobsDelete: (jobId, options) => ipcRenderer.invoke('jobs:delete', jobId, options),
   jobsArchive: (jobId) => ipcRenderer.invoke('jobs:archive', jobId),
@@ -92,6 +92,9 @@ const api: ElectronAPI = {
 
   // Editors
   editorsDetectInstalled: () => ipcRenderer.invoke('editors:detect-installed'),
+
+  // Providers
+  providersCheckHealth: () => ipcRenderer.invoke('providers:check-health'),
 
   // Settings
   settingsGet: () => ipcRenderer.invoke('settings:get'),

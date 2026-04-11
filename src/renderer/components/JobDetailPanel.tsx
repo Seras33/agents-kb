@@ -11,8 +11,10 @@ import { DiffViewer } from './DiffViewer';
 import { MentionInput, MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { formatDuration, useNow } from '../utils/duration';
-import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode } from '../types/index';
+import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
 import { getProjectColor, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
+import { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
+import { CompactSelect } from './CompactSelect';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
 import { CopyButton } from './CopyButton';
 import { PlanMarkdown } from './PlanMarkdown';
@@ -118,6 +120,8 @@ export function JobDetailPanel() {
   const [devModel, setDevModel] = useState<ModelChoice | undefined>(undefined);
   const [devThinkingMode, setDevThinkingMode] = useState<ThinkingMode | undefined>(undefined);
   const [devEffort, setDevEffort] = useState<EffortLevel | undefined>(undefined);
+  const [devProvider, setDevProvider] = useState<ProviderId | undefined>(undefined);
+  const [devCursorModel, setDevCursorModel] = useState<string | undefined>(undefined);
   const [planTab, setPlanTab] = useState<'plan' | 'log'>('plan');
   const [doneTab, setDoneTab] = useState<'summary' | 'diff' | 'log'>('summary');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -488,15 +492,21 @@ export function JobDetailPanel() {
   devThinkingModeRef.current = devThinkingMode;
   const devEffortRef = useRef(devEffort);
   devEffortRef.current = devEffort;
+  const devProviderRef = useRef(devProvider);
+  devProviderRef.current = devProvider;
+  const devCursorModelRef = useRef(devCursorModel);
+  devCursorModelRef.current = devCursorModel;
 
   const handleAcceptPlan = useCallback(async () => {
     if (!selectedJobIdRef.current) return;
     setPlanAction('accept');
     try {
-      const overrides: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel } = {};
+      const overrides: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string } = {};
       if (devModelRef.current) overrides.model = devModelRef.current;
       if (devThinkingModeRef.current) overrides.thinkingMode = devThinkingModeRef.current;
       if (devEffortRef.current) overrides.effort = devEffortRef.current;
+      if (devProviderRef.current) overrides.provider = devProviderRef.current;
+      if (devCursorModelRef.current) overrides.cursorModel = devCursorModelRef.current;
       const hasOverrides = Object.keys(overrides).length > 0;
       const updated = await api.jobsAcceptPlan(selectedJobIdRef.current, hasOverrides ? overrides : undefined);
       if (updated) {
@@ -622,8 +632,9 @@ export function JobDetailPanel() {
 
   const projectColor = getProjectColor(project?.color);
 
+  const hasChanges = (job.userMessageUuids?.length ?? 0) > 0 || (job.stepSnapshots?.length ?? 0) > 0 || (job.editedFiles?.length ?? 0) > 0;
   const hasUncommittedChanges =
-    (job.userMessageUuids?.length ?? 0) > 0 && !job.committedSha && job.status !== 'rejected' && (job.editedFiles?.length ?? 0) > 0;
+    hasChanges && !job.committedSha && job.status !== 'rejected' && (job.editedFiles?.length ?? 0) > 0;
 
   const isDone = job.status === 'completed' || job.status === 'rejected';
   const isPlanReady = job.status === 'plan-ready';
@@ -950,6 +961,10 @@ export function JobDetailPanel() {
         setDevThinkingMode={setDevThinkingMode}
         devEffort={devEffort}
         setDevEffort={setDevEffort}
+        devProvider={devProvider}
+        setDevProvider={setDevProvider}
+        devCursorModel={devCursorModel}
+        setDevCursorModel={setDevCursorModel}
         onRespond={handleRespond}
         onFollowUp={handleFollowUp}
         onSteer={handleSteer}
@@ -997,6 +1012,10 @@ interface ActionAreaProps {
   setDevThinkingMode: (v: ThinkingMode | undefined) => void;
   devEffort: EffortLevel | undefined;
   setDevEffort: (v: EffortLevel | undefined) => void;
+  devProvider: ProviderId | undefined;
+  setDevProvider: (v: ProviderId | undefined) => void;
+  devCursorModel: string | undefined;
+  setDevCursorModel: (v: string | undefined) => void;
   onRespond: () => void;
   onFollowUp: (images?: JobImage[]) => void;
   onSteer: (images?: JobImage[]) => void;
@@ -1012,12 +1031,36 @@ const ActionArea = memo(function ActionArea({
   followUpText, setFollowUpText, steerText, setSteerText,
   planFeedbackText, setPlanFeedbackText, retryText, setRetryText, planAction,
   devModel, setDevModel, devThinkingMode, setDevThinkingMode, devEffort, setDevEffort,
+  devProvider, setDevProvider, devCursorModel, setDevCursorModel,
   steerImages, planImages, followUpImages, retryImages,
   onRespond, onFollowUp, onSteer, onAcceptPlan, onEditPlan, onRetry,
 }: ActionAreaProps) {
   const { t } = useTranslation();
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
+  const providerStatuses = useKanbanStore((s) => s.providerStatuses);
+
+  // Resolve effective provider for development phase (override > job > settings default)
+  const effectiveProvider: ProviderId = devProvider || job.provider || settings.providerSettings?.defaultProvider || 'claude';
+
+  // Available providers (installed + authenticated)
+  const availableProviders = useMemo(() => {
+    if (!providerStatuses) return PROVIDER_CATALOG.filter((p) => p.id === 'claude');
+    return PROVIDER_CATALOG.filter((p) => {
+      const s = providerStatuses[p.id];
+      if (!s?.installed) return false;
+      if (p.authType === 'interactive' && !s.authenticated) return false;
+      if (p.authType === 'api-key' && !s.authenticated) return false;
+      return true;
+    });
+  }, [providerStatuses]);
+
+  const providerPickerOptions = useMemo(() =>
+    availableProviders.map((p) => ({ value: p.id, label: p.name })),
+    [availableProviders],
+  );
+
+  const effectiveCursorModel = devCursorModel || job.cursorModel || settings.providerSettings?.cursorModel || 'auto';
 
   // Resolve effective model for development phase (override > job > settings default)
   const effectiveModel = devModel || job.model || settings.defaultModel;
@@ -1108,43 +1151,89 @@ const ActionArea = memo(function ActionArea({
             rows={3}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
-          {/* Model / Thinking / Effort override for development phase */}
-          {availableModels.length > 0 && (
-            <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-2.5 space-y-2.5">
+          {/* Provider / Model overrides for development phase */}
+          <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-2.5 space-y-2.5">
+            {/* Provider picker (only if multiple available) */}
+            {availableProviders.length > 1 && (
               <div className="flex items-center justify-between gap-3">
                 <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                  {t('jobDetail.model')}
+                  Provider
                 </label>
                 <SegmentedPicker
-                  options={availableModels}
-                  value={effectiveModel}
-                  onChange={(v) => setDevModel(v as ModelChoice)}
+                  options={providerPickerOptions}
+                  value={effectiveProvider}
+                  onChange={(v) => setDevProvider(v as ProviderId)}
                 />
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                  {t('jobDetail.thinking')}
-                </label>
-                <SegmentedPicker
-                  options={thinkingModeOptions}
-                  value={effectiveThinkingMode}
-                  onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
-                />
-              </div>
-              {effortOptions.length > 0 && (
+            )}
+            {/* Claude-specific: Model / Thinking / Effort */}
+            {effectiveProvider === 'claude' && availableModels.length > 0 && (
+              <>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                    Effort
-                  </span>
+                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    Model
+                  </label>
                   <SegmentedPicker
-                    options={effortOptions}
-                    value={normalizedEffort ?? effortOptions[0]?.value ?? ''}
-                    onChange={(v) => setDevEffort(v as EffortLevel)}
+                    options={availableModels}
+                    value={effectiveModel}
+                    onChange={(v) => setDevModel(v as ModelChoice)}
                   />
                 </div>
-              )}
-            </div>
-          )}
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    Thinking
+                  </label>
+                  <SegmentedPicker
+                    options={thinkingModeOptions}
+                    value={effectiveThinkingMode}
+                    onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
+                  />
+                </div>
+                {effortOptions.length > 0 && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                      {t('newJob.effort')}
+                    </span>
+                    <SegmentedPicker
+                      options={effortOptions}
+                      value={normalizedEffort ?? effortOptions[0]?.value ?? ''}
+                      onChange={(v) => setDevEffort(v as EffortLevel)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            {/* Cursor-specific: Model */}
+            {effectiveProvider === 'cursor' && (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    {t('jobDetail.model')}
+                  </label>
+                  <CompactSelect
+                    options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                    value={effectiveCursorModel}
+                    onChange={(v) => setDevCursorModel(v)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    {t('jobDetail.thinking')}
+                  </label>
+                  <SegmentedPicker
+                    options={thinkingModeOptions}
+                    value={effectiveThinkingMode}
+                    onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
+                  />
+                </div>
+              </>
+            )}
+            {effectiveProvider === 'codex' && (
+              <div className="text-[11px] text-content-tertiary italic px-0.5">
+                {t('jobDetail.codexUsesDefaultModel')}
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <ImageAttachmentBar images={planImages.images} onRemove={planImages.removeImage} onAddFiles={planImages.addFiles} compact />
             <button

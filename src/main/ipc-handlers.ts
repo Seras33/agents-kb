@@ -28,8 +28,10 @@ import {
   updateSettings,
 } from './store';
 import { sessionManager } from './session-manager';
+import { createSession } from './session-factory';
 import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady } from './notifications';
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
+import { checkAllProviderHealth } from './provider-health';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
 import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees, getRemoteUrl } from './git-snapshot';
@@ -42,6 +44,9 @@ import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
 import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
+import { CAVEMAN_SKILL_FILE_CONTENT } from '../shared/caveman';
+import { PROVIDER_CATALOG } from '../shared/providers';
+import type { ProviderId } from '../shared/providers';
 import {
   JobStepHistoryTracker,
   buildRollbackTargets,
@@ -178,44 +183,11 @@ function resolveWorktreePath(project: Project, worktreeId?: string): string {
 const CAVEMAN_SKILL_DIR = path.join(os.homedir(), '.claude', 'skills', 'caveman');
 const CAVEMAN_SKILL_PATH = path.join(CAVEMAN_SKILL_DIR, 'SKILL.md');
 
-const CAVEMAN_SKILL_CONTENT = `---
-name: caveman
-description: >
-  Ultra-compressed communication mode. Cuts token usage ~75% by speaking like caveman
-  while keeping full technical accuracy.
----
-
-Respond terse like smart caveman. All technical substance stay. Only fluff die.
-
-## Persistence
-
-ACTIVE EVERY RESPONSE. No revert after many turns. No filler drift. Still active if unsure. Off only: "stop caveman" / "normal mode".
-
-Default: **full**.
-
-## Rules
-
-Drop: articles (a/an/the), filler (just/really/basically/actually/simply), pleasantries (sure/certainly/of course/happy to), hedging. Fragments OK. Short synonyms (big not extensive, fix not "implement a solution for"). Technical terms exact. Code blocks unchanged. Errors quoted exact.
-
-Pattern: \`[thing] [action] [reason]. [next step].\`
-
-Not: "Sure! I'd be happy to help you with that. The issue you're experiencing is likely caused by..."
-Yes: "Bug in auth middleware. Token expiry check use \\\`<\\\` not \\\`<=\\\`. Fix:"
-
-## Auto-Clarity
-
-Drop caveman for: security warnings, irreversible action confirmations, multi-step sequences where fragment order risks misread, user asks to clarify or repeats question. Resume caveman after clear part done.
-
-## Boundaries
-
-Code/commits/PRs: write normal.
-`;
-
 function syncCavemanSkill(enabled: boolean): void {
   try {
     if (enabled) {
       fs.mkdirSync(CAVEMAN_SKILL_DIR, { recursive: true });
-      fs.writeFileSync(CAVEMAN_SKILL_PATH, CAVEMAN_SKILL_CONTENT, 'utf-8');
+      fs.writeFileSync(CAVEMAN_SKILL_PATH, CAVEMAN_SKILL_FILE_CONTENT, 'utf-8');
       console.log('[caveman] Skill installed at', CAVEMAN_SKILL_PATH);
     } else {
       if (fs.existsSync(CAVEMAN_SKILL_PATH)) {
@@ -264,7 +236,7 @@ export async function initModels(getWindow: WindowGetter): Promise<void> {
 
 /** Extract file paths touched by Write/Edit tools from the output log */
 function extractEditedFilePaths(entries: OutputEntry[], projectPath: string): string[] {
-  const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+  const FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit', 'write', 'edit', 'create', 'notebookEdit']);
   const seen = new Set<string>();
   let currentTool = '';
   let toolBuffer = '';
@@ -676,40 +648,34 @@ async function startClaudeSession(
   const images = pendingImages.get(job.id);
   pendingImages.delete(job.id);
 
-  const session = sessionManager.create({
+  // Determine the effective provider (default to 'claude')
+  const provider: ProviderId = job.provider || settings.providerSettings?.defaultProvider || 'claude';
+  const isClaudeProvider = provider === 'claude';
+
+  const session = createSession({
     jobId: job.id,
     projectPath: workingPath,
     prompt,
     phase,
-    sessionId,
-    images,
-    model: overrides?.model || effectiveThinking.model,
-    thinkingMode: effectiveThinking.thinkingMode,
-    effort: overrides?.effort || effectiveThinking.effort,
+    provider,
+    providerSettings: settings.providerSettings,
+    cavemanMode: settings.cavemanMode,
+    // Claude-specific options
+    sessionId: isClaudeProvider ? sessionId : undefined,
+    images: isClaudeProvider ? images : undefined,
+    model: isClaudeProvider ? (overrides?.model || effectiveThinking.model) : undefined,
+    thinkingMode: isClaudeProvider ? effectiveThinking.thinkingMode : undefined,
+    effort: isClaudeProvider ? (overrides?.effort || effectiveThinking.effort) : undefined,
     permissionMode: settings.permissionMode,
+    // Cursor-specific
+    cursorModel: provider === 'cursor' ? job.cursorModel : undefined,
   });
+  sessionManager.register(session);
 
-  session.on('session-id', (sid: string) => {
-    updateJob(job.id, { sessionId: sid });
-  });
-
-  session.on('raw-message', (raw: RawMessage) => {
-    batchedSender.pushRawMessage(job.id, raw);
-  });
+  // --- Universal event listeners (all providers) ---
 
   session.on('output', (entry: OutputEntry) => {
     batchedSender.pushOutput(job.id, entry);
-  });
-
-  // Live context usage updates — throttle to at most once per second
-  let lastContextPush = 0;
-  session.on('context-update', (ctx: { inputTokens: number; contextWindow: number }) => {
-    const now = Date.now();
-    if (now - lastContextPush < 1000) return;
-    lastContextPush = now;
-    const contextUsage = { used: ctx.inputTokens, limit: ctx.contextWindow };
-    const updated = updateJob(job.id, { contextUsage });
-    if (updated) sendToRenderer(getWindow, 'job:status-changed', updated);
   });
 
   // Defer persistence to the batch flush cycle — aligns disk writes with IPC interval
@@ -719,39 +685,63 @@ async function startClaudeSession(
     for (const raw of messages) appendRawMessage(job.id, raw);
   });
 
-  // Capture file "before" state from canUseTool (pre-tool-call) — fires BEFORE
-  // the SDK executes the tool, so the file hasn't been modified yet.
+  // Capture file "before" state from pre-tool-call — fires BEFORE the tool
+  // executes, so the file hasn't been modified yet. Works for all providers:
+  // Claude emits this from the SDK canUseTool hook, Cursor from stream-json parsing.
   session.on('pre-tool-call', (payload: { name: string; input: Record<string, unknown> }) => {
     void stepHistoryTracker.recordToolCall(job.id, workingPath, payload);
   });
 
-  session.on('user-message-uuid', (uuid: string) => {
-    const current = getJob(job.id);
-    if (current) {
-      const uuids = [...(current.userMessageUuids || []), uuid];
-      updateJob(job.id, { userMessageUuids: uuids });
-    }
-  });
+  // --- Claude-specific event listeners ---
 
-  session.on('supported-models', (models: DynamicModelInfo[]) => {
-    if (models?.length && !cachedDynamicModels) {
-      cachedDynamicModels = models;
-      sendToRenderer(getWindow, 'models:updated', buildModelCatalog(models));
-    }
-  });
+  if (isClaudeProvider) {
+    session.on('session-id', (sid: string) => {
+      updateJob(job.id, { sessionId: sid });
+    });
 
-  session.on('skills', (skills: Skill[]) => {
-    if (skills.length > 0) {
-      setSkillsCache(workingPath, skills);
-    }
-  });
+    session.on('raw-message', (raw: RawMessage) => {
+      batchedSender.pushRawMessage(job.id, raw);
+    });
 
-  session.on('account-info', (info: AccountInfo) => {
-    if (info && !cachedAccountInfo) {
-      cachedAccountInfo = info;
-      sendToRenderer(getWindow, 'account:updated', info);
-    }
-  });
+    // Live context usage updates — throttle to at most once per second
+    let lastContextPush = 0;
+    session.on('context-update', (ctx: { inputTokens: number; contextWindow: number }) => {
+      const now = Date.now();
+      if (now - lastContextPush < 1000) return;
+      lastContextPush = now;
+      const contextUsage = { used: ctx.inputTokens, limit: ctx.contextWindow };
+      const updated = updateJob(job.id, { contextUsage });
+      if (updated) sendToRenderer(getWindow, 'job:status-changed', updated);
+    });
+
+    session.on('user-message-uuid', (uuid: string) => {
+      const current = getJob(job.id);
+      if (current) {
+        const uuids = [...(current.userMessageUuids || []), uuid];
+        updateJob(job.id, { userMessageUuids: uuids });
+      }
+    });
+
+    session.on('supported-models', (models: DynamicModelInfo[]) => {
+      if (models?.length && !cachedDynamicModels) {
+        cachedDynamicModels = models;
+        sendToRenderer(getWindow, 'models:updated', buildModelCatalog(models));
+      }
+    });
+
+    session.on('skills', (skills: Skill[]) => {
+      if (skills.length > 0) {
+        setSkillsCache(workingPath, skills);
+      }
+    });
+
+    session.on('account-info', (info: AccountInfo) => {
+      if (info && !cachedAccountInfo) {
+        cachedAccountInfo = info;
+        sendToRenderer(getWindow, 'account:updated', info);
+      }
+    });
+  }
 
   session.on('needs-input', (question: PendingQuestion) => {
     const current = getJob(job.id);
@@ -847,7 +837,7 @@ async function startClaudeSession(
         // Rollback sessions: move back to done with error instead of staying in development
         const errorMsg = rollbackCtx
           ? `Rollback failed: process exited with code ${code}`
-          : `Claude process exited with code ${code}`;
+          : `${PROVIDER_CATALOG.find(p => p.id === provider)?.name ?? 'Agent'} process exited with code ${code}`;
         const updated = updateJob(job.id, {
           ...(rollbackCtx ? { column: 'done' as const } : {}),
           status: 'error',
@@ -1224,6 +1214,11 @@ function enqueueTitleGeneration(
 function registerDemoHandlers(getWindow: WindowGetter): void {
   // Data handlers
   ipcMain.handle('cli:check-health', () => ({ installed: true, authenticated: true, version: '1.0.0 (demo)' }));
+  ipcMain.handle('providers:check-health', () => ({
+    claude: { installed: true, authenticated: true, version: '1.0.0 (demo)' },
+    cursor: { installed: true, authenticated: null, version: '0.50.0' },
+    codex: { installed: false, authenticated: false },
+  }));
   ipcMain.handle('projects:list', () => getDemoProjects());
   ipcMain.handle('jobs:list', () => getDemoJobs());
   ipcMain.handle('settings:get', () => getDemoSettings());
@@ -1302,9 +1297,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   runAutoArchive(getWindow);
   setInterval(() => runAutoArchive(getWindow), 60 * 60 * 1000);
 
-  // Sync caveman skill on startup based on current settings
-  // TODO: re-enable when caveman mode is ready
-  // syncCavemanSkill(getSettings().cavemanMode);
+  // Sync caveman skill on startup based on current settings (Claude). Cursor/Codex use prompt prefix in session-factory.
+  syncCavemanSkill(getSettings().cavemanMode);
 
   // App version — always available
   ipcMain.handle('app:get-version', () => app.getVersion());
@@ -2019,7 +2013,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return updated;
   });
 
-  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string) => {
+  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string, provider?: ProviderId, cursorModel?: string) => {
     const now = new Date().toISOString();
 
     // Strip base64 data for persistence — keep only metadata
@@ -2039,9 +2033,11 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         : { planningStartedAt: now }),
       ...(persistImages ? { images: persistImages } : {}),
       ...(branch ? { branch } : {}),
+      ...(provider ? { provider } : {}),
       ...(model ? { model } : {}),
       ...(thinkingMode ? { thinkingMode } : {}),
       ...(effort ? { effort } : {}),
+      ...(cursorModel ? { cursorModel } : {}),
       ...(worktreeId ? { worktreeId } : {}),
       outputLog: [],
       rawMessages: [],
@@ -2267,7 +2263,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     );
   });
 
-  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string }) => {
+  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string; provider?: string; cursorModel?: string }) => {
     const job = getJob(jobId);
     if (!job) throw new Error('Job not found');
     if (job.column !== 'planning' || job.status !== 'plan-ready') {
@@ -2283,6 +2279,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     if (overrides?.model) modelOverrides.model = overrides.model;
     if (overrides?.thinkingMode) modelOverrides.thinkingMode = overrides.thinkingMode as Job['thinkingMode'];
     if (overrides?.effort) modelOverrides.effort = overrides.effort;
+    if (overrides?.provider) modelOverrides.provider = overrides.provider as Job['provider'];
+    if (overrides?.cursorModel) modelOverrides.cursorModel = overrides.cursorModel;
 
     const updated = await startDevelopmentPhase(jobId, getWindow, batchedSender, job.sessionId, {
       ...modelOverrides,
@@ -2560,6 +2558,12 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     loginCleanup = null;
   });
 
+  // === Provider Health ===
+  ipcMain.handle('providers:check-health', async () => {
+    const settings = getSettings();
+    return checkAllProviderHealth(settings.providerSettings);
+  });
+
   ipcMain.handle('shell:open-external', (_event, url: string) => {
     return shell.openExternal(url);
   });
@@ -2584,10 +2588,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         }
       }
     }
-    // TODO: re-enable when caveman mode is ready
-    // if (partial.cavemanMode !== undefined) {
-    //   syncCavemanSkill(partial.cavemanMode);
-    // }
+    if (partial.cavemanMode !== undefined) {
+      syncCavemanSkill(partial.cavemanMode);
+    }
     return getEffectiveSettings();
   });
 

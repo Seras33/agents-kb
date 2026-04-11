@@ -446,6 +446,11 @@ export function getSettings(): AppSettings {
     merged.completedJobAction = storedAny.deleteCompletedJobsOnCommit ? 'delete' : 'none';
   }
 
+  // Ensure providerSettings exists
+  if (!stored.providerSettings) {
+    merged.providerSettings = {};
+  }
+
   return merged;
 }
 

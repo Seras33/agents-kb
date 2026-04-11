@@ -1,4 +1,11 @@
 {
+  "loginTerminal": {
+    "title": "claude login",
+    "running": "En ejecución",
+    "retry": "Reintentar",
+    "loginSuccessful": "Inicio de sesión correcto.",
+    "loginExited": "El login terminó con el código {{code}}."
+  },
   "common": {
     "cancel": "Cancelar",
     "close": "Cerrar",
@@ -39,9 +46,12 @@
     "quickSettings": "Configuración rápida",
     "sections": {
       "account": "Cuenta",
+      "providers": "Proveedores",
       "appearance": "Apariencia",
       "git": "Git",
       "claude": "Claude",
+      "cursor": "Cursor",
+      "codex": "Codex",
       "shortcuts": "Atajos",
       "about": "Acerca de"
     },
@@ -94,7 +104,8 @@
       "permissionDefaultDescription": "Claude pedirá permiso cuando sea necesario",
       "cavemanMode": "Modo Caveman",
       "cavemanModeDescription": "Respuestas ultra-concisas que reducen ~75% de tokens manteniendo precisión técnica",
-      "cavemanModeShort": "Respuestas ultra-concisas, ~75% menos tokens"
+      "cavemanModeShort": "Respuestas ultra-concisas, ~75% menos tokens",
+      "cavemanModeAppliesAll": "También aplica a trabajos de Cursor y Codex añadiendo instrucciones de estilo conciso al prompt. Claude usa una skill local cuando está activo."
     },
     "shortcuts": {
       "title": "Atajos de teclado",
@@ -122,6 +133,45 @@
       "updates": "Actualizaciones",
       "updatesDescription": "Buscar nuevas versiones en GitHub",
       "resetSettings": "Restablecer toda la configuración a valores predeterminados"
+    },
+    "providers": {
+      "title": "Proveedores",
+      "refresh": "Actualizar",
+      "defaultProvider": "Proveedor predeterminado",
+      "defaultProviderDescription": "Proveedor usado para nuevos jobs salvo que se indique otro",
+      "checking": "Comprobando...",
+      "cliInstalled": "CLI instalada",
+      "cliNotFound": "CLI no encontrada",
+      "required": "Obligatorio",
+      "authManagedExternally": "Autenticación gestionada externamente",
+      "authenticated": "Autenticado",
+      "apiKeyNotConfigured": "API key no configurada",
+      "notLoggedIn": "Sin sesión",
+      "customCliPath": "Ruta CLI personalizada",
+      "optional": "(opcional)",
+      "logIn": "Iniciar sesión",
+      "installName": "Instalar {{name}}",
+      "docs": "Docs",
+      "openaiApiKeyHint": "Configura la variable de entorno OPENAI_API_KEY",
+      "cursorApiKeyHint": "Configura la API key en ajustes de Cursor o la variable CURSOR_API_KEY",
+      "pathPlaceholder": "p. ej. {{path}}"
+    },
+    "cursor": {
+      "title": "Cursor",
+      "heading": "Cursor AI",
+      "apiKey": "API key",
+      "apiKeyDescription": "Se usa para autenticar la CLI de Cursor (CURSOR_API_KEY).",
+      "documentation": "Documentación",
+      "placeholderApiKey": "Introduce tu API key de Cursor",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "model": "Modelo",
+      "modelDescription": "Modelo usado para agentes en segundo plano de Cursor"
+    },
+    "codex": {
+      "title": "Codex",
+      "heading": "OpenAI Codex",
+      "placeholder": "La configuración de OpenAI Codex estará disponible a medida que avance la integración. La selección de modelo y la API aparecerán aquí."
     }
   },
   "kanban": {
@@ -204,7 +254,8 @@
     "resume": "Reanudar",
     "ctx": "ctx",
     "modelLabel": "Modelo: {{model}}",
-    "thinkingLabel": "Thinking: {{mode}}..."
+    "thinkingLabel": "Thinking: {{mode}}...",
+    "codexUsesDefaultModel": "Usa el modelo predeterminado"
   },
   "conversation": {
     "title": "Conversación",
@@ -256,8 +307,11 @@
     "loadingRemote": "Cargando ramas remotas...",
     "prompt": "Prompt",
     "promptPlaceholder": "Describe lo que quieres que Claude haga... Usa @ para referenciar archivos",
+    "promptPlaceholderWithAgent": "Describe lo que quieres que {{agent}} haga... Usa @ para referenciar archivos",
     "plan": "Plan",
+    "provider": "Proveedor",
     "model": "Modelo",
+    "codexDefaultModel": "predeterminado",
     "thinking": "Thinking",
     "effort": "Effort",
     "createJob": "Crear Job",

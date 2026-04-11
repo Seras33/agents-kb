@@ -1,4 +1,11 @@
 {
+  "loginTerminal": {
+    "title": "claude login",
+    "running": "Running",
+    "retry": "Retry",
+    "loginSuccessful": "Login successful.",
+    "loginExited": "Login exited with code {{code}}."
+  },
   "common": {
     "cancel": "Cancel",
     "close": "Close",
@@ -39,9 +46,12 @@
     "quickSettings": "Quick Settings",
     "sections": {
       "account": "Account",
+      "providers": "Providers",
       "appearance": "Appearance",
       "git": "Git",
       "claude": "Claude",
+      "cursor": "Cursor",
+      "codex": "Codex",
       "shortcuts": "Shortcuts",
       "about": "About"
     },
@@ -94,7 +104,8 @@
       "permissionDefaultDescription": "Claude will ask for permission when needed",
       "cavemanMode": "Caveman Mode",
       "cavemanModeDescription": "Ultra-terse responses that cut ~75% tokens while keeping technical accuracy",
-      "cavemanModeShort": "Ultra-terse responses, ~75% fewer tokens"
+      "cavemanModeShort": "Ultra-terse responses, ~75% fewer tokens",
+      "cavemanModeAppliesAll": "Also applies to Cursor and Codex jobs by adding terse-style instructions to the prompt. Claude uses a local skill when enabled."
     },
     "shortcuts": {
       "title": "Keyboard Shortcuts",
@@ -122,6 +133,45 @@
       "updates": "Updates",
       "updatesDescription": "Check for new versions on GitHub",
       "resetSettings": "Reset all settings to defaults"
+    },
+    "providers": {
+      "title": "Providers",
+      "refresh": "Refresh",
+      "defaultProvider": "Default provider",
+      "defaultProviderDescription": "Provider used for new jobs unless overridden",
+      "checking": "Checking...",
+      "cliInstalled": "CLI installed",
+      "cliNotFound": "CLI not found",
+      "required": "Required",
+      "authManagedExternally": "Auth managed externally",
+      "authenticated": "Authenticated",
+      "apiKeyNotConfigured": "API key not configured",
+      "notLoggedIn": "Not logged in",
+      "customCliPath": "Custom CLI path",
+      "optional": "(optional)",
+      "logIn": "Log in",
+      "installName": "Install {{name}}",
+      "docs": "Docs",
+      "openaiApiKeyHint": "Set OPENAI_API_KEY environment variable",
+      "cursorApiKeyHint": "Configure API key in Cursor settings or set CURSOR_API_KEY env var",
+      "pathPlaceholder": "e.g. {{path}}"
+    },
+    "cursor": {
+      "title": "Cursor",
+      "heading": "Cursor AI",
+      "apiKey": "API key",
+      "apiKeyDescription": "Used to authenticate with the Cursor CLI (CURSOR_API_KEY).",
+      "documentation": "Documentation",
+      "placeholderApiKey": "Enter your Cursor API key",
+      "show": "Show",
+      "hide": "Hide",
+      "model": "Model",
+      "modelDescription": "Model used for Cursor background agents"
+    },
+    "codex": {
+      "title": "Codex",
+      "heading": "OpenAI Codex",
+      "placeholder": "OpenAI Codex settings will be available as integration progresses. Model selection and API configuration will appear here."
     }
   },
   "kanban": {
@@ -204,7 +254,8 @@
     "resume": "Resume",
     "ctx": "ctx",
     "modelLabel": "Model: {{model}}",
-    "thinkingLabel": "Thinking: {{mode}}..."
+    "thinkingLabel": "Thinking: {{mode}}...",
+    "codexUsesDefaultModel": "Uses the default model"
   },
   "conversation": {
     "title": "Conversation",
@@ -256,8 +307,11 @@
     "loadingRemote": "Loading remote branches...",
     "prompt": "Prompt",
     "promptPlaceholder": "Describe what you want Claude to do... Use @ to reference files",
+    "promptPlaceholderWithAgent": "Describe what you want {{agent}} to do... Use @ to reference files",
     "plan": "Plan",
+    "provider": "Provider",
     "model": "Model",
+    "codexDefaultModel": "default",
     "thinking": "Thinking",
     "effort": "Effort",
     "createJob": "Create Job",
