@@ -1,15 +1,13 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { KanbanColumn } from './KanbanColumn';
 import type { KanbanColumn as ColumnType } from '../types/index';
 
-const columns: { id: ColumnType; label: string }[] = [
-  { id: 'planning', label: 'Planning' },
-  { id: 'development', label: 'Development' },
-  { id: 'done', label: 'Done' },
-];
+const columnIds: ColumnType[] = ['planning', 'development', 'done'];
 
 export function KanbanBoard() {
+  const { t } = useTranslation();
   const jobs = useKanbanStore((s) => s.jobs);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
@@ -62,13 +60,13 @@ export function KanbanBoard() {
         if (e.target === e.currentTarget) selectJob(null);
       }}
     >
-      {columns.map((col) => (
+      {columnIds.map((id) => (
         <KanbanColumn
-          key={col.id}
-          column={col.id}
-          label={col.label}
-          jobs={columnJobs[col.id]}
-          archivableJobs={col.id === 'done' ? activeDoneJobs : undefined}
+          key={id}
+          column={id}
+          label={t(`kanban.columns.${id}`)}
+          jobs={columnJobs[id]}
+          archivableJobs={id === 'done' ? activeDoneJobs : undefined}
         />
       ))}
     </div>

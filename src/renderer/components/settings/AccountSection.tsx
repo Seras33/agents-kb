@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { AccountInfo } from '../../types/index';
 
 export function AccountSection() {
+  const { t } = useTranslation();
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
 
   useEffect(() => {
@@ -13,7 +15,7 @@ export function AccountSection() {
   if (!accountInfo) {
     return (
       <div className="text-[13px] text-content-tertiary">
-        Loading account information...
+        {t('settings.account.loading')}
       </div>
     );
   }
@@ -21,27 +23,27 @@ export function AccountSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-semibold text-content-primary mb-4">Account</h3>
+        <h3 className="text-sm font-semibold text-content-primary mb-4">{t('settings.account.title')}</h3>
         <div className="rounded-lg border border-chrome/40 bg-surface-secondary/50 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] text-content-tertiary">Email</span>
-            <span className="text-[13px] text-content-primary">{accountInfo.email || 'Unknown'}</span>
+            <span className="text-[12px] text-content-tertiary">{t('settings.account.email')}</span>
+            <span className="text-[13px] text-content-primary">{accountInfo.email || t('common.unknown')}</span>
           </div>
           {accountInfo.organization && (
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-content-tertiary">Organization</span>
+              <span className="text-[12px] text-content-tertiary">{t('settings.account.organization')}</span>
               <span className="text-[13px] text-content-primary">{accountInfo.organization}</span>
             </div>
           )}
           {accountInfo.subscriptionType && (
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-content-tertiary">Subscription</span>
+              <span className="text-[12px] text-content-tertiary">{t('settings.account.subscription')}</span>
               <span className="text-[13px] text-content-primary">{accountInfo.subscriptionType}</span>
             </div>
           )}
           {accountInfo.tokenSource && (
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-content-tertiary">Token Source</span>
+              <span className="text-[12px] text-content-tertiary">{t('settings.account.tokenSource')}</span>
               <span className="text-[10px] font-medium text-content-tertiary bg-surface-tertiary/50 rounded-full px-2 py-0.5 leading-none">
                 {accountInfo.tokenSource}
               </span>

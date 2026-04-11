@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { XIcon } from './Icons';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -10,6 +11,7 @@ interface WhatsNewDialogProps {
 }
 
 export function WhatsNewDialog({ version, content, onClose }: WhatsNewDialogProps) {
+  const { t } = useTranslation();
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -38,7 +40,7 @@ export function WhatsNewDialog({ version, content, onClose }: WhatsNewDialogProp
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3">
           <h2 className="text-sm font-semibold text-content-primary">
-            What&apos;s New in v{version}
+            {t('whatsNew.title', { version })}
           </h2>
           <button
             onClick={onClose}
@@ -64,7 +66,7 @@ export function WhatsNewDialog({ version, content, onClose }: WhatsNewDialogProp
             onClick={onClose}
             className="text-xs px-4 py-1.5 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover transition-colors"
           >
-            Got it
+            {t('whatsNew.gotIt')}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useMemo, useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useGitHistory } from './useGitHistory';
 import { computeGraphLayout } from './graph-layout';
 import GitCommitRow from './GitCommitRow';
@@ -18,6 +19,7 @@ interface GitHistoryPanelProps {
 }
 
 export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, branches, onBranchChange, onClose }: GitHistoryPanelProps) {
+  const { t } = useTranslation();
   const { commits, loading, hasMore, totalCount, loadMore, refresh, error } = useGitHistory(projectId, currentBranch);
   const addJob = useKanbanStore((s) => s.addJob);
   const [initializing, setInitializing] = useState(false);
@@ -42,7 +44,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
     try {
       const job = await api.jobsCreate(
         projectId,
-        'Initialize a git repository in this project. Run git init, create a sensible .gitignore for the project based on the tech stack, and make an initial commit with all existing files.',
+        t('gitHistory.initPrompt'),
         true,
       );
       addJob(job);
@@ -62,15 +64,15 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
           <path d="M7 8.5v7M9.5 18h5c1.4 0 2.5-1.1 2.5-2.5v-1" />
         </svg>
         <div className="flex flex-col items-center gap-1.5">
-          <p className="text-[13px] font-medium text-content-secondary">No git repository</p>
-          <p className="text-[11px] text-content-tertiary">This project is not tracked by git yet</p>
+          <p className="text-[13px] font-medium text-content-secondary">{t('gitHistory.noGitRepo')}</p>
+          <p className="text-[11px] text-content-tertiary">{t('gitHistory.notTracked')}</p>
         </div>
         <button
           onClick={handleInitGit}
           disabled={initializing}
           className="mt-1 px-4 py-1.5 text-[12px] font-medium rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
         >
-          {initializing ? 'Creating job...' : 'Initialize Git Repository'}
+          {initializing ? t('gitHistory.creatingJob') : t('gitHistory.initGitRepo')}
         </button>
       </div>
     );
@@ -85,7 +87,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
         </svg>
         <p className="text-[12px]">{error}</p>
         <button onClick={refresh} className="text-[11px] text-interactive-link hover:text-interactive-link-hover transition-colors">
-          Retry
+          {t('common.retry')}
         </button>
       </div>
     );
@@ -98,7 +100,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
           <circle cx="12" cy="12" r="3" />
           <path d="M12 3v6M12 15v6" />
         </svg>
-        <p className="text-[12px]">No commits found</p>
+        <p className="text-[12px]">{t('gitHistory.noCommitsFound')}</p>
       </div>
     );
   }
@@ -113,7 +115,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
             <path d="M12 3v6M12 15v6" />
           </svg>
           <span className="text-[11px] font-medium text-content-secondary">
-            {totalCount > 0 ? `${totalCount.toLocaleString()} commits` : 'Git History'}
+            {totalCount > 0 ? t('gitHistory.commitsTitle', { count: totalCount }) : t('gitHistory.gitHistoryTitle')}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -150,7 +152,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
           onClick={refresh}
           disabled={loading}
           className="p-1 rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/50 transition-colors disabled:opacity-40"
-          title="Refresh"
+          title={t('gitHistory.refresh')}
         >
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={loading ? 'animate-spin' : ''}>
             <path d="M2 8a6 6 0 0 1 10.3-4.2L14 2v4h-4l1.7-1.7A4.5 4.5 0 0 0 3.5 8" />
@@ -182,17 +184,17 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="animate-spin">
                 <path d="M8 1.5a6.5 6.5 0 1 0 6.5 6.5" />
               </svg>
-              <span className="text-[11px]">Loading commits...</span>
+              <span className="text-[11px]">{t('gitHistory.loadingCommits')}</span>
             </div>
           ) : hasMore ? (
             <button
               onClick={handleLoadMore}
               className="text-[11px] text-content-tertiary hover:text-content-primary px-3 py-1.5 rounded-md hover:bg-surface-tertiary/60 transition-colors"
             >
-              Load more commits
+              {t('gitHistory.loadMore')}
             </button>
           ) : commits.length > 0 ? (
-            <span className="text-[10px] text-content-tertiary/50">End of history</span>
+            <span className="text-[10px] text-content-tertiary/50">{t('gitHistory.endOfHistory')}</span>
           ) : null}
         </div>
         </>

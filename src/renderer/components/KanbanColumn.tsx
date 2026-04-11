@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { JobCard } from './JobCard';
@@ -14,6 +15,7 @@ interface KanbanColumnProps {
 }
 
 export function KanbanColumn({ column, label, jobs, archivableJobs }: KanbanColumnProps) {
+  const { t } = useTranslation();
   const api = useElectronAPI();
   const selectJob = useKanbanStore((s) => s.selectJob);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -83,7 +85,7 @@ export function KanbanColumn({ column, label, jobs, archivableJobs }: KanbanColu
           <button
             onClick={handleArchiveAll}
             disabled={isArchiving}
-            title="Archive all done jobs"
+            title={t('kanban.archiveAllDone')}
             className="ml-auto p-1 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -110,7 +112,7 @@ export function KanbanColumn({ column, label, jobs, archivableJobs }: KanbanColu
         ))}
         {jobs.length === 0 && (
           <div className="text-xs text-content-tertiary text-center py-8">
-            {isDragOver ? 'Drop to start development' : 'No jobs'}
+            {isDragOver ? t('kanban.dropToStart') : t('kanban.noJobs')}
           </div>
         )}
       </div>

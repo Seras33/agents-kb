@@ -1,6 +1,8 @@
 import { useEffect, useCallback, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from './hooks/useKanbanStore';
 import { useShortcut } from './hooks/useShortcut';
+import { useLanguageSync } from './hooks/useLanguageSync';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProjectManager } from './components/ProjectManager';
 import { JobDetailPanel } from './components/JobDetailPanel';
@@ -28,6 +30,8 @@ function applyDarkClass(isDark: boolean) {
 const isWindows = window.electronAPI.appGetPlatform() === 'win32';
 
 export default function App() {
+  useLanguageSync();
+  const { t } = useTranslation();
   const cliHealth = useKanbanStore((s) => s.cliHealth);
   const cliHealthLoading = useKanbanStore((s) => s.cliHealthLoading);
   const checkCliHealth = useKanbanStore((s) => s.checkCliHealth);
@@ -187,13 +191,13 @@ export default function App() {
                     ? 'bg-surface-tertiary text-content-secondary'
                     : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
                     }`}
-                  title={showArchivedJobs ? 'Hide archived jobs' : 'Show archived jobs'}
+                  title={showArchivedJobs ? t('kanban.hideArchived') : t('kanban.showArchived')}
                 >
                   <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
                     <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
                     <path d="M6 8h4" />
                   </svg>
-                  {showArchivedJobs ? 'Hide' : 'Show'} archived ({archivedCount})
+                  {showArchivedJobs ? t('kanban.hide') : t('kanban.show')} {t('jobCard.archived').toLowerCase()} ({archivedCount})
                 </button>
               )}
               <UpdateButton />
@@ -202,7 +206,7 @@ export default function App() {
                 disabled={projects.length === 0}
                 className="text-xs px-3 py-1 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                + New Job<Kbd shortcutId="newJob" />
+                {t('kanban.newJob')}<Kbd shortcutId="newJob" />
               </button>
             </div>
           )}
@@ -223,14 +227,14 @@ export default function App() {
                 <button
                   onClick={() => selectProject(null)}
                   className="w-4 h-4 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/80 transition-colors duration-150"
-                  title="Clear project filter"
+                  title={t('kanban.clearProjectFilter')}
                 >
                   <XIcon size={9} />
                 </button>
               </div>
             ) : (
               <span className="text-sm font-medium text-content-tertiary">
-                All Projects
+                {t('kanban.allProjects')}
               </span>
             )}
             {selectedProject && selectedProject.isGitRepo && (
@@ -243,7 +247,7 @@ export default function App() {
                       : 'text-content-tertiary hover:text-content-secondary'
                   }`}
                 >
-                  Kanban
+                  {t('kanban.kanbanTab')}
                 </button>
                 <button
                   onClick={() => setActiveTab('issues')}
@@ -253,7 +257,7 @@ export default function App() {
                       : 'text-content-tertiary hover:text-content-secondary'
                   }`}
                 >
-                  Issues
+                  {t('kanban.issuesTab')}
                 </button>
               </div>
             )}
@@ -262,7 +266,7 @@ export default function App() {
         {showAdvancedSettings && (
           <div className="flex items-center gap-2 px-3 pb-1 shrink-0">
             <span className="text-sm font-medium text-content-primary">
-              Settings
+              {t('kanban.settingsTab')}
             </span>
           </div>
         )}

@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
@@ -76,6 +77,7 @@ function ProjectDetailDialog({
   onSetDefaultBranch: (branch: string | null) => void;
   onSetColor: (color: string | null) => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState(project.name);
   const [isEditing, setIsEditing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -105,16 +107,16 @@ function ProjectDetailDialog({
   const handleOpenInEditor = useCallback(async () => {
     const result = await api.projectsOpenInEditor(project.id);
     if (!result.success) {
-      window.alert(result.error || 'Failed to open project in editor.');
+      window.alert(result.error || t('projectManager.failedOpenEditor'));
     }
-  }, [api, project.id]);
+  }, [api, project.id, t]);
 
   const handleOpenFolder = useCallback(async () => {
     const result = await api.projectsOpenFolder(project.id);
     if (!result.success) {
-      window.alert(result.error || 'Failed to open folder.');
+      window.alert(result.error || t('projectManager.failedOpenFolder'));
     }
-  }, [api, project.id]);
+  }, [api, project.id, t]);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -186,7 +188,7 @@ function ProjectDetailDialog({
             <button
               onClick={() => setIsEditing(true)}
               className="group/name flex items-center gap-1.5 text-sm font-semibold text-content-primary hover:text-interactive-link-hover transition-colors"
-              title="Click to rename"
+              title={t('projectManager.clickToRename')}
             >
               <span className="truncate">{project.name}</span>
               <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-0 group-hover/name:opacity-60 transition-opacity">
@@ -241,8 +243,8 @@ function ProjectDetailDialog({
                         setTimeout(() => setCopiedPath(false), 1500);
                       }}
                       className="p-0.5 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors"
-                      title="Copy path"
-                      aria-label="Copy path"
+                      title={t('projectManager.copyPath')}
+                      aria-label={t('projectManager.copyPath')}
                     >
                       {copiedPath ? (
                         <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -258,8 +260,8 @@ function ProjectDetailDialog({
                     <button
                       onClick={() => { void handleOpenFolder(); }}
                       className="p-0.5 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors"
-                      title="Reveal in Finder"
-                      aria-label="Reveal in Finder"
+                      title={t('projectManager.revealInFinder')}
+                      aria-label={t('projectManager.revealInFinder')}
                     >
                       <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 9v4a1 1 0 01-1 1H3a1 1 0 01-1-1V5a1 1 0 011-1h4" />
@@ -285,10 +287,10 @@ function ProjectDetailDialog({
                     <path d="M10 9l1.5 1.5L10 12" />
                   </svg>
                   {preferredEditor === 'cursor'
-                    ? 'Open in Cursor'
+                    ? t('projectManager.openInCursor')
                     : preferredEditor === 'vscode'
-                      ? 'Open in VS Code'
-                      : 'Open in Editor'}
+                      ? t('projectManager.openInVSCode')
+                      : t('projectManager.openInEditor')}
                 </button>
               )}
 
@@ -376,19 +378,19 @@ function ProjectDetailDialog({
             <div className="border-t border-chrome-subtle/70 px-4 py-2.5 mt-auto shrink-0">
               {confirmRemove ? (
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-semantic-error">Remove project?</span>
+                  <span className="text-[11px] text-semantic-error">{t('projectManager.deleteProjectConfirm')}</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => { onRemove(); onClose(); }}
                       className="px-2 py-0.5 text-[10px] font-medium rounded bg-semantic-error/15 text-semantic-error hover:bg-semantic-error/25 transition-colors"
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                     <button
                       onClick={() => setConfirmRemove(false)}
                       className="px-2 py-0.5 text-[10px] font-medium rounded text-content-tertiary hover:bg-surface-tertiary/70 transition-colors"
                     >
-                      Cancel
+                      {t('common.cancel')}
                     </button>
                   </div>
                 </div>
@@ -397,7 +399,7 @@ function ProjectDetailDialog({
                   onClick={() => setConfirmRemove(true)}
                   className="text-[11px] text-content-tertiary hover:text-semantic-error transition-colors"
                 >
-                  Remove project
+                  {t('projectManager.deleteProject')}
                 </button>
               )}
             </div>
@@ -415,6 +417,7 @@ function ProjectDetailDialog({
 }
 
 export function ProjectManager() {
+  const { t } = useTranslation();
   const projects = useKanbanStore((s) => s.projects);
   const jobs = useKanbanStore((s) => s.jobs);
   const addProject = useKanbanStore((s) => s.addProject);
@@ -713,7 +716,7 @@ export function ProjectManager() {
           <button
             onClick={() => setSidebarCollapsed(false)}
             className="h-6 w-6 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-            title="Expand sidebar"
+            title={t('projectManager.collapseSidebar')}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6 3l5 5-5 5" />
@@ -722,7 +725,7 @@ export function ProjectManager() {
           <button
             onClick={handleAddProject}
             className="h-6 w-6 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-            title="Add project"
+            title={t('projectManager.addProject')}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M7 2v10M2 7h10" />
@@ -738,7 +741,7 @@ export function ProjectManager() {
           <button
             onClick={handleAddProject}
             className="h-5 w-5 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-            title="Add project"
+            title={t('projectManager.addProject')}
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M7 2v10M2 7h10" />
@@ -747,7 +750,7 @@ export function ProjectManager() {
           <button
             onClick={() => setSidebarCollapsed(true)}
             className="h-5 w-5 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-            title="Collapse sidebar"
+            title={t('projectManager.collapseSidebar')}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 3L5 8l5 5" />
@@ -760,7 +763,7 @@ export function ProjectManager() {
       {!sidebarCollapsed && <div className="flex-1 overflow-y-auto px-2 flex flex-col gap-0.5">
         {projects.length === 0 && (
           <p className="text-xs text-content-tertiary px-2 py-4 text-center">
-            No projects yet. Add a folder to get started.
+            {t('projectManager.noProjects')}
           </p>
         )}
         {projects.map((project) => {
@@ -812,7 +815,7 @@ export function ProjectManager() {
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleProjectExpanded(project.id); }}
                     className="p-1 -m-1 shrink-0 text-content-tertiary hover:text-content-secondary transition-colors"
-                    title={isExpanded ? 'Collapse worktrees' : 'Expand worktrees'}
+                    title={isExpanded ? t('projectManager.collapseWorktrees') : t('projectManager.expandWorktrees')}
                   >
                     <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
                       className={`transition-transform ${isExpanded ? 'rotate-90' : ''}`}
@@ -838,8 +841,8 @@ export function ProjectManager() {
                     ? 'opacity-100 text-content-secondary bg-surface-tertiary/70'
                     : 'opacity-0 group-hover:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
                     }`}
-                  title={project.isGitRepo === false ? 'Initialize git' : 'Git history'}
-                  aria-label={project.isGitRepo === false ? 'Initialize git' : 'Git history'}
+                  title={project.isGitRepo === false ? t('projectManager.initializeGit') : t('projectManager.gitHistory')}
+                  aria-label={project.isGitRepo === false ? t('projectManager.initializeGit') : t('projectManager.gitHistory')}
                 >
                   <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="5" cy="4" r="2" />
@@ -854,8 +857,8 @@ export function ProjectManager() {
                     api.projectsOpenInEditor(project.id);
                   }}
                   className="p-0.5 rounded flex items-center justify-center transition-all shrink-0 opacity-0 group-hover:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50"
-                  title="Open in editor"
-                  aria-label="Open in editor"
+                  title={t('projectManager.openInEditorAction')}
+                  aria-label={t('projectManager.openInEditorAction')}
                 >
                   <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 7.5V12a1 1 0 01-1 1H2a1 1 0 01-1-1V3a1 1 0 011-1h4.5" />
@@ -872,8 +875,8 @@ export function ProjectManager() {
                     ? 'opacity-100 text-content-secondary bg-surface-tertiary/70'
                     : 'opacity-0 group-hover:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
                     }`}
-                  title="Project details"
-                  aria-label="Project details"
+                  title={t('projectManager.projectDetails')}
+                  aria-label={t('projectManager.projectDetails')}
                 >
                   <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="7" cy="7" r="5.5" />
@@ -893,9 +896,9 @@ export function ProjectManager() {
                     const isActionable = canPush || b.dirtyFiles > 0;
                     const chipTitle = [
                       b.name,
-                      isUnpublished ? 'unpublished branch — click to publish' : '',
-                      b.dirtyFiles > 0 ? `${b.dirtyFiles} uncommitted file${b.dirtyFiles > 1 ? 's' : ''}` : '',
-                      !isUnpublished && b.ahead > 0 ? `${b.ahead} commit${b.ahead > 1 ? 's' : ''} to push — click to push` : '',
+                      isUnpublished ? t('projectManager.unpublishedBranch') : '',
+                      b.dirtyFiles > 0 ? t('projectManager.commitOrDiscard') : '',
+                      !isUnpublished && b.ahead > 0 ? t('projectManager.commitsToPush', { count: b.ahead }) : '',
                     ].filter(Boolean).join(' · ');
 
                     return (
@@ -1009,7 +1012,7 @@ export function ProjectManager() {
                         });
                       }}
                       className="p-0.5 rounded opacity-0 group-hover/wt:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-all shrink-0"
-                      title="Worktree actions"
+                      title={t('projectManager.worktreeActions')}
                     >
                       <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
                         <circle cx="8" cy="3" r="1.5" />
@@ -1041,7 +1044,7 @@ export function ProjectManager() {
                         >
                           {wtDirty > 0 && <span className="tabular-nums">±{wtDirty}</span>}
                           {wtAhead > 0 && <span className="tabular-nums">{wtAhead}&#8593;</span>}
-                          {!wtHasUpstream && wtDirty === 0 && wtAhead === 0 && <span>unpublished</span>}
+                          {!wtHasUpstream && wtDirty === 0 && wtAhead === 0 && <span>{t('projectManager.unpublishedBranch')}</span>}
                         </button>
                       )}
                       {isWtActionable && wtTotalJobs > 0 && (
@@ -1108,7 +1111,7 @@ export function ProjectManager() {
         <button
           onClick={() => setShowSkillsPanel(true)}
           className={`flex items-center justify-center text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/70 transition-colors ${sidebarCollapsed ? 'w-8 h-8 rounded-md' : 'gap-1'}`}
-          title="Installed Skills"
+          title={t('projectManager.installedSkills')}
         >
           <LightbulbIcon size={sidebarCollapsed ? 16 : 14} />
           {!sidebarCollapsed && <span className="text-xs font-medium">Skills</span>}
@@ -1249,7 +1252,7 @@ export function ProjectManager() {
                 });
               }}
               className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-              title={wtMenu.isDirty ? 'Commit or discard changes first' : 'Merge into another branch'}
+              title={wtMenu.isDirty ? t('projectManager.commitOrDiscard') : t('projectManager.mergeInto')}
             >
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="4" cy="4" r="1.5" /><circle cx="4" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><line x1="4" y1="5.5" x2="4" y2="10.5" /><path d="M4 6c0 3 8 3 8 4.5" /></svg>
               Merge...
@@ -1285,7 +1288,7 @@ export function ProjectManager() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 pt-4 pb-3">
-              <h3 className="text-sm font-semibold text-content-primary">Remove worktree</h3>
+              <h3 className="text-sm font-semibold text-content-primary">{t('common.remove')}</h3>
               <p className="text-xs text-content-secondary mt-1">
                 Remove worktree for branch <span className="font-mono font-medium text-content-primary">{wtRemoveDialog.worktree.branch}</span>?
               </p>
@@ -1308,7 +1311,7 @@ export function ProjectManager() {
                 disabled={wtRemoveLoading}
                 className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={async () => {
@@ -1330,7 +1333,7 @@ export function ProjectManager() {
                 disabled={wtRemoveLoading}
                 className="px-3 py-1.5 text-xs font-medium rounded bg-status-error text-content-inverted hover:bg-status-error/80 transition-colors disabled:opacity-50"
               >
-                {wtRemoveLoading ? 'Removing...' : 'Remove'}
+                {wtRemoveLoading ? t('projectManager.removing') : t('projectManager.removeKeepFolder')}
               </button>
             </div>
           </div>
@@ -1350,7 +1353,7 @@ export function ProjectManager() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 pt-4 pb-3">
-              <h3 className="text-sm font-semibold text-content-primary">Merge worktree</h3>
+              <h3 className="text-sm font-semibold text-content-primary">{t('common.merge')}</h3>
               <p className="text-xs text-content-secondary mt-1">
                 Merge <span className="font-mono font-medium text-content-primary">{wtMergeDialog.worktree.branch}</span> into:
               </p>
@@ -1392,7 +1395,7 @@ export function ProjectManager() {
                 disabled={wtMergeLoading}
                 className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={async () => {
@@ -1417,7 +1420,7 @@ export function ProjectManager() {
                       setWtMergeDialog(null);
                       return;
                     }
-                    setWtMergeError(result.error || 'Merge failed');
+                    setWtMergeError(result.error || t('projectManager.mergeFailed'));
                     return;
                   }
                   if (wtMergeDialog.deleteAfterMerge) {
@@ -1429,7 +1432,7 @@ export function ProjectManager() {
                 disabled={wtMergeLoading}
                 className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
               >
-                {wtMergeLoading ? 'Merging...' : 'Merge'}
+                {wtMergeLoading ? t('projectManager.merging') : t('common.merge')}
               </button>
             </div>
           </div>
@@ -1449,7 +1452,7 @@ export function ProjectManager() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 pt-4 pb-3">
-              <h3 className="text-sm font-semibold text-content-primary">Merge conflicts detected</h3>
+              <h3 className="text-sm font-semibold text-content-primary">{t('projectManager.mergeConflicts')}</h3>
               <p className="text-xs text-content-secondary mt-1">
                 Merging <span className="font-mono font-medium text-content-primary">{wtConflictDialog.worktree.branch}</span> into{' '}
                 <span className="font-mono font-medium text-content-primary">{wtConflictDialog.targetBranch}</span> produced conflicts.
@@ -1473,7 +1476,7 @@ export function ProjectManager() {
                 disabled={wtConflictLoading}
                 className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={async () => {
@@ -1486,7 +1489,7 @@ export function ProjectManager() {
                 disabled={wtConflictLoading}
                 className="px-3 py-1.5 text-xs rounded border border-chrome text-content-secondary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
               >
-                {wtConflictLoading ? 'Aborting...' : 'Abort & resolve manually'}
+                {wtConflictLoading ? t('projectManager.aborting') : t('projectManager.abortResolve')}
               </button>
               <button
                 onClick={async () => {
@@ -1505,7 +1508,7 @@ export function ProjectManager() {
                 disabled={wtConflictLoading}
                 className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
               >
-                {wtConflictLoading ? 'Starting...' : 'Let AI resolve'}
+                {wtConflictLoading ? t('projectManager.startingAI') : t('projectManager.letAIResolve')}
               </button>
             </div>
           </div>

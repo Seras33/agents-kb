@@ -1,4 +1,4 @@
-export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail } from '../../shared/types';
+export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail } from '../../shared/types';
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
 import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile, GitHubIssue, GitHubRepoInfo, GitHubIssueDetail } from '../../shared/types';
@@ -137,6 +137,7 @@ export interface ElectronAPI {
   appGetPlatform: () => NodeJS.Platform;
   appGetVersion: () => Promise<string>;
   appIsDemoMode: () => Promise<boolean>;
+  appGetLocale: () => Promise<string>;
 
   // Release Notes
   releaseNotesCheck: () => Promise<{ show: boolean; version: string; content: string }>;

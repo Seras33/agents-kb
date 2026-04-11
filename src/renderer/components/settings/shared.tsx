@@ -1,8 +1,9 @@
-import type { ShortcutBinding, ThemeMode, CompletedJobAction } from '../../types/index';
+import type { ShortcutBinding, ThemeMode, CompletedJobAction, Language } from '../../types/index';
 import { DEFAULT_SHORTCUTS } from '../../types/index';
 import { KbdRaw } from '../Kbd';
 import { Textarea } from '../Input';
 import { MODIFIER_SHORTCUT_IDS } from '../../hooks/useSettingsEditor';
+import { useTranslation } from 'react-i18next';
 
 export const DEFAULT_SHORTCUT_LABELS = new Map(DEFAULT_SHORTCUTS.map((s) => [s.id, s.label]));
 
@@ -74,12 +75,13 @@ export function CommitPromptEditor({
   value: string;
   onChange: (prompt: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <div>
-        <div className="text-[13px] text-content-primary">Commit message prompt</div>
+        <div className="text-[13px] text-content-primary">{t('settings.git.commitPrompt')}</div>
         <div className="text-[11px] text-content-tertiary mt-0.5">
-          Used to generate the suggested commit message for git branches
+          {t('settings.git.commitPromptDescription')}
         </div>
       </div>
       <Textarea
@@ -109,6 +111,7 @@ export function ShortcutRow({
   onCancelRecording: () => void;
   onReset?: () => void;
 }) {
+  const { t } = useTranslation();
   const label = DEFAULT_SHORTCUT_LABELS.get(shortcut.id) ?? shortcut.label;
   const defaultBinding = DEFAULT_SHORTCUTS.find((s) => s.id === shortcut.id);
   const isModified = defaultBinding && shortcut.keys !== defaultBinding.keys;
@@ -133,9 +136,9 @@ export function ShortcutRow({
         <button
           onClick={onReset}
           className="text-[10px] text-content-tertiary hover:text-content-secondary transition-colors px-1.5 py-0.5 rounded hover:bg-surface-tertiary/60"
-          title={`Reset to ${defaultBinding.keys}`}
+          title={t('settings.shortcuts.resetTo', { keys: defaultBinding.keys })}
         >
-          Reset
+          {t('common.reset')}
         </button>
       )}
 
@@ -145,7 +148,7 @@ export function ShortcutRow({
           className="relative px-2.5 py-1 rounded-md border border-focus-ring/50 bg-focus-ring/8 min-w-[72px] flex items-center justify-center"
         >
           <span className="text-[10px] text-content-secondary animate-pulse">
-            Press keys...
+            {t('settings.shortcuts.pressKeys')}
           </span>
         </button>
       ) : (
@@ -156,7 +159,7 @@ export function ShortcutRow({
             ? 'border-chrome/60 bg-surface-tertiary/40 hover:border-chrome-focus/60 hover:bg-surface-tertiary/80 cursor-pointer'
             : 'border-chrome/30 bg-surface-tertiary/20 opacity-40 cursor-not-allowed'
             }`}
-          title={shortcut.enabled ? 'Click to rebind' : ''}
+          title={shortcut.enabled ? t('settings.shortcuts.clickToRebind') : ''}
         >
           <KbdRaw keys={shortcut.keys} />
         </button>
@@ -182,6 +185,7 @@ export function ModifierShortcutRow({
   onCancelRecording: () => void;
   onReset?: () => void;
 }) {
+  const { t } = useTranslation();
   const label = DEFAULT_SHORTCUT_LABELS.get(shortcut.id) ?? shortcut.label;
   const defaultBinding = DEFAULT_SHORTCUTS.find((s) => s.id === shortcut.id);
   const isModified = defaultBinding && shortcut.keys !== defaultBinding.keys;
@@ -206,9 +210,9 @@ export function ModifierShortcutRow({
         <button
           onClick={onReset}
           className="text-[10px] text-content-tertiary hover:text-content-secondary transition-colors px-1.5 py-0.5 rounded hover:bg-surface-tertiary/60"
-          title={`Reset to ${defaultBinding.keys}`}
+          title={t('settings.shortcuts.resetTo', { keys: defaultBinding.keys })}
         >
-          Reset
+          {t('common.reset')}
         </button>
       )}
 
@@ -218,7 +222,7 @@ export function ModifierShortcutRow({
           className="relative px-2.5 py-1 rounded-md border border-focus-ring/50 bg-focus-ring/8 min-w-[72px] flex items-center justify-center"
         >
           <span className="text-[10px] text-content-secondary animate-pulse">
-            Press keys...
+            {t('settings.shortcuts.pressKeys')}
           </span>
         </button>
       ) : (
@@ -229,7 +233,7 @@ export function ModifierShortcutRow({
             ? 'border-chrome/60 bg-surface-tertiary/40 hover:border-chrome-focus/60 hover:bg-surface-tertiary/80 cursor-pointer'
             : 'border-chrome/30 bg-surface-tertiary/20 opacity-40 cursor-not-allowed'
             }`}
-          title={shortcut.enabled ? 'Click to rebind' : ''}
+          title={shortcut.enabled ? t('settings.shortcuts.clickToRebind') : ''}
         >
           <span className="inline-flex items-center gap-px text-[10px] leading-none font-normal tracking-wide">
             <KbdRaw keys={shortcut.keys} />
@@ -241,14 +245,43 @@ export function ModifierShortcutRow({
   );
 }
 
-/* ─── Picker Options ─── */
+/* ─── Search Filter ─── */
 
+export function matchesFilter(filter: string | undefined, ...texts: string[]): boolean {
+  if (!filter) return true;
+  const q = filter.toLowerCase();
+  return texts.some((t) => t.toLowerCase().includes(q));
+}
+
+/* ─── Picker Options (use translation keys) ─── */
+
+export const THEME_OPTION_VALUES: { value: ThemeMode; tKey: string }[] = [
+  { value: 'system', tKey: 'common.system' },
+  { value: 'light', tKey: 'common.light' },
+  { value: 'dark', tKey: 'common.dark' },
+];
+
+export const COMPLETED_JOB_ACTION_OPTION_VALUES: { value: CompletedJobAction; tKey: string }[] = [
+  { value: 'none', tKey: 'common.nothing' },
+  { value: 'archive', tKey: 'common.archive' },
+  { value: 'delete', tKey: 'common.delete' },
+];
+
+export const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'en', label: 'English' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'es', label: 'Español' },
+];
+
+/** @deprecated Use THEME_OPTION_VALUES with t() instead */
 export const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
 
+/** @deprecated Use COMPLETED_JOB_ACTION_OPTION_VALUES with t() instead */
 export const COMPLETED_JOB_ACTION_OPTIONS: { value: CompletedJobAction; label: string }[] = [
   { value: 'none', label: 'Nothing' },
   { value: 'archive', label: 'Archive' },

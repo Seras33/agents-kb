@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 import { useModifierDigitShortcut } from '../../hooks/useModifierDigitShortcut';
 import { ChevronDownIcon } from '../../components/Icons';
@@ -16,6 +17,7 @@ const DEFAULT_HEIGHT = 250;
 const MAX_HEIGHT_RATIO = 0.6;
 
 export function TerminalPanel() {
+  const { t } = useTranslation();
   const terminalTabs = useKanbanStore((s) => s.terminalTabs);
   const activeTerminalId = useKanbanStore((s) => s.activeTerminalId);
   const expanded = useKanbanStore((s) => s.terminalExpanded);
@@ -237,7 +239,7 @@ export function TerminalPanel() {
             {hasTabs ? (
               <>
                 <span className="text-xs font-medium text-content-secondary truncate max-w-[200px]">
-                  {activeTab?.name ?? 'Terminal'}
+                  {activeTab?.name ?? t('terminal.terminal')}
                 </span>
                 {activeTab && activeProjectId && (
                   <span className="text-[10px] text-content-tertiary truncate max-w-[100px]">
@@ -252,7 +254,7 @@ export function TerminalPanel() {
                 <Kbd shortcutId="toggleTerminal" />
               </>
             ) : (
-              <span className="text-xs text-content-tertiary">Terminal<Kbd shortcutId="toggleTerminal" /></span>
+              <span className="text-xs text-content-tertiary">{t('terminal.terminal')}<Kbd shortcutId="toggleTerminal" /></span>
             )}
           </div>
 

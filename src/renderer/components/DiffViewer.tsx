@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 
 export interface DiffFile {
@@ -210,6 +211,7 @@ interface DiffViewerProps {
 }
 
 export function DiffViewer({ jobId }: DiffViewerProps) {
+  const { t } = useTranslation();
   const api = useElectronAPI();
   const [rawDiff, setRawDiff] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -243,7 +245,7 @@ export function DiffViewer({ jobId }: DiffViewerProps) {
           <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" opacity="0.3" />
           <path d="M14 8a6 6 0 00-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
-        <span className="text-xs">Loading diff...</span>
+        <span className="text-xs">{t('diff.loadingDiff')}</span>
       </div>
     );
   }
@@ -257,7 +259,7 @@ export function DiffViewer({ jobId }: DiffViewerProps) {
   if (!rawDiff || files.length === 0) {
     return (
       <div className="text-xs text-content-tertiary text-center py-6">
-        No file changes detected
+        {t('diff.noFileChanges')}
       </div>
     );
   }
@@ -267,11 +269,11 @@ export function DiffViewer({ jobId }: DiffViewerProps) {
       {/* Summary bar */}
       <div className="flex items-center gap-3 px-1 py-1">
         <span className="text-[10px] font-semibold text-content-tertiary uppercase tracking-wider">
-          {files.length} file{files.length !== 1 ? 's' : ''} changed
+          {t('common.filesChanged', { count: files.length })}
         </span>
         <div className="flex items-center gap-2 text-[10px] font-mono tabular-nums">
-          <span className="text-semantic-success">+{totalAdditions}</span>
-          <span className="text-semantic-error">-{totalDeletions}</span>
+          <span className="text-semantic-success">{t('diff.additions', { count: totalAdditions })}</span>
+          <span className="text-semantic-error">{t('diff.deletions', { count: totalDeletions })}</span>
         </div>
       </div>
 

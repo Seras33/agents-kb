@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { NotificationBadge } from './NotificationBadge';
 import { formatDuration, useNow } from '../utils/duration';
@@ -11,13 +12,13 @@ interface JobCardProps {
   job: Job;
 }
 
-const statusLabels: Record<JobStatus, string> = {
-  'running': 'Running',
-  'waiting-input': 'Needs Input',
-  'plan-ready': 'Plan Ready',
-  'completed': 'Done',
-  'error': 'Error',
-  'rejected': 'Rejected',
+const statusKeys: Record<JobStatus, string> = {
+  'running': 'jobCard.status.running',
+  'waiting-input': 'jobCard.status.needsInput',
+  'plan-ready': 'jobCard.status.planReady',
+  'completed': 'jobCard.status.done',
+  'error': 'jobCard.status.error',
+  'rejected': 'jobCard.status.rejected',
 };
 
 const statusColors: Record<JobStatus, string> = {
@@ -30,6 +31,7 @@ const statusColors: Record<JobStatus, string> = {
 };
 
 export const JobCard = memo(function JobCard({ job }: JobCardProps) {
+  const { t } = useTranslation();
   const selectJob = useKanbanStore((s) => s.selectJob);
   const isSelected = useKanbanStore((s) => s.selectedJobId === job.id);
   const project = useKanbanStore((s) => s.projects.find((p) => p.id === job.projectId));
@@ -57,6 +59,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   }, [job.prompt, job.title, expanded]);
 
   const needsAttention = job.status === 'waiting-input' || job.status === 'plan-ready';
+  const hasRevertedSteps = job.followUps?.some((f) => f.rolledBack) ?? false;
   const canDrag = job.column === 'planning' && job.status === 'plan-ready';
 
   const handleClick = useCallback(() => {
@@ -135,8 +138,15 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-active-indicator" />
               </span>
             )} */}
+            {hasRevertedSteps && (
+              <span className="text-semantic-error/70" title={t('jobCard.hasRevertedSteps')}>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                  <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5" />
+                </svg>
+              </span>
+            )}
             <span className={`text-[10px] font-semibold uppercase tracking-wide ${job.status === "running" ? "animate-pulse" : ""} ${statusColors[job.status]}`}>
-              {job.archivedAt ? 'Archived' : statusLabels[job.status]}
+              {job.archivedAt ? t('jobCard.archived') : t(statusKeys[job.status])}
             </span>
             {needsAttention && <NotificationBadge />}
           </div>
@@ -172,7 +182,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
             onClick={toggleExpanded}
             className="text-[10px] text-interactive-link hover:text-interactive-link-hover mt-0.5"
           >
-            {expanded ? 'Less' : 'More'}
+            {expanded ? t('jobCard.less') : t('jobCard.more')}
           </button>
         )}
 
@@ -345,16 +355,19 @@ function CardTimeline({
         {followUps.map((f, i) => {
           const isLast = i === followUps.length - 1;
           const isCurrent = isLast && isActive;
+          const isRolledBack = !!f.rolledBack;
           return (
-            <div key={i} className={`flex items-center gap-1.5 text-[11px] leading-snug ${isCurrent ? 'text-content-primary' : 'text-content-secondary'}`}>
+            <div key={i} className={`flex items-center gap-1.5 text-[11px] leading-snug ${isRolledBack ? 'opacity-50' : ''} ${isCurrent ? 'text-content-primary' : 'text-content-secondary'}`}>
               {isCurrent ? (
                 <svg width="10" height="10" viewBox="0 0 16 16" className="shrink-0 animate-spin text-content-tertiary">
                   <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="28 10" strokeLinecap="round" />
                 </svg>
+              ) : isRolledBack ? (
+                <span className="text-semantic-error/60 shrink-0 text-[10px] w-[10px] text-center">&times;</span>
               ) : (
                 <span className="text-content-tertiary/60 shrink-0 text-[10px] w-[10px] text-center">+</span>
               )}
-              <span className={`truncate ${isCurrent ? 'font-medium' : ''}`}>{f.title || f.prompt}</span>
+              <span className={`truncate ${isCurrent ? 'font-medium' : ''} ${isRolledBack ? 'line-through text-content-tertiary' : ''}`}>{f.title || f.prompt}</span>
             </div>
           );
         })}

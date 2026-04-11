@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved';
 
 export function ClaudeMdEditor({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
   const api = useElectronAPI();
   const [loading, setLoading] = useState(true);
   const [initializing, setInitializing] = useState(false);
@@ -72,11 +74,11 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
         setSavedContent(result.content);
         setStatus('idle');
       } else {
-        setInitError('claude init completed but CLAUDE.md was not created.');
+        setInitError(t('claudeMd.initCompleted'));
       }
     } catch (err) {
       setInitError(
-        err instanceof Error ? err.message : 'Failed to run claude init',
+        err instanceof Error ? err.message : t('claudeMd.initFailed'),
       );
     } finally {
       setInitializing(false);
@@ -140,10 +142,10 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
             />
           </svg>
           <p className="text-sm font-medium text-content-secondary mb-1">
-            Initializing CLAUDE.md
+            {t('claudeMd.initializing')}
           </p>
           <p className="text-xs text-content-tertiary text-center max-w-[240px] leading-relaxed">
-            Running <span className="font-mono bg-surface-tertiary/60 px-1 py-0.5 rounded text-[11px]">claude init</span> in the project directory...
+            {t('claudeMd.runningInit')}
           </p>
         </div>
       );
@@ -172,11 +174,10 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
           </svg>
         </div>
         <p className="text-sm font-medium text-content-secondary mb-1">
-          No CLAUDE.md found
+          {t('claudeMd.noClaudeMd')}
         </p>
         <p className="text-xs text-content-tertiary text-center mb-5 max-w-[240px] leading-relaxed">
-          Initialize a CLAUDE.md file to set project-level instructions for Claude
-          Code sessions.
+          {t('claudeMd.initDescription')}
         </p>
         {initError && (
           <p className="text-[11px] text-semantic-error text-center mb-3 max-w-[260px] leading-relaxed">
@@ -198,7 +199,7 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
           >
             <path d="M4 1v12M10 3.5L4 7l6 3.5" />
           </svg>
-          Run claude init
+          {t('claudeMd.runClaudeInit')}
         </button>
       </div>
     );
@@ -216,7 +217,7 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
           onKeyDown={handleKeyDown}
           spellCheck={false}
           className="w-full h-full resize-none bg-surface-primary/50 text-content-primary text-[13px] leading-relaxed font-mono p-4 outline-none placeholder:text-content-tertiary/50 border-t border-chrome-subtle/50"
-          placeholder="# Project Instructions..."
+          placeholder={t('claudeMd.projectInstructions')}
         />
       </div>
 
@@ -269,10 +270,10 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
             <span className="w-1.5 h-1.5 rounded-full bg-semantic-warning shrink-0" />
           )}
           <span className="text-[10px] text-content-tertiary truncate">
-            {status === 'saving' && 'Saving...'}
-            {status === 'saved' && 'Saved'}
-            {status === 'unsaved' && 'Unsaved changes'}
-            {status === 'idle' && 'CLAUDE.md'}
+            {status === 'saving' && t('claudeMd.saving')}
+            {status === 'saved' && t('claudeMd.saved')}
+            {status === 'unsaved' && t('claudeMd.unsavedChanges')}
+            {status === 'idle' && t('claudeMd.claudeMd')}
           </span>
         </div>
 
@@ -284,14 +285,14 @@ export function ClaudeMdEditor({ projectId }: { projectId: string }) {
               disabled={status === 'saving'}
               className="px-2 py-0.5 text-[10px] font-medium rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-40"
             >
-              Discard
+              {t('claudeMd.discard')}
             </button>
             <button
               onClick={handleSave}
               disabled={status === 'saving'}
               className="px-2 py-0.5 text-[10px] font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-60"
             >
-              Save
+              {t('common.save')}
             </button>
           </div>
         )}

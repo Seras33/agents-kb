@@ -1,5 +1,62 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ChangedFile, Job } from '../../types/index';
+
+// ---------- Tree data structure ----------
+
+interface TreeNode {
+  name: string;
+  path: string; // full directory path for folders, file path for files
+  children: TreeNode[];
+  file?: ChangedFile; // present only for leaf nodes
+}
+
+function buildTree(files: ChangedFile[]): TreeNode[] {
+  const root: TreeNode = { name: '', path: '', children: [] };
+
+  for (const file of files) {
+    const parts = file.path.split('/');
+    let current = root;
+
+    for (let i = 0; i < parts.length; i++) {
+      const isFile = i === parts.length - 1;
+      const partName = parts[i];
+      const partPath = parts.slice(0, i + 1).join('/');
+
+      if (isFile) {
+        current.children.push({ name: partName, path: file.path, children: [], file });
+      } else {
+        let folder = current.children.find((c) => !c.file && c.name === partName);
+        if (!folder) {
+          folder = { name: partName, path: partPath, children: [] };
+          current.children.push(folder);
+        }
+        current = folder;
+      }
+    }
+  }
+
+  // Collapse single-child folder chains (src/renderer -> src/renderer)
+  function collapse(node: TreeNode): TreeNode {
+    node.children = node.children.map(collapse);
+    if (!node.file && node.children.length === 1 && !node.children[0].file) {
+      const child = node.children[0];
+      return { ...child, name: `${node.name}/${child.name}` };
+    }
+    return node;
+  }
+
+  // Sort: folders first (alphabetically), then files (alphabetically)
+  function sortTree(nodes: TreeNode[]): TreeNode[] {
+    const folders = nodes.filter((n) => !n.file).sort((a, b) => a.name.localeCompare(b.name));
+    const leaves = nodes.filter((n) => n.file).sort((a, b) => a.name.localeCompare(b.name));
+    folders.forEach((f) => { f.children = sortTree(f.children); });
+    return [...folders, ...leaves];
+  }
+
+  const collapsed = root.children.map(collapse);
+  return sortTree(collapsed);
+}
 
 interface FileListPanelProps {
   files: ChangedFile[];
@@ -39,6 +96,226 @@ function StatusBadge({ status }: { status: ChangedFile['status'] }) {
   );
 }
 
+// ---------- File row (shared between list & tree) ----------
+
+function FileRow({
+  file,
+  selectedFile,
+  stagedFiles,
+  runningJobFiles,
+  discardConfirm,
+  showPath,
+  indent,
+  fileRefs,
+  onSelectFile,
+  onToggleFile,
+  onDiscardConfirm,
+  handleDiscard,
+}: {
+  file: ChangedFile;
+  selectedFile: string | null;
+  stagedFiles: Set<string>;
+  runningJobFiles: Set<string>;
+  discardConfirm: string | null;
+  showPath: boolean;
+  indent: number;
+  fileRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
+  onSelectFile: (path: string | null) => void;
+  onToggleFile: (path: string) => void;
+  onDiscardConfirm: (path: string | null) => void;
+  handleDiscard: (path: string, isUntracked: boolean) => Promise<void>;
+}) {
+  const isSelected = selectedFile === file.path;
+  const isStaged = stagedFiles.has(file.path);
+  const isBeingEdited = runningJobFiles.has(file.path);
+  const fileName = file.path.split('/').pop() || file.path;
+  const dirPath = file.path.includes('/')
+    ? file.path.slice(0, file.path.lastIndexOf('/') + 1)
+    : '';
+
+  return (
+    <div className="relative group" ref={(el) => { if (el) fileRefs.current.set(file.path, el); else fileRefs.current.delete(file.path); }}>
+      <div
+        className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors ${
+          isSelected
+            ? 'bg-active-indicator/10 border-l-2 border-active-indicator pl-[10px]'
+            : 'border-l-2 border-transparent hover:bg-surface-tertiary/40 pl-[10px]'
+        } ${isBeingEdited ? 'bg-semantic-warning/5' : ''}`}
+        style={indent > 0 ? { paddingLeft: `${10 + indent * 16}px` } : undefined}
+        onClick={() => onSelectFile(file.path)}
+      >
+        <input
+          type="checkbox"
+          checked={isStaged}
+          onChange={(e) => { e.stopPropagation(); onToggleFile(file.path); }}
+          onClick={(e) => e.stopPropagation()}
+          className="w-3.5 h-3.5 rounded border-chrome accent-column-development cursor-pointer shrink-0"
+        />
+        <StatusBadge status={file.status} />
+        <div className="flex-1 min-w-0" title={file.path}>
+          <div className="flex items-center gap-1.5 text-[11px] font-mono min-w-0">
+            <span className="text-content-primary font-medium truncate">{fileName}</span>
+            {(file.additions != null || file.deletions != null) && (
+              <span className="flex items-center gap-1 shrink-0">
+                {file.additions != null && file.additions > 0 && (
+                  <span className="text-[10px] tabular-nums text-semantic-success">+{file.additions}</span>
+                )}
+                {file.deletions != null && file.deletions > 0 && (
+                  <span className="text-[10px] tabular-nums text-semantic-error">-{file.deletions}</span>
+                )}
+              </span>
+            )}
+          </div>
+          {showPath && dirPath && (
+            <div className="text-[10px] font-mono text-content-tertiary truncate mt-px">{dirPath}</div>
+          )}
+        </div>
+        {isBeingEdited && (
+          <span className="w-1.5 h-1.5 rounded-full bg-semantic-warning animate-pulse shrink-0" title="Being edited by a running job" />
+        )}
+        <button
+          onClick={(e) => { e.stopPropagation(); onDiscardConfirm(file.path); }}
+          className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-semantic-error/15 text-content-tertiary hover:text-semantic-error transition-all shrink-0"
+          title="Discard changes"
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M3 5h10M6 5V3.5a1 1 0 011-1h2a1 1 0 011 1V5m1.5 0v8a1.5 1.5 0 01-1.5 1.5H6A1.5 1.5 0 014.5 13V5" />
+          </svg>
+        </button>
+      </div>
+
+      {discardConfirm === file.path && (
+        <div className="absolute right-2 top-1 z-10 flex items-center gap-1 bg-surface-elevated border border-chrome/50 rounded-md px-2 py-1 shadow-lg animate-[dialogIn_100ms_ease-out]">
+          <span className="text-[10px] text-semantic-error font-medium whitespace-nowrap">
+            Discard{file.status === 'untracked' ? ' (delete)' : ''}?
+          </span>
+          <button
+            onClick={(e) => { e.stopPropagation(); handleDiscard(file.path, file.status === 'untracked'); }}
+            className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-semantic-error/15 text-semantic-error hover:bg-semantic-error/25 transition-colors"
+          >
+            Yes
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDiscardConfirm(null); }}
+            className="px-1.5 py-0.5 text-[10px] rounded text-content-tertiary hover:bg-surface-tertiary/70 transition-colors"
+          >
+            No
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Tree view ----------
+
+function TreeView({
+  nodes,
+  selectedFile,
+  stagedFiles,
+  runningJobFiles,
+  discardConfirm,
+  collapsedFolders,
+  fileRefs,
+  onSelectFile,
+  onToggleFile,
+  onToggleFolder,
+  onDiscardConfirm,
+  handleDiscard,
+  depth = 0,
+}: {
+  nodes: TreeNode[];
+  selectedFile: string | null;
+  stagedFiles: Set<string>;
+  runningJobFiles: Set<string>;
+  discardConfirm: string | null;
+  collapsedFolders: Set<string>;
+  fileRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
+  onSelectFile: (path: string | null) => void;
+  onToggleFile: (path: string) => void;
+  onToggleFolder: (path: string) => void;
+  onDiscardConfirm: (path: string | null) => void;
+  handleDiscard: (path: string, isUntracked: boolean) => Promise<void>;
+  depth?: number;
+}) {
+  return (
+    <>
+      {nodes.map((node) => {
+        if (node.file) {
+          return (
+            <FileRow
+              key={node.file.path}
+              file={node.file}
+              selectedFile={selectedFile}
+              stagedFiles={stagedFiles}
+              runningJobFiles={runningJobFiles}
+              discardConfirm={discardConfirm}
+              showPath={false}
+              indent={depth}
+              fileRefs={fileRefs}
+              onSelectFile={onSelectFile}
+              onToggleFile={onToggleFile}
+              onDiscardConfirm={onDiscardConfirm}
+              handleDiscard={handleDiscard}
+            />
+          );
+        }
+
+        const isCollapsed = collapsedFolders.has(node.path);
+
+        return (
+          <div key={node.path}>
+            <div
+              className="flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-surface-tertiary/40 transition-colors"
+              style={{ paddingLeft: `${10 + depth * 16}px` }}
+              onClick={() => onToggleFolder(node.path)}
+            >
+              {/* Chevron */}
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                className={`shrink-0 text-content-tertiary transition-transform duration-150 ${isCollapsed ? '' : 'rotate-90'}`}
+              >
+                <path d="M6 4l4 4-4 4" />
+              </svg>
+              {/* Folder icon */}
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="shrink-0 text-semantic-attention">
+                {isCollapsed ? (
+                  <path d="M1.5 3.5A1 1 0 012.5 2.5h3.29a1 1 0 01.7.29l1.42 1.42a1 1 0 00.7.29H13.5a1 1 0 011 1v7a1 1 0 01-1 1h-11a1 1 0 01-1-1v-9z" fill="currentColor" opacity="0.7" />
+                ) : (
+                  <path d="M1.5 3.5A1 1 0 012.5 2.5h3.29a1 1 0 01.7.29l1.42 1.42a1 1 0 00.7.29H13.5a1 1 0 011 1v7a1 1 0 01-1 1h-11a1 1 0 01-1-1v-9z" stroke="currentColor" strokeWidth="1" fill="currentColor" opacity="0.25" />
+                )}
+              </svg>
+              <span className="text-[11px] font-mono text-content-secondary font-medium truncate">{node.name}</span>
+              {/* Status dot */}
+              <span className="w-1.5 h-1.5 rounded-full bg-column-development shrink-0 ml-auto" />
+            </div>
+            {!isCollapsed && (
+              <TreeView
+                nodes={node.children}
+                selectedFile={selectedFile}
+                stagedFiles={stagedFiles}
+                runningJobFiles={runningJobFiles}
+                discardConfirm={discardConfirm}
+                collapsedFolders={collapsedFolders}
+                fileRefs={fileRefs}
+                onSelectFile={onSelectFile}
+                onToggleFile={onToggleFile}
+                onToggleFolder={onToggleFolder}
+                onDiscardConfirm={onDiscardConfirm}
+                handleDiscard={handleDiscard}
+                depth={depth + 1}
+              />
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function FileListPanel({
   files,
   loading,
@@ -54,9 +331,23 @@ export function FileListPanel({
   onDiscardAll,
   onRefresh,
 }: FileListPanelProps) {
+  const { t } = useTranslation();
   const [discardConfirm, setDiscardConfirm] = useState<string | null>(null);
   const [discardAllConfirm, setDiscardAllConfirm] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'tree'>('list');
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const fileRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const tree = useMemo(() => buildTree(files), [files]);
+
+  const toggleFolder = useCallback((folderPath: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(folderPath)) next.delete(folderPath);
+      else next.add(folderPath);
+      return next;
+    });
+  }, []);
 
   // Auto-scroll the selected file into view in the left panel
   useEffect(() => {
@@ -90,18 +381,40 @@ export function FileListPanel({
       <div className="flex items-center justify-between px-3 py-2 border-b border-chrome-subtle/50 bg-surface-tertiary/20">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-semibold text-content-primary">
-            Files
+            {t('gitPanel.files')}
           </span>
           <span className="text-[10px] text-content-tertiary tabular-nums">
             {files.length}
           </span>
         </div>
         <div className="flex items-center gap-1">
+          {/* View mode toggle */}
+          <button
+            onClick={() => setViewMode(viewMode === 'list' ? 'tree' : 'list')}
+            className={`p-1 rounded transition-colors ${
+              viewMode === 'tree'
+                ? 'bg-active-indicator/15 text-active-indicator'
+                : 'hover:bg-surface-tertiary/70 text-content-tertiary hover:text-content-secondary'
+            }`}
+            title={viewMode === 'list' ? t('gitPanel.treeView', 'Tree view') : t('gitPanel.listView', 'List view')}
+          >
+            {viewMode === 'list' ? (
+              /* Tree icon */
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M4 3v10M4 6h3M4 10h3M9 5h4M9 9h4" />
+              </svg>
+            ) : (
+              /* List icon */
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M3 4h10M3 8h10M3 12h10" />
+              </svg>
+            )}
+          </button>
           <button
             onClick={() => setDiscardAllConfirm(true)}
             disabled={files.length === 0}
             className="p-1 rounded hover:bg-semantic-error/15 text-content-tertiary hover:text-semantic-error transition-colors disabled:opacity-30 disabled:pointer-events-none"
-            title="Discard all changes"
+            title={t('gitPanel.discardAll')}
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M3 5h10M6 5V3.5a1 1 0 011-1h2a1 1 0 011 1V5m1.5 0v8a1.5 1.5 0 01-1.5 1.5H6A1.5 1.5 0 014.5 13V5" />
@@ -110,7 +423,7 @@ export function FileListPanel({
           <button
             onClick={onRefresh}
             className="p-1 rounded hover:bg-surface-tertiary/70 text-content-tertiary hover:text-content-secondary transition-colors"
-            title="Refresh file list"
+            title={t('gitPanel.refreshFiles')}
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M2.5 8a5.5 5.5 0 019.3-4M13.5 8a5.5 5.5 0 01-9.3 4" />
@@ -128,13 +441,13 @@ export function FileListPanel({
               <path d="M8 1L1 14h14L8 1zm0 4.5v4m0 1.5v1" />
             </svg>
             <span className="text-[10px] font-medium">
-              {runningJobs.length} running job{runningJobs.length > 1 ? 's' : ''} on this branch
+              {t('gitPanel.runningJobs', { count: runningJobs.length })}
             </span>
           </div>
           {runningJobFiles.size > 0 && (
             <div className="mt-1 text-[9px] text-semantic-warning/70 pl-[18px]">
-              Editing: {Array.from(runningJobFiles).slice(0, 3).map(f => f.split('/').pop()).join(', ')}
-              {runningJobFiles.size > 3 && ` +${runningJobFiles.size - 3} more`}
+              {t('gitPanel.editing', { files: Array.from(runningJobFiles).slice(0, 3).map(f => f.split('/').pop()).join(', ') })}
+              {runningJobFiles.size > 3 && ` ${t('gitPanel.editingMore', { count: runningJobFiles.size - 3 })}`}
             </div>
           )}
         </div>
@@ -153,7 +466,7 @@ export function FileListPanel({
             className="w-3.5 h-3.5 rounded border-chrome accent-column-development cursor-pointer"
           />
           <span className="text-[10px] text-content-tertiary group-hover:text-content-secondary transition-colors select-none">
-            {allStaged ? 'Deselect all' : 'Select all'}
+            {allStaged ? t('gitPanel.deselectAll') : t('gitPanel.selectAll')}
           </span>
         </label>
         {/* Status summary */}
@@ -192,114 +505,43 @@ export function FileListPanel({
           </div>
         ) : files.length === 0 ? (
           <div className="text-xs text-content-tertiary text-center py-8">
-            No changed files
+            {t('gitPanel.noChangedFiles')}
           </div>
+        ) : viewMode === 'list' ? (
+          /* ---- Flat list view ---- */
+          files.map((file) => (
+            <FileRow
+              key={file.path}
+              file={file}
+              selectedFile={selectedFile}
+              stagedFiles={stagedFiles}
+              runningJobFiles={runningJobFiles}
+              discardConfirm={discardConfirm}
+              showPath
+              indent={0}
+              fileRefs={fileRefs}
+              onSelectFile={onSelectFile}
+              onToggleFile={onToggleFile}
+              onDiscardConfirm={setDiscardConfirm}
+              handleDiscard={handleDiscard}
+            />
+          ))
         ) : (
-          files.map((file) => {
-            const isSelected = selectedFile === file.path;
-            const isStaged = stagedFiles.has(file.path);
-            const isBeingEdited = runningJobFiles.has(file.path);
-            const fileName = file.path.split('/').pop() || file.path;
-            const dirPath = file.path.includes('/')
-              ? file.path.slice(0, file.path.lastIndexOf('/') + 1)
-              : '';
-
-            return (
-              <div key={file.path} className="relative group" ref={(el) => { if (el) fileRefs.current.set(file.path, el); else fileRefs.current.delete(file.path); }}>
-                <div
-                  className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'bg-active-indicator/10 border-l-2 border-active-indicator pl-[10px]'
-                      : 'border-l-2 border-transparent hover:bg-surface-tertiary/40 pl-[10px]'
-                  } ${isBeingEdited ? 'bg-semantic-warning/5' : ''}`}
-                  onClick={() => onSelectFile(file.path)}
-                >
-                  {/* Checkbox */}
-                  <input
-                    type="checkbox"
-                    checked={isStaged}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      onToggleFile(file.path);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-3.5 h-3.5 rounded border-chrome accent-column-development cursor-pointer shrink-0"
-                  />
-
-                  {/* Status badge */}
-                  <StatusBadge status={file.status} />
-
-                  {/* File name + diff stats / path */}
-                  <div className="flex-1 min-w-0" title={file.path}>
-                    {/* Row 1: name + diff stats */}
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono min-w-0">
-                      <span className="text-content-primary font-medium truncate">{fileName}</span>
-                      {(file.additions != null || file.deletions != null) && (
-                        <span className="flex items-center gap-1 shrink-0">
-                          {file.additions != null && file.additions > 0 && (
-                            <span className="text-[10px] tabular-nums text-semantic-success">+{file.additions}</span>
-                          )}
-                          {file.deletions != null && file.deletions > 0 && (
-                            <span className="text-[10px] tabular-nums text-semantic-error">-{file.deletions}</span>
-                          )}
-                        </span>
-                      )}
-                    </div>
-                    {/* Row 2: path */}
-                    {dirPath && (
-                      <div className="text-[10px] font-mono text-content-tertiary truncate mt-px">{dirPath}</div>
-                    )}
-                  </div>
-
-                  {/* Active editing indicator */}
-                  {isBeingEdited && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-semantic-warning animate-pulse shrink-0" title="Being edited by a running job" />
-                  )}
-
-                  {/* Discard button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDiscardConfirm(file.path);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-semantic-error/15 text-content-tertiary hover:text-semantic-error transition-all shrink-0"
-                    title="Discard changes"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                      <path d="M3 5h10M6 5V3.5a1 1 0 011-1h2a1 1 0 011 1V5m1.5 0v8a1.5 1.5 0 01-1.5 1.5H6A1.5 1.5 0 014.5 13V5" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Discard confirmation inline */}
-                {discardConfirm === file.path && (
-                  <div className="absolute right-2 top-1 z-10 flex items-center gap-1 bg-surface-elevated border border-chrome/50 rounded-md px-2 py-1 shadow-lg animate-[dialogIn_100ms_ease-out]">
-                    <span className="text-[10px] text-semantic-error font-medium whitespace-nowrap">
-                      Discard{file.status === 'untracked' ? ' (delete)' : ''}?
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDiscard(file.path, file.status === 'untracked');
-                      }}
-                      className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-semantic-error/15 text-semantic-error hover:bg-semantic-error/25 transition-colors"
-                    >
-                      Yes
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDiscardConfirm(null);
-                      }}
-                      className="px-1.5 py-0.5 text-[10px] rounded text-content-tertiary hover:bg-surface-tertiary/70 transition-colors"
-                    >
-                      No
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })
+          /* ---- Tree view ---- */
+          <TreeView
+            nodes={tree}
+            selectedFile={selectedFile}
+            stagedFiles={stagedFiles}
+            runningJobFiles={runningJobFiles}
+            discardConfirm={discardConfirm}
+            collapsedFolders={collapsedFolders}
+            fileRefs={fileRefs}
+            onSelectFile={onSelectFile}
+            onToggleFile={onToggleFile}
+            onToggleFolder={toggleFolder}
+            onDiscardConfirm={setDiscardConfirm}
+            handleDiscard={handleDiscard}
+          />
         )}
       </div>
 

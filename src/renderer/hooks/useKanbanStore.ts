@@ -13,6 +13,8 @@ interface KanbanState {
   selectedWorktreeId: string | null;
   expandedProjectIds: Set<string>;
   showNewJobDialog: boolean;
+  newJobInitialPrompt: string | null;
+  newJobIssueInfo: { number: number; title: string } | null;
   showSettings: boolean;
   showSkillsPanel: boolean;
   showAdvancedSettings: boolean;
@@ -73,6 +75,7 @@ interface KanbanState {
   addWorktreeToProject: (projectId: string, worktree: Worktree) => void;
   removeWorktreeFromProject: (projectId: string, worktreeId: string) => void;
   setShowNewJobDialog: (show: boolean) => void;
+  openNewJobWithPrompt: (prompt: string, issueInfo?: { number: number; title: string }) => void;
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSearchQuery: (query: string) => void;
@@ -220,6 +223,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectedWorktreeId: null,
   expandedProjectIds: new Set<string>(),
   showNewJobDialog: false,
+  newJobInitialPrompt: null,
+  newJobIssueInfo: null,
   showSettings: false,
   showSkillsPanel: false,
   showAdvancedSettings: false,
@@ -386,7 +391,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     }),
     selectedWorktreeId: s.selectedWorktreeId === worktreeId ? null : s.selectedWorktreeId,
   })),
-  setShowNewJobDialog: (show) => set({ showNewJobDialog: show }),
+  setShowNewJobDialog: (show) => set({ showNewJobDialog: show, ...(!show ? { newJobInitialPrompt: null, newJobIssueInfo: null } : {}) }),
+  openNewJobWithPrompt: (prompt, issueInfo) => set({ showNewJobDialog: true, newJobInitialPrompt: prompt, newJobIssueInfo: issueInfo ?? null }),
   setShowSettings: (show) => set({ showSettings: show }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setSearchQuery: (query) => set({ searchQuery: query }),

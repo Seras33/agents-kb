@@ -196,6 +196,7 @@ export interface ShortcutBinding {
   enabled: boolean;
 }
 
+export type Language = "system" | "en" | "it" | "es";
 export type PreferredEditor = "auto" | "cursor" | "vscode";
 export type PermissionMode = "bypassPermissions" | "default";
 export interface PermissionModeOption {
@@ -245,6 +246,7 @@ export const DEFAULT_ALLOWED_TOOLS: Record<string, boolean> = Object.fromEntries
 );
 
 export interface AppSettings {
+  language: Language;
   theme: ThemeMode;
   showShortcutHints: boolean;
   shortcuts: ShortcutBinding[];
@@ -265,6 +267,7 @@ export interface AppSettings {
   completedJobAction: CompletedJobAction;
   autoArchiveDays: number | null;
   permissionMode: PermissionMode;
+  cavemanMode: boolean;
   lastSeenVersion: string;
 }
 
@@ -306,6 +309,7 @@ export const DEFAULT_PROMPT_CONFIGS: Record<PromptId, PromptConfig> = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: "system",
   theme: "system",
   showShortcutHints: false,
   shortcuts: [...DEFAULT_SHORTCUTS],
@@ -322,6 +326,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   completedJobAction: "none",
   autoArchiveDays: null,
   permissionMode: "bypassPermissions",
+  cavemanMode: false,
   lastSeenVersion: "0.0.0",
 };
 

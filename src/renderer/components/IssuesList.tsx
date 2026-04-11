@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { XIcon, ChevronDownIcon } from './Icons';
@@ -7,18 +8,27 @@ import type { GitHubIssue, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, Git
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 type StateFilter = 'open' | 'closed' | 'all';
+type SortOption = 'newest' | 'oldest' | 'updated' | 'updated-asc';
 
-function timeAgo(dateStr: string): string {
+// Sort labels are resolved via i18n at render time
+const SORT_KEYS: Record<SortOption, string> = {
+  newest: 'issues.sortNewest',
+  oldest: 'issues.sortOldest',
+  updated: 'issues.sortRecentlyUpdated',
+  'updated-asc': 'issues.sortLeastUpdated',
+};
+
+function timeAgo(dateStr: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return t('issues.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t('issues.minutesAgo', { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('issues.hoursAgo', { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return t('issues.daysAgo', { count: days });
   const months = Math.floor(days / 30);
-  return `${months}mo ago`;
+  return t('issues.monthsAgo', { count: months });
 }
 
 function formatDate(dateStr: string): string {
@@ -35,6 +45,7 @@ function FilterDropdown({ label, value, options, onChange, colorMap }: {
   onChange: (v: string | null) => void;
   colorMap?: Record<string, string>;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -80,7 +91,7 @@ function FilterDropdown({ label, value, options, onChange, colorMap }: {
               onClick={() => { onChange(null); setOpen(false); }}
               className="w-full text-left px-3 py-1.5 text-[11px] text-content-tertiary hover:bg-surface-tertiary/50 transition-colors"
             >
-              Clear filter
+              {t('issues.clearFilter')}
             </button>
           )}
           {options.map((opt) => (
@@ -111,6 +122,7 @@ function FilterDropdown({ label, value, options, onChange, colorMap }: {
 /* ── Main component ── */
 
 export function IssuesList() {
+  const { t } = useTranslation();
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const searchQuery = useKanbanStore((s) => s.searchQuery);
   const issuesCache = useKanbanStore((s) => s.issuesCache);
@@ -124,6 +136,7 @@ export function IssuesList() {
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
   const [milestoneFilter, setMilestoneFilter] = useState<string | null>(null);
   const [authorFilter, setAuthorFilter] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [repoInfo, setRepoInfo] = useState<GitHubRepoInfo | null>(null);
   const [issues, setIssues] = useState<GitHubIssue[]>([]);
 
@@ -144,7 +157,7 @@ export function IssuesList() {
     try {
       const info = await window.electronAPI.githubGetRepoInfo(selectedProjectId);
       if (!info) {
-        setError('This project is not hosted on GitHub or has no remote configured.');
+        setError(t('issues.notGithub'));
         setLoading(false);
         return;
       }
@@ -158,16 +171,16 @@ export function IssuesList() {
       setIssuesCache(selectedProjectId, result, info);
     } catch (err: any) {
       if (err.message?.includes('403')) {
-        setError('GitHub API rate limit exceeded. Try again later.');
+        setError(t('issues.rateLimited'));
       } else if (err.message?.includes('404')) {
-        setError('Repository not found or private. Run "gh auth login" in a terminal to authenticate.');
+        setError(t('issues.repoNotFound'));
       } else {
-        setError(`Failed to fetch issues: ${err.message || 'Unknown error'}`);
+        setError(t('issues.fetchFailed', { error: err.message || 'Unknown error' }));
       }
     } finally {
       setLoading(false);
     }
-  }, [selectedProjectId, issuesCache, setIssuesCache]);
+  }, [selectedProjectId, issuesCache, setIssuesCache, t]);
 
   useEffect(() => {
     fetchIssues();
@@ -224,8 +237,18 @@ export function IssuesList() {
       );
     }
 
+    result = [...result].sort((a, b) => {
+      switch (sortBy) {
+        case 'newest': return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        case 'oldest': return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        case 'updated': return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        case 'updated-asc': return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+        default: return 0;
+      }
+    });
+
     return result;
-  }, [issues, stateFilter, assigneeFilter, labelFilter, milestoneFilter, authorFilter, searchQuery]);
+  }, [issues, stateFilter, assigneeFilter, labelFilter, milestoneFilter, authorFilter, searchQuery, sortBy]);
 
   const openCount = useMemo(() => issues.filter((i) => i.state === 'open').length, [issues]);
   const closedCount = useMemo(() => issues.filter((i) => i.state === 'closed').length, [issues]);
@@ -244,7 +267,7 @@ export function IssuesList() {
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
-        Loading issues...
+        {t('issues.loadingIssues')}
       </div>
     );
   }
@@ -258,7 +281,7 @@ export function IssuesList() {
             onClick={() => fetchIssues(true)}
             className="text-xs px-3 py-1.5 rounded-md bg-surface-tertiary text-content-secondary hover:text-content-primary transition-colors"
           >
-            Retry
+            {t('common.retry')}
           </button>
         </div>
       </div>
@@ -279,7 +302,7 @@ export function IssuesList() {
                 : 'text-content-tertiary hover:text-content-secondary'
             }`}
           >
-            Open ({openCount})
+            {t('issues.open')} ({openCount})
           </button>
           <button
             onClick={() => setStateFilter('closed')}
@@ -289,7 +312,7 @@ export function IssuesList() {
                 : 'text-content-tertiary hover:text-content-secondary'
             }`}
           >
-            Closed ({closedCount})
+            {t('issues.closed')} ({closedCount})
           </button>
           <button
             onClick={() => setStateFilter('all')}
@@ -299,34 +322,47 @@ export function IssuesList() {
                 : 'text-content-tertiary hover:text-content-secondary'
             }`}
           >
-            All
+            {t('issues.all')}
           </button>
 
           {/* Separator */}
           <div className="w-px h-4 bg-chrome/30 mx-1" />
 
+          {/* Sort */}
+          <FilterDropdown
+            label={t('issues.sort')}
+            value={t(SORT_KEYS[sortBy])}
+            options={Object.values(SORT_KEYS).map((k) => t(k))}
+            onChange={(v) => {
+              const entry = Object.entries(SORT_KEYS).find(([, key]) => t(key) === v);
+              if (entry) setSortBy(entry[0] as SortOption);
+            }}
+          />
+
+          <div className="w-px h-4 bg-chrome/30 mx-1" />
+
           {/* Filter dropdowns */}
           <FilterDropdown
-            label="Label"
+            label={t('issues.label')}
             value={labelFilter}
             options={filterOptions.labels}
             onChange={setLabelFilter}
             colorMap={filterOptions.labelColors}
           />
           <FilterDropdown
-            label="Assignee"
+            label={t('issues.assignee')}
             value={assigneeFilter}
             options={filterOptions.assignees}
             onChange={setAssigneeFilter}
           />
           <FilterDropdown
-            label="Milestone"
+            label={t('issues.milestone')}
             value={milestoneFilter}
             options={filterOptions.milestones}
             onChange={setMilestoneFilter}
           />
           <FilterDropdown
-            label="Author"
+            label={t('issues.author')}
             value={authorFilter}
             options={filterOptions.authors}
             onChange={setAuthorFilter}
@@ -337,7 +373,7 @@ export function IssuesList() {
             <button
               onClick={clearAllFilters}
               className="text-[11px] px-1.5 py-0.5 rounded text-content-tertiary hover:text-content-secondary transition-colors"
-              title="Clear all filters"
+              title={t('issues.clearAllFilters')}
             >
               <XIcon size={10} />
             </button>
@@ -348,7 +384,7 @@ export function IssuesList() {
           onClick={() => fetchIssues(true)}
           disabled={loading}
           className="text-xs px-2 py-1 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors disabled:opacity-40 shrink-0"
-          title="Refresh issues"
+          title={t('issues.refreshIssues')}
         >
           <svg className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 12a9 9 0 11-6.219-8.56" />
@@ -363,7 +399,7 @@ export function IssuesList() {
         <div className={`${selectedIssueNumber ? 'w-[340px] shrink-0 border-r border-chrome/20' : 'flex-1'} overflow-y-auto`}>
           {filteredIssues.length === 0 ? (
             <div className="flex items-center justify-center h-32 text-content-tertiary text-sm">
-              {searchQuery || hasActiveFilters ? 'No issues match your filters' : 'No issues'}
+              {searchQuery || hasActiveFilters ? t('issues.noMatchingIssues') : t('issues.noIssues')}
             </div>
           ) : (
             <div className="divide-y divide-chrome/20">
@@ -386,6 +422,7 @@ export function IssuesList() {
 /* ── Issue row ── */
 
 function IssueRow({ issue, isSelected }: { issue: GitHubIssue; isSelected: boolean }) {
+  const { t } = useTranslation();
   const selectIssue = useKanbanStore((s) => s.selectIssue);
 
   return (
@@ -434,8 +471,13 @@ function IssueRow({ issue, isSelected }: { issue: GitHubIssue; isSelected: boole
               </span>
             ))}
             <span className="text-[11px] text-content-tertiary">
-              opened {timeAgo(issue.createdAt)} by {issue.author}
+              {t('issues.opened')} {timeAgo(issue.createdAt, t)} {t('issues.by')} {issue.author}
             </span>
+            {issue.updatedAt !== issue.createdAt && (
+              <span className="text-[10px] text-content-tertiary/60">
+                {t('issues.updated')} {timeAgo(issue.updatedAt, t)}
+              </span>
+            )}
             {issue.assignees.length > 0 && (
               <span className="text-[11px] text-content-tertiary">
                 → {issue.assignees.join(', ')}
@@ -451,7 +493,9 @@ function IssueRow({ issue, isSelected }: { issue: GitHubIssue; isSelected: boole
 /* ── Issue detail panel ── */
 
 function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo; issueNumber: number }) {
+  const { t } = useTranslation();
   const selectIssue = useKanbanStore((s) => s.selectIssue);
+  const openNewJobWithPrompt = useKanbanStore((s) => s.openNewJobWithPrompt);
   const [detail, setDetail] = useState<GitHubIssueDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -488,7 +532,7 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
             <button
               onClick={() => selectIssue(null)}
               className="p-1 text-content-tertiary hover:text-content-secondary transition-colors rounded shrink-0"
-              title="Close"
+              title={t('common.close')}
             >
               <XIcon size={14} />
             </button>
@@ -502,14 +546,14 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
             <button
               onClick={() => window.electronAPI.shellOpenExternal(detail.issue.htmlUrl)}
               className="text-[11px] px-2 py-0.5 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors shrink-0"
-              title="Open on GitHub"
+              title={t('issues.github')}
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
                 <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
                 <polyline points="15 3 21 3 21 9" />
                 <line x1="10" y1="14" x2="21" y2="3" />
               </svg>
-              GitHub
+              {t('issues.github')}
             </button>
           )}
         </div>
@@ -522,7 +566,7 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          Loading...
+          {t('common.loading')}
         </div>
       ) : error ? (
         <div className="flex-1 flex items-center justify-center px-8">
@@ -552,7 +596,7 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
                     <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
-                {detail.issue.state === 'open' ? 'Open' : 'Closed'}
+                {detail.issue.state === 'open' ? t('issues.open') : t('issues.closed')}
               </span>
               {detail.issue.labels.map((label) => (
                 <span
@@ -570,11 +614,11 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
             </div>
             <div className="flex items-center gap-3 mt-2 text-[11px] text-content-tertiary flex-wrap">
               <span>
-                opened by <span className="text-content-secondary font-medium">{detail.issue.author}</span> on {formatDate(detail.issue.createdAt)}
+                {t('issues.openedBy')} <span className="text-content-secondary font-medium">{detail.issue.author}</span> {t('issues.on')} {formatDate(detail.issue.createdAt)}
               </span>
               {detail.issue.assignees.length > 0 && (
                 <span>
-                  assigned to <span className="text-content-secondary font-medium">{detail.issue.assignees.join(', ')}</span>
+                  {t('issues.assignedTo')} <span className="text-content-secondary font-medium">{detail.issue.assignees.join(', ')}</span>
                 </span>
               )}
               {detail.issue.milestone && (
@@ -596,7 +640,7 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
           {detail.comments.length > 0 && (
             <div className="px-4 pt-3 pb-4">
               <div className="text-[11px] font-medium text-content-tertiary uppercase tracking-wider mb-3">
-                Comments ({detail.comments.length})
+                {t('issues.comments')} ({detail.comments.length})
               </div>
               <div className="space-y-3">
                 {detail.comments.map((comment) => (
@@ -608,11 +652,32 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
 
           {detail.comments.length === 0 && !detail.issue.body && (
             <div className="flex items-center justify-center h-32 text-content-tertiary text-sm">
-              No description or comments
+              {t('issues.noDescriptionOrComments')}
             </div>
           )}
         </div>
       ) : null}
+
+      {/* Bottom action bar */}
+      {detail && (
+        <div className="shrink-0 border-t border-chrome/30 px-4 py-2.5">
+          <button
+            onClick={() => {
+              const issueUrl = detail.issue.htmlUrl;
+              const body = detail.issue.body ? `\n\n${detail.issue.body}` : '';
+              const prompt = `Issue #${detail.issue.number}: ${detail.issue.title}\n${issueUrl}${body}`;
+              openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title });
+            }}
+            className="w-full flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-interactive-focus hover:bg-interactive-hover text-white transition-colors"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Create Job from Issue
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -620,11 +685,12 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
 /* ── Comment card ── */
 
 function CommentCard({ comment }: { comment: GitHubComment }) {
+  const { t } = useTranslation();
   return (
     <div className="rounded-lg border border-chrome-subtle/40 bg-surface-primary overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-1.5 bg-surface-tertiary/30 border-b border-chrome-subtle/30">
         <span className="text-[11px] font-medium text-content-secondary">{comment.author}</span>
-        <span className="text-[10px] text-content-tertiary">{timeAgo(comment.createdAt)}</span>
+        <span className="text-[10px] text-content-tertiary">{timeAgo(comment.createdAt, t)}</span>
       </div>
       <div className="px-3 py-2.5">
         <MarkdownRenderer content={comment.body} />

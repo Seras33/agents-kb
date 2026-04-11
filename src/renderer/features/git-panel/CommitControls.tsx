@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 
 interface CommitControlsProps {
@@ -27,25 +28,26 @@ export function CommitControls({
   onCommit,
   onClose,
 }: CommitControlsProps) {
+  const { t } = useTranslation();
   const settings = useKanbanStore((s) => s.settings);
 
   return (
     <div className="border-t border-chrome-subtle/50 px-3 py-2.5 bg-surface-tertiary/10">
       {hasRunningDevJobs && (
         <div className="mb-2 rounded-lg border border-semantic-warning/30 bg-semantic-warning/10 px-2 py-1.5 text-[10px] leading-relaxed text-semantic-warning">
-          A job is running in development on this branch. Commit is blocked until it completes.
+          {t('gitPanel.jobRunningBlocked')}
         </div>
       )}
 
       {settings.completedJobAction === 'delete' && !hasRunningDevJobs && (
         <div className="mb-2 rounded-lg border border-chrome-subtle/70 bg-surface-tertiary/25 px-2 py-1.5 text-[10px] leading-relaxed text-content-secondary">
-          Completed jobs will be removed after commit.
+          {t('gitPanel.jobsRemovedOnCommit')}
         </div>
       )}
 
       {settings.completedJobAction === 'archive' && !hasRunningDevJobs && (
         <div className="mb-2 rounded-lg border border-chrome-subtle/70 bg-surface-tertiary/25 px-2 py-1.5 text-[10px] leading-relaxed text-content-secondary">
-          Completed jobs will be archived after commit.
+          {t('gitPanel.jobsArchivedOnCommit')}
         </div>
       )}
 
@@ -64,7 +66,7 @@ export function CommitControls({
                 <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
                 <path d="M12 2a10 10 0 019.5 7" strokeLinecap="round" />
               </svg>
-              <span className="text-[11px]">Generating message...</span>
+              <span className="text-[11px]">{t('gitPanel.generatingMessage')}</span>
             </div>
             <div className="flex flex-col gap-1.5 mt-0.5">
               <div className="h-2 w-3/4 rounded bg-surface-tertiary/80 animate-pulse" />
@@ -78,7 +80,7 @@ export function CommitControls({
           <textarea
             value={commitMessage}
             onChange={(e) => onSetCommitMessage(e.target.value)}
-            placeholder="Commit message..."
+            placeholder={t('gitPanel.commitPlaceholder')}
             className="w-full h-full text-xs rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40 resize-none font-mono leading-relaxed"
             autoFocus
             onKeyDown={(e) => {
@@ -98,7 +100,7 @@ export function CommitControls({
             onClick={onRegenerate}
             disabled={generatingMessage || commitLoading}
             className="p-1.5 rounded hover:bg-surface-tertiary/70 text-content-tertiary hover:text-content-secondary transition-colors disabled:opacity-50"
-            title="Regenerate commit message"
+            title={t('gitPanel.regenerateCommit')}
           >
             <svg
               width="13"
@@ -114,7 +116,7 @@ export function CommitControls({
             </svg>
           </button>
           <span className="text-[10px] text-content-tertiary whitespace-nowrap tabular-nums">
-            {stagedCount}/{totalCount}
+            {t('gitPanel.stagedCount', { staged: stagedCount, total: totalCount })}
           </span>
         </div>
 
@@ -124,14 +126,14 @@ export function CommitControls({
             disabled={commitLoading}
             className="px-3 py-1.5 text-xs rounded border border-chrome text-content-tertiary hover:bg-surface-tertiary/70 transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={onCommit}
             disabled={commitLoading || generatingMessage || !commitMessage.trim() || stagedCount === 0 || hasRunningDevJobs}
             className="px-3 py-1.5 text-xs font-medium rounded bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors disabled:opacity-50"
           >
-            {commitLoading ? 'Committing...' : 'Commit'}
+            {commitLoading ? t('gitPanel.committing') : t('gitPanel.commit')}
           </button>
         </div>
       </div>

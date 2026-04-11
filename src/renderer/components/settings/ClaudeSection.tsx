@@ -1,8 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import type { AppSettings, ModelOption, EffortOption, ThinkingModeOption } from '../../types/index';
 import { PERMISSION_MODE_CATALOG } from '../../types/index';
 import { SegmentedPicker } from '../SegmentedPicker';
 import { CompactSelect } from '../CompactSelect';
-import { Toggle } from './shared';
+import { Toggle, matchesFilter } from './shared';
 
 interface Props {
   local: AppSettings;
@@ -12,6 +13,7 @@ interface Props {
   thinkingModeOptions: ThinkingModeOption[];
   effortOptions: EffortOption[];
   normalizedDefaultEffort: string | undefined;
+  filter?: string;
 }
 
 export function ClaudeSection({
@@ -21,127 +23,176 @@ export function ClaudeSection({
   thinkingModeOptions,
   effortOptions,
   normalizedDefaultEffort,
+  filter,
 }: Props) {
+  const { t } = useTranslation();
+  const m = (...texts: string[]) => matchesFilter(filter, ...texts);
+
+  const permissionOptions = PERMISSION_MODE_CATALOG.map((o) => ({
+    ...o,
+    label: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault'),
+    description: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription'),
+  }));
+
+  const show = {
+    model: m('Default Model', t('settings.claude.defaultModel'), 'model opus sonnet haiku'),
+    thinking: m('Default Thinking', t('settings.claude.defaultThinking'), 'thinking effort adaptive depth'),
+    alwaysShow: m('Always show model/thinking', t('settings.claude.alwaysShowModel'), 'badges cards display'),
+    tokenUsage: m('Show token usage', t('settings.claude.showTokenUsage'), 'token counts phase'),
+    contextUsage: m('Show context usage', t('settings.claude.showContextUsage'), 'context window fill bar'),
+    modelInNewJob: m('Show model/thinking in New Job', t('settings.claude.showModelInNewJob'), 'model thinking pickers job creation'),
+    permission: m('Permission Mode', t('settings.claude.permissionMode'), 'permission bypass skip dangerously'),
+    caveman: m('Caveman Mode', t('settings.claude.cavemanMode'), 'caveman terse concise tokens'),
+  };
+
+  if (filter && !Object.values(show).some(Boolean)) return null;
+
   return (
     <div className="space-y-6">
-      <h3 className="text-sm font-semibold text-content-primary">Claude</h3>
+      <h3 className="text-sm font-semibold text-content-primary">{t('settings.claude.title')}</h3>
 
       <div className="space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[13px] text-content-primary">Default Model</div>
-            <div className="text-[11px] text-content-tertiary mt-0.5">
-              Model for new jobs unless overridden
-            </div>
-          </div>
-          <CompactSelect
-            options={availableModels}
-            value={local.defaultModel}
-            onChange={(defaultModel) => patchSettings({ defaultModel })}
-          />
-        </div>
-
-        <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
-          <div className="flex items-center justify-between gap-3">
+        {show.model && (
+          <div className="flex items-center justify-between">
             <div>
-              <div className="text-[13px] text-content-primary">Default Thinking</div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.defaultModel')}</div>
               <div className="text-[11px] text-content-tertiary mt-0.5">
-                Populated from the selected model&apos;s SDK capabilities
+                {t('settings.claude.defaultModelDescription')}
               </div>
             </div>
             <CompactSelect
-              options={thinkingModeOptions}
-              value={local.defaultThinkingMode}
-              onChange={(defaultThinkingMode) => patchSettings({ defaultThinkingMode })}
+              options={availableModels}
+              value={local.defaultModel}
+              onChange={(defaultModel) => patchSettings({ defaultModel })}
             />
           </div>
+        )}
 
-          {effortOptions.length > 0 ? (
+        {show.thinking && (
+          <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-[12px] text-content-secondary">Effort</div>
+                <div className="text-[13px] text-content-primary">{t('settings.claude.defaultThinking')}</div>
                 <div className="text-[11px] text-content-tertiary mt-0.5">
-                  Guides depth when thinking is enabled
+                  {t('settings.claude.defaultThinkingDescription')}
                 </div>
               </div>
               <CompactSelect
-                options={effortOptions}
-                value={normalizedDefaultEffort ?? effortOptions[0]?.value ?? ''}
-                onChange={(defaultEffort) => patchSettings({ defaultEffort })}
+                options={thinkingModeOptions}
+                value={local.defaultThinkingMode}
+                onChange={(defaultThinkingMode) => patchSettings({ defaultThinkingMode })}
               />
             </div>
-          ) : (
-            <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
-              {local.defaultThinkingMode === 'disabled'
-                ? 'Effort is unavailable while thinking is disabled.'
-                : 'This model does not expose effort levels in the SDK.'}
-            </div>
-          )}
-        </div>
 
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[13px] text-content-primary">Always show model/thinking</div>
-            <div className="text-[11px] text-content-tertiary mt-0.5">
-              Display badges on cards even when using defaults
-            </div>
+            {effortOptions.length > 0 ? (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[12px] text-content-secondary">{t('settings.claude.effort')}</div>
+                  <div className="text-[11px] text-content-tertiary mt-0.5">
+                    {t('settings.claude.effortDescription')}
+                  </div>
+                </div>
+                <CompactSelect
+                  options={effortOptions}
+                  value={normalizedDefaultEffort ?? effortOptions[0]?.value ?? ''}
+                  onChange={(defaultEffort) => patchSettings({ defaultEffort })}
+                />
+              </div>
+            ) : (
+              <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
+                {local.defaultThinkingMode === 'disabled'
+                  ? t('settings.claude.effortDisabledThinking')
+                  : t('settings.claude.effortNoSdk')}
+              </div>
+            )}
           </div>
-          <Toggle checked={local.alwaysShowModelEffort} onChange={() => patchSettings((current) => ({ ...current, alwaysShowModelEffort: !current.alwaysShowModelEffort }))} />
-        </div>
+        )}
 
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[13px] text-content-primary">Show token usage</div>
-            <div className="text-[11px] text-content-tertiary mt-0.5">
-              Display token counts per phase in job details
-            </div>
-          </div>
-          <Toggle checked={local.showTokenUsage} onChange={() => patchSettings((current) => ({ ...current, showTokenUsage: !current.showTokenUsage }))} />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[13px] text-content-primary">Show context usage</div>
-            <div className="text-[11px] text-content-tertiary mt-0.5">
-              Display context window fill bar in job details
-            </div>
-          </div>
-          <Toggle checked={local.showContextUsage} onChange={() => patchSettings((current) => ({ ...current, showContextUsage: !current.showContextUsage }))} />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-[13px] text-content-primary">Show model/thinking in New Job</div>
-            <div className="text-[11px] text-content-tertiary mt-0.5">
-              Display model and thinking pickers when creating a job
-            </div>
-          </div>
-          <Toggle checked={local.showModelEffortInNewJob} onChange={() => patchSettings((current) => ({ ...current, showModelEffortInNewJob: !current.showModelEffortInNewJob }))} />
-        </div>
-
-        <div className="space-y-2">
+        {show.alwaysShow && (
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[13px] text-content-primary">Permission Mode</div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.alwaysShowModel')}</div>
               <div className="text-[11px] text-content-tertiary mt-0.5">
-                How Claude handles permissions during sessions
+                {t('settings.claude.alwaysShowModelDescription')}
               </div>
             </div>
-            <SegmentedPicker
-              options={PERMISSION_MODE_CATALOG}
-              value={local.permissionMode}
-              onChange={(permissionMode) => patchSettings({ permissionMode })}
-            />
+            <Toggle checked={local.alwaysShowModelEffort} onChange={() => patchSettings((current) => ({ ...current, alwaysShowModelEffort: !current.alwaysShowModelEffort }))} />
           </div>
-          {(() => {
-            const selected = PERMISSION_MODE_CATALOG.find((m) => m.value === local.permissionMode);
-            return selected ? (
-              <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
-                <span className="text-content-secondary font-medium">{selected.label}</span> — {selected.description}
+        )}
+
+        {show.tokenUsage && (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.showTokenUsage')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.claude.showTokenUsageDescription')}
               </div>
-            ) : null;
-          })()}
-        </div>
+            </div>
+            <Toggle checked={local.showTokenUsage} onChange={() => patchSettings((current) => ({ ...current, showTokenUsage: !current.showTokenUsage }))} />
+          </div>
+        )}
+
+        {show.contextUsage && (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.showContextUsage')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.claude.showContextUsageDescription')}
+              </div>
+            </div>
+            <Toggle checked={local.showContextUsage} onChange={() => patchSettings((current) => ({ ...current, showContextUsage: !current.showContextUsage }))} />
+          </div>
+        )}
+
+        {show.modelInNewJob && (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.showModelInNewJob')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.claude.showModelInNewJobDescription')}
+              </div>
+            </div>
+            <Toggle checked={local.showModelEffortInNewJob} onChange={() => patchSettings((current) => ({ ...current, showModelEffortInNewJob: !current.showModelEffortInNewJob }))} />
+          </div>
+        )}
+
+        {show.permission && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[13px] text-content-primary">{t('settings.claude.permissionMode')}</div>
+                <div className="text-[11px] text-content-tertiary mt-0.5">
+                  {t('settings.claude.permissionModeDescription')}
+                </div>
+              </div>
+              <SegmentedPicker
+                options={permissionOptions}
+                value={local.permissionMode}
+                onChange={(permissionMode) => patchSettings({ permissionMode })}
+              />
+            </div>
+            {(() => {
+              const selected = permissionOptions.find((m) => m.value === local.permissionMode);
+              return selected ? (
+                <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
+                  <span className="text-content-secondary font-medium">{selected.label}</span> — {selected.description}
+                </div>
+              ) : null;
+            })()}
+          </div>
+        )}
+
+        {show.caveman && (
+          <div className="flex items-center justify-between opacity-50">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.claude.cavemanMode')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                Coming soon
+              </div>
+            </div>
+            <Toggle checked={false} onChange={() => {}} />
+          </div>
+        )}
       </div>
     </div>
   );

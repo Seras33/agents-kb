@@ -1,9 +1,11 @@
 import { useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useShortcut } from '../hooks/useShortcut';
 import { SearchIcon, XIcon } from './Icons';
 
 export function SearchInput() {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const searchQuery = useKanbanStore((s) => s.searchQuery);
   const setSearchQuery = useKanbanStore((s) => s.setSearchQuery);
@@ -31,7 +33,7 @@ export function SearchInput() {
         onKeyDown={(e) => {
           if (e.key === 'Escape') close();
         }}
-        placeholder={activeTab === 'issues' ? 'Search issues...' : 'Search jobs...'}
+        placeholder={activeTab === 'issues' ? t('kanban.searchIssues') : t('kanban.searchJobs')}
         className="bg-transparent text-xs text-content-primary placeholder:text-content-tertiary outline-none flex-1 min-w-0"
       />
       {searchQuery && (

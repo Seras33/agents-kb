@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CliHealthStatus } from '../types/index';
 
 interface SetupScreenProps {
@@ -185,6 +186,7 @@ function LoginTerminal({ onComplete }: { onComplete: () => void }) {
 /* ─── Setup Screen ─── */
 
 export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
+  const { t } = useTranslation();
   const [showLoginTerminal, setShowLoginTerminal] = useState(false);
   const notInstalled = !health.installed;
   const notAuthenticated = health.installed && !health.authenticated;
@@ -211,10 +213,10 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
 
           {/* Title */}
           <h1 className="text-xl font-semibold text-content-primary mb-2">
-            Set Up Claude Code
+            {t('setup.title')}
           </h1>
           <p className="text-sm text-content-secondary mb-8 leading-relaxed max-w-sm">
-            Agents-KB requires Claude Code CLI to manage your coding sessions.
+            {t('setup.description')}
           </p>
 
           {/* Status checklist */}
@@ -222,7 +224,7 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
             <div className="flex items-center gap-3 py-2">
               {loading ? <Spinner /> : health.installed ? <CheckCircle /> : <XCircle />}
               <span className={`text-sm ${health.installed ? 'text-content-secondary' : 'text-content-primary font-medium'}`}>
-                CLI installed
+                {t('setup.cliInstalled')}
               </span>
               {health.version && (
                 <span className="ml-auto text-xs text-content-tertiary font-mono">
@@ -234,7 +236,7 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
             <div className="flex items-center gap-3 py-2">
               {loading ? <Spinner /> : health.authenticated ? <CheckCircle /> : <XCircle />}
               <span className={`text-sm ${health.authenticated ? 'text-content-secondary' : 'text-content-primary font-medium'}`}>
-                Logged in
+                {t('setup.loggedIn')}
               </span>
             </div>
           </div>
@@ -242,9 +244,9 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
           {/* Install: link to official docs */}
           {notInstalled && (
             <div className="w-full rounded-lg border border-chrome-subtle bg-surface-secondary p-4 mb-6 text-left">
-              <p className="text-sm font-medium text-content-primary mb-2">Install Claude Code</p>
+              <p className="text-sm font-medium text-content-primary mb-2">{t('setup.installCli')}</p>
               <p className="text-xs text-content-secondary mb-3 leading-relaxed">
-                Follow the official documentation to install the Claude Code CLI on your system.
+                {t('setup.installDescription')}
               </p>
               <a
                 href={DOCS_URL}
@@ -256,7 +258,7 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
                   window.electronAPI.shellOpenExternal(DOCS_URL);
                 }}
               >
-                Claude Code Quickstart
+                {t('setup.quickstart')}
                 <ExternalLinkIcon />
               </a>
             </div>
@@ -269,7 +271,7 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
                 onClick={() => setShowLoginTerminal(true)}
                 className="w-full px-5 py-2.5 rounded-md bg-btn-primary text-content-inverted text-sm font-medium hover:bg-btn-primary-hover transition-colors"
               >
-                Log In to Claude Code
+                {t('setup.loginTitle')}
               </button>
             </div>
           )}
@@ -286,7 +288,7 @@ export function SetupScreen({ health, onRetry, loading }: SetupScreenProps) {
             disabled={loading}
             className="px-5 py-2 rounded-md border border-chrome text-sm font-medium text-content-secondary hover:text-content-primary hover:border-chrome-focus disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {loading ? 'Checking…' : 'Check Again'}
+            {loading ? t('setup.checking') : t('common.retry')}
           </button>
         </div>
       </div>

@@ -160,6 +160,7 @@ const api: ElectronAPI = {
   appGetPlatform: () => process.platform,
   appGetVersion: () => ipcRenderer.invoke('app:get-version'),
   appIsDemoMode: () => ipcRenderer.invoke('app:is-demo-mode'),
+  appGetLocale: () => ipcRenderer.invoke('app:get-locale'),
 
   // Release Notes
   releaseNotesCheck: () => ipcRenderer.invoke('release-notes:check'),

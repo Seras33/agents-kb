@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useJobOutput, useJobOutputAnalysis, useIterationOutputs } from '../hooks/useJobOutput';
 import type { OutputSection } from '../hooks/useJobOutput';
@@ -84,6 +85,7 @@ function PromptBubble({
   onRedo?: () => void;
   onEdit?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="group/prompt flex gap-2.5 justify-end">
       <div className="flex-1 min-w-0 flex flex-col items-end">
@@ -95,7 +97,7 @@ function PromptBubble({
             <button
               onClick={onEdit}
               className="p-1 rounded text-content-tertiary/40 hover:text-btn-primary hover:bg-btn-primary/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
-              title="Edit and re-send"
+              title={t('conversation.editAndResend')}
             >
               <EditIcon />
             </button>
@@ -105,7 +107,7 @@ function PromptBubble({
             <button
               onClick={onRevert}
               className="p-1 rounded text-content-tertiary/40 hover:text-semantic-error hover:bg-semantic-error-bg/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
-              title="Revert changes from this step"
+              title={t('conversation.revertChanges')}
             >
               <RevertIcon />
             </button>
@@ -115,7 +117,7 @@ function PromptBubble({
             <button
               onClick={onRedo}
               className="p-1 rounded text-content-tertiary/40 hover:text-semantic-success hover:bg-semantic-success-bg/10 opacity-0 group-hover/prompt:opacity-100 transition-all"
-              title="Redo this step"
+              title={t('conversation.redoStep')}
             >
               <RedoIcon />
             </button>
@@ -153,6 +155,7 @@ function EditPromptBubble({
   onSubmit: (text: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const [editText, setEditText] = useState(originalText);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -198,14 +201,14 @@ function EditPromptBubble({
               onClick={onCancel}
               className="px-2.5 py-1 text-[10px] font-medium text-content-tertiary hover:text-content-secondary rounded transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               onClick={() => { if (editText.trim()) onSubmit(editText.trim()); }}
               disabled={!editText.trim()}
               className="px-2.5 py-1 text-[10px] font-medium text-content-inverted bg-btn-primary hover:bg-btn-primary-hover rounded disabled:opacity-40 transition-colors"
             >
-              Send &amp; re-run
+              {t('conversation.sendAndRerun')}
             </button>
             <span className="text-[9px] text-content-tertiary/50">⌘↵</span>
           </div>
@@ -225,6 +228,7 @@ function EditPromptBubble({
 /* ─── Response Bubble ─── */
 
 function ResponseBubble({ text }: { text: string }) {
+  const { t } = useTranslation();
   if (!text) return null;
   return (
     <div className="group/resp flex gap-2.5">
@@ -233,7 +237,7 @@ function ResponseBubble({ text }: { text: string }) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 mb-1">
-          <span className="text-[10px] font-semibold text-content-tertiary">Agent</span>
+          <span className="text-[10px] font-semibold text-content-tertiary">{t('common.agent')}</span>
           <CopyButton text={text} className="opacity-0 group-hover/resp:opacity-100 transition-opacity" />
         </div>
         <div className="rounded-xl rounded-tl-sm bg-surface-tertiary/30 border border-chrome-subtle/25 px-3.5 py-2.5">
@@ -259,6 +263,7 @@ const IterationStreamingLog = memo(function IterationStreamingLog({
   iterationIndex: number;
   entries: import('../types/index').OutputEntry[];
 }) {
+  const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
   const syntheticKey = `${jobId}-iter-${iterationIndex}`;
   const { sections } = useJobOutputAnalysis(syntheticKey, entries);
@@ -275,7 +280,7 @@ const IterationStreamingLog = memo(function IterationStreamingLog({
           onClick={() => setShowAll(true)}
           className="w-full text-center text-[10px] text-content-tertiary hover:text-content-secondary py-1 mb-2 transition-colors"
         >
-          Show {hiddenCount} earlier section{hiddenCount !== 1 ? 's' : ''}
+          {t('conversation.showEarlierSections', { count: hiddenCount })}
         </button>
       )}
       <SectionList sections={visibleSections} />
@@ -286,6 +291,7 @@ const IterationStreamingLog = memo(function IterationStreamingLog({
 /* ─── Checkpoint Info (files changed, no action buttons) ─── */
 
 function CheckpointInfo({ stepSnapshot }: { stepSnapshot?: JobStepSnapshot }) {
+  const { t } = useTranslation();
   if (!stepSnapshot || stepSnapshot.files.length === 0) return null;
   const filesCount = stepSnapshot.files.length;
   const isReverted = !!stepSnapshot.rejectedAt;
@@ -299,7 +305,7 @@ function CheckpointInfo({ stepSnapshot }: { stepSnapshot?: JobStepSnapshot }) {
       <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
         <path d="M6 1v10M1 6h10" />
       </svg>
-      <span>{filesCount} file{filesCount !== 1 ? 's' : ''} changed</span>
+      <span>{t('common.filesChanged', { count: filesCount })}</span>
     </div>
   );
 }
@@ -347,6 +353,7 @@ function IterationSection({
   onEditSubmit: (text: string) => void;
   onEditCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const [logExpanded, setLogExpanded] = useState(false);
   const toolCount = useMemo(
     () => entries.filter(e => e.type === 'tool-use' && e.toolName && e.content === '').length,
@@ -364,7 +371,7 @@ function IterationSection({
         />
       ) : (
         <PromptBubble
-          label={iterationIndex === 0 ? 'You' : (title || `Follow-up #${iterationIndex}`)}
+          label={iterationIndex === 0 ? t('common.you') : (title || t('conversation.followUpNumber', { index: iterationIndex }))}
           timestamp={formatTimestamp(timestamp)}
           text={prompt}
           canRevert={canRevert}
@@ -386,7 +393,7 @@ function IterationSection({
           >
             <span className="text-[9px]">{logExpanded ? '\u25BC' : '\u25B6'}</span>
             <span>
-              {toolCount > 0 ? `${toolCount} tool call${toolCount !== 1 ? 's' : ''}` : 'Activity log'}
+              {toolCount > 0 ? t('conversation.toolCalls', { count: toolCount }) : t('conversation.activityLog')}
               {' \u00B7 '}{entries.length} entries
             </span>
           </button>
@@ -410,6 +417,7 @@ function IterationSection({
 /* ─── Main Component ─── */
 
 export function JobConversationView() {
+  const { t } = useTranslation();
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
   const setPromptHistoryJobId = useKanbanStore((s) => s.setPromptHistoryJobId);
   const jobs = useKanbanStore((s) => s.jobs);
@@ -438,24 +446,24 @@ export function JobConversationView() {
 
   const handleRevert = useCallback(async (stepOrder: number) => {
     if (!promptHistoryJobId) return;
-    const label = stepOrder === 0 ? 'original state' : `before follow-up #${stepOrder}`;
+    const label = stepOrder === 0 ? t('conversation.originalState') : t('conversation.beforeFollowUp', { index: stepOrder });
     const confirmed = window.confirm(
-      `Revert to "${label}"? This will undo file changes. You can redo them later.`,
+      t('conversation.revertConfirm', { label }),
     );
     if (!confirmed) return;
     setPendingAction({ stepOrder, type: 'revert' });
     try {
       const result = await api.jobsRestoreCheckpoint(promptHistoryJobId, stepOrder);
       if (!result.success) {
-        window.alert(result.error || 'Failed to restore checkpoint');
+        window.alert(result.error || t('conversation.failedRestore'));
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to restore checkpoint';
+      const message = err instanceof Error ? err.message : t('conversation.failedRestore');
       window.alert(message);
     } finally {
       setPendingAction(null);
     }
-  }, [api, promptHistoryJobId]);
+  }, [api, promptHistoryJobId, t]);
 
   const handleRedo = useCallback(async (stepOrder: number) => {
     if (!promptHistoryJobId) return;
@@ -463,15 +471,15 @@ export function JobConversationView() {
     try {
       const result = await api.jobsRedoCheckpoint(promptHistoryJobId, stepOrder);
       if (!result.success) {
-        window.alert(result.error || 'Failed to redo checkpoint');
+        window.alert(result.error || t('conversation.failedRedo'));
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to redo checkpoint';
+      const message = err instanceof Error ? err.message : t('conversation.failedRedo');
       window.alert(message);
     } finally {
       setPendingAction(null);
     }
-  }, [api, promptHistoryJobId]);
+  }, [api, promptHistoryJobId, t]);
 
   const handleEditSubmit = useCallback(async (stepOrder: number, newText: string) => {
     if (!promptHistoryJobId) return;
@@ -482,7 +490,7 @@ export function JobConversationView() {
     try {
       const revertResult = await api.jobsRestoreCheckpoint(promptHistoryJobId, stepOrder);
       if (!revertResult.success) {
-        window.alert(revertResult.error || 'Failed to revert before re-sending');
+        window.alert(revertResult.error || t('conversation.failedRevert'));
         setPendingAction(null);
         return;
       }
@@ -493,12 +501,12 @@ export function JobConversationView() {
       // Close the dialog since the job is now running again
       setPromptHistoryJobId(null);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to edit and re-send';
+      const message = err instanceof Error ? err.message : t('conversation.failedEditResend');
       window.alert(message);
     } finally {
       setPendingAction(null);
     }
-  }, [api, promptHistoryJobId, setPromptHistoryJobId]);
+  }, [api, promptHistoryJobId, setPromptHistoryJobId, t]);
 
   if (!job) return null;
 
@@ -533,10 +541,10 @@ export function JobConversationView() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-chrome-subtle/30">
           <div className="min-w-0 pr-6">
             <h2 className="text-[13px] font-semibold text-content-primary truncate">
-              {job.title || 'Conversation'}
+              {job.title || t('conversation.title')}
             </h2>
             <p className="text-[10px] text-content-tertiary mt-0.5">
-              {1 + followUps.filter(f => !f.rolledBack).length} {followUps.filter(f => !f.rolledBack).length === 0 ? 'turn' : 'turns'} &middot; {formatTimestamp(job.createdAt)}
+              {t('conversation.turns', { count: 1 + followUps.filter(f => !f.rolledBack).length })} &middot; {formatTimestamp(job.createdAt)}
             </p>
           </div>
           <button

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { GitPanelPhase } from './useGitPanel';
 
 interface GitPanelHeaderProps {
@@ -19,6 +20,7 @@ export function GitPanelHeader({
   isBusy,
   onClose,
 }: GitPanelHeaderProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between px-4 py-2.5 border-b border-chrome-subtle/50">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -69,7 +71,7 @@ export function GitPanelHeader({
               <circle cx="8" cy="8" r="6" />
               <path d="M5.5 8l2 2 3.5-3.5" />
             </svg>
-            <span className="text-xs font-medium text-content-primary">Committed</span>
+            <span className="text-xs font-medium text-content-primary">{t('gitPanel.committed')}</span>
           </div>
         ) : (
           <div className="flex items-center gap-1 shrink-0">

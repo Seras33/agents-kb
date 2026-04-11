@@ -3,6 +3,7 @@ import { query as sdkQuery, fetchSupportedModels, withProjectScopedClaudeCodeOpt
 import { v4 as uuidv4 } from 'uuid';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import {
   getProjects,
   updateProjects,
@@ -170,6 +171,63 @@ function resolveWorktreePath(project: Project, worktreeId?: string): string {
     if (wt) return wt.path;
   }
   return project.path;
+}
+
+// --- Caveman Skill Management ---
+
+const CAVEMAN_SKILL_DIR = path.join(os.homedir(), '.claude', 'skills', 'caveman');
+const CAVEMAN_SKILL_PATH = path.join(CAVEMAN_SKILL_DIR, 'SKILL.md');
+
+const CAVEMAN_SKILL_CONTENT = `---
+name: caveman
+description: >
+  Ultra-compressed communication mode. Cuts token usage ~75% by speaking like caveman
+  while keeping full technical accuracy.
+---
+
+Respond terse like smart caveman. All technical substance stay. Only fluff die.
+
+## Persistence
+
+ACTIVE EVERY RESPONSE. No revert after many turns. No filler drift. Still active if unsure. Off only: "stop caveman" / "normal mode".
+
+Default: **full**.
+
+## Rules
+
+Drop: articles (a/an/the), filler (just/really/basically/actually/simply), pleasantries (sure/certainly/of course/happy to), hedging. Fragments OK. Short synonyms (big not extensive, fix not "implement a solution for"). Technical terms exact. Code blocks unchanged. Errors quoted exact.
+
+Pattern: \`[thing] [action] [reason]. [next step].\`
+
+Not: "Sure! I'd be happy to help you with that. The issue you're experiencing is likely caused by..."
+Yes: "Bug in auth middleware. Token expiry check use \\\`<\\\` not \\\`<=\\\`. Fix:"
+
+## Auto-Clarity
+
+Drop caveman for: security warnings, irreversible action confirmations, multi-step sequences where fragment order risks misread, user asks to clarify or repeats question. Resume caveman after clear part done.
+
+## Boundaries
+
+Code/commits/PRs: write normal.
+`;
+
+function syncCavemanSkill(enabled: boolean): void {
+  try {
+    if (enabled) {
+      fs.mkdirSync(CAVEMAN_SKILL_DIR, { recursive: true });
+      fs.writeFileSync(CAVEMAN_SKILL_PATH, CAVEMAN_SKILL_CONTENT, 'utf-8');
+      console.log('[caveman] Skill installed at', CAVEMAN_SKILL_PATH);
+    } else {
+      if (fs.existsSync(CAVEMAN_SKILL_PATH)) {
+        fs.unlinkSync(CAVEMAN_SKILL_PATH);
+        // Remove directory if empty
+        try { fs.rmdirSync(CAVEMAN_SKILL_DIR); } catch { /* not empty or already gone */ }
+        console.log('[caveman] Skill uninstalled');
+      }
+    }
+  } catch (err) {
+    console.error('[caveman] Failed to sync skill:', err);
+  }
 }
 
 function getEffectiveSettings(): AppSettings {
@@ -1244,9 +1302,14 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   runAutoArchive(getWindow);
   setInterval(() => runAutoArchive(getWindow), 60 * 60 * 1000);
 
+  // Sync caveman skill on startup based on current settings
+  // TODO: re-enable when caveman mode is ready
+  // syncCavemanSkill(getSettings().cavemanMode);
+
   // App version — always available
   ipcMain.handle('app:get-version', () => app.getVersion());
   ipcMain.handle('app:is-demo-mode', () => isDemoMode());
+  ipcMain.handle('app:get-locale', () => app.getLocale());
 
   // Release notes — check if version changed and fetch from GitHub
   ipcMain.handle('release-notes:check', async () => {
@@ -2521,6 +2584,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         }
       }
     }
+    // TODO: re-enable when caveman mode is ready
+    // if (partial.cavemanMode !== undefined) {
+    //   syncCavemanSkill(partial.cavemanMode);
+    // }
     return getEffectiveSettings();
   });
 

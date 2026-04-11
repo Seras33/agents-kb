@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 import { useShortcut } from '../../hooks/useShortcut';
@@ -14,6 +15,7 @@ interface AddTerminalDialogProps {
 }
 
 export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, onClose }: AddTerminalDialogProps) {
+  const { t } = useTranslation();
   const projects = useKanbanStore((s) => s.projects);
   const terminalTabs = useKanbanStore((s) => s.terminalTabs);
   const addTerminalTab = useKanbanStore((s) => s.addTerminalTab);
@@ -98,12 +100,12 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
         className="relative w-80 p-6 rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl animate-[dialogIn_150ms_ease-out]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold mb-4">New Terminal</h2>
+        <h2 className="text-lg font-semibold mb-4">{t('terminal.newTerminal')}</h2>
 
         {/* Project selector */}
         <div className="mb-4">
           <label className="flex items-center justify-between text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-            Project
+            {t('terminal.project')}
             <Kbd shortcutId="focusProject" />
           </label>
           <ProjectSelect
@@ -118,7 +120,7 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
         {worktrees.length > 0 && (
           <div className="mb-4">
             <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-              Worktree
+              {t('terminal.worktree')}
             </label>
             <div className="relative">
               <select
@@ -126,7 +128,7 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
                 onChange={(e) => setWorktreeId(e.target.value)}
                 className="w-full appearance-none pl-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
               >
-                <option value="">Main directory</option>
+                <option value="">{t('terminal.mainDirectory')}</option>
                 {worktrees.map((wt) => (
                   <option key={wt.id} value={wt.id}>
                     {wt.label || wt.branch}
@@ -153,13 +155,13 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
         {/* Name input */}
         <div className="mb-4">
           <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-            Name
+            {t('terminal.name')}
           </label>
           <Input
             ref={nameInputRef}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Terminal name"
+            placeholder={t('terminal.terminalName')}
             autoFocus
           />
         </div>
@@ -171,14 +173,14 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
             onClick={onClose}
             className="px-4 py-2 text-sm rounded-lg border border-chrome hover:bg-surface-tertiary transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleSubmit}
             disabled={!projectId || !name.trim()}
             className="px-4 py-2 text-sm rounded-lg bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
           >
-            Create<Kbd shortcutId="submitForm" />
+            {t('common.create')}<Kbd shortcutId="submitForm" />
           </button>
         </div>
       </div>

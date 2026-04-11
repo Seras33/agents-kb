@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useCallback, memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useJobOutput, useJobOutputAnalysis } from '../hooks/useJobOutput';
 import { useElectronAPI } from '../hooks/useElectronAPI';
@@ -87,6 +88,7 @@ function draftImagesToAttachedImages(draft?: JobComposerDraft): ReturnType<typeo
 }
 
 export function JobDetailPanel() {
+  const { t } = useTranslation();
   const selectedJobId = useKanbanStore((s) => s.selectedJobId);
   const job = useKanbanStore((s) => s.jobs.find((j) => j.id === selectedJobId));
   const projectId = job?.projectId;
@@ -645,7 +647,7 @@ export function JobDetailPanel() {
               <button
                 onClick={() => { void handleOpenProject(); }}
                 className="group/open flex items-center gap-1.5 hover:text-content-secondary transition-colors rounded -ml-1 px-1 py-0.5"
-                title={`Open ${project.isGitRepo ? 'in editor' : 'folder'}${job.branch ? ` on ${job.branch}` : ''}`}
+                title={project.isGitRepo ? t('jobDetail.openInEditor') : t('jobDetail.openFolder')}
               >
                 <span
                   className="inline-block w-2 h-2 rounded-full shrink-0"
@@ -668,8 +670,8 @@ export function JobDetailPanel() {
             <button
               onClick={() => useKanbanStore.getState().setPromptHistoryJobId(job.id)}
               className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
-              aria-label="View prompt history"
-              title="View prompt history"
+              aria-label={t('jobDetail.viewPromptHistory')}
+              title={t('jobDetail.viewPromptHistory')}
             >
               <MessagesSquareIcon size={14} />
             </button>
@@ -679,8 +681,8 @@ export function JobDetailPanel() {
               <button
                 onClick={() => handleRejectJob(0)}
                 className="p-1.5 text-content-tertiary hover:text-semantic-warning transition-colors rounded"
-                aria-label="Roll back changes"
-                title="Roll back all changes"
+                aria-label={t('jobDetail.rollBackChanges')}
+                title={t('jobDetail.rollBackAllChanges')}
               >
                 <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                   <path d="M2 6h5M4.5 3.5L2 6l2.5 2.5M10 3v6" />
@@ -693,8 +695,8 @@ export function JobDetailPanel() {
               <button
                 onClick={handleToggleArchive}
                 className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
-                aria-label={job.archivedAt ? 'Unarchive job' : 'Archive job'}
-                title={job.archivedAt ? 'Unarchive job' : 'Archive job'}
+                aria-label={job.archivedAt ? t('jobDetail.unarchiveJob') : t('jobDetail.archiveJob')}
+                title={job.archivedAt ? t('jobDetail.unarchiveJob') : t('jobDetail.archiveJob')}
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="1" y="1" width="14" height="4" rx="1" />
@@ -710,8 +712,8 @@ export function JobDetailPanel() {
                 <button
                   onClick={() => setConfirmDelete(true)}
                   className="p-1.5 text-content-tertiary hover:text-semantic-error transition-colors rounded"
-                  aria-label="Delete job"
-                  title="Delete job"
+                  aria-label={t('jobDetail.deleteJob')}
+                  title={t('jobDetail.deleteJob')}
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -722,7 +724,7 @@ export function JobDetailPanel() {
                     <div className="fixed inset-0 z-40" onClick={() => !deleteLoading && setConfirmDelete(false)} />
                     <div className="absolute right-0 top-full mt-1 z-50 bg-surface-elevated border border-chrome rounded-lg shadow-lg p-3 w-[200px]">
                       <p className="text-xs text-content-secondary mb-2">
-                        Delete this job permanently?
+                        {t('jobDetail.deleteConfirm')}
                       </p>
                       <div className="flex gap-2">
                         <button
@@ -730,14 +732,14 @@ export function JobDetailPanel() {
                           disabled={deleteLoading}
                           className="flex-1 px-2 py-1.5 text-xs rounded border border-chrome text-content-secondary hover:bg-surface-tertiary disabled:opacity-50 transition-colors"
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                         <button
                           onClick={() => handleDelete()}
                           disabled={deleteLoading}
                           className="flex-1 px-2 py-1.5 text-xs rounded bg-semantic-error text-white hover:bg-semantic-error/80 disabled:opacity-50 transition-colors"
                         >
-                          {deleteLoading ? 'Deleting...' : 'Delete'}
+                          {deleteLoading ? t('jobDetail.deleting') : t('common.delete')}
                         </button>
                       </div>
                     </div>
@@ -751,8 +753,8 @@ export function JobDetailPanel() {
               type="button"
               onClick={() => setJobPanelExpanded(!jobPanelExpanded)}
               className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded"
-              aria-label={jobPanelExpanded ? 'Collapse panel' : 'Expand panel'}
-              title={jobPanelExpanded ? 'Collapse panel' : 'Expand panel'}
+              aria-label={jobPanelExpanded ? t('jobDetail.collapsePanel') : t('jobDetail.expandPanel')}
+              title={jobPanelExpanded ? t('jobDetail.collapsePanel') : t('jobDetail.expandPanel')}
             >
               {jobPanelExpanded ? (
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -776,8 +778,8 @@ export function JobDetailPanel() {
               type="button"
               onClick={() => selectJob(null)}
               className="p-1.5 text-content-tertiary hover:text-content-secondary transition-colors rounded inline-flex items-center gap-1"
-              aria-label="Close panel"
-              title="Close panel"
+              aria-label={t('jobDetail.closePanel')}
+              title={t('jobDetail.closePanel')}
             >
               <XIcon size={14} />
               {settings.showShortcutHints && (
@@ -808,16 +810,16 @@ export function JobDetailPanel() {
           <div className="flex items-center gap-0 px-3 pt-1.5 border-b border-chrome-subtle/40">
             {hasSummary && (
               <TabButton active={doneTab === 'summary'} onClick={() => setDoneTab('summary')}>
-                Summary
+                {t('jobDetail.summary')}
               </TabButton>
             )}
             {hasDiff && (
               <TabButton active={doneTab === 'diff'} onClick={() => setDoneTab('diff')}>
-                Diff
+                {t('jobDetail.diff')}
               </TabButton>
             )}
             <TabButton active={doneTab === 'log'} onClick={() => setDoneTab('log')}>
-              Log
+              {t('jobDetail.log')}
             </TabButton>
             {doneTab === 'summary' && hasSummary && (
               <CopyButton text={job.summaryText!} className="ml-auto" />
@@ -863,10 +865,10 @@ export function JobDetailPanel() {
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="flex items-center gap-0 px-3 pt-1.5 border-b border-chrome-subtle/40">
             <TabButton active={planTab === 'plan'} onClick={() => setPlanTab('plan')}>
-              Plan
+              {t('jobDetail.plan')}
             </TabButton>
             <TabButton active={planTab === 'log'} onClick={() => setPlanTab('log')}>
-              Log
+              {t('jobDetail.log')}
             </TabButton>
             {planTab === 'plan' && job.planText && (
               <CopyButton text={job.planText} className="ml-auto" />
@@ -879,7 +881,7 @@ export function JobDetailPanel() {
                 <PlanView content={job.planText} />
               ) : (
                 <div className="text-sm text-content-tertiary italic">
-                  No plan text was captured. Request changes to regenerate it.
+                  {t('jobDetail.noPlanText')}
                 </div>
               )}
             </div>
@@ -904,11 +906,11 @@ export function JobDetailPanel() {
           <button
             onClick={handleCancel}
             className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-semantic-error/30 text-semantic-error hover:bg-semantic-error-bg/10 transition-colors"
-            aria-label="Stop job"
-            title="Stop job"
+            aria-label={t('jobDetail.stopJob')}
+            title={t('jobDetail.stopJob')}
           >
             <StopIcon size={14} />
-            Stop
+            {t('jobDetail.stopJob')}
           </button>
         </div>
       )}
@@ -1013,6 +1015,7 @@ const ActionArea = memo(function ActionArea({
   steerImages, planImages, followUpImages, retryImages,
   onRespond, onFollowUp, onSteer, onAcceptPlan, onEditPlan, onRetry,
 }: ActionAreaProps) {
+  const { t } = useTranslation();
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
 
@@ -1053,7 +1056,7 @@ const ActionArea = memo(function ActionArea({
     return (
       <div className="shrink-0 px-3 py-2 border-t border-chrome-subtle/70">
         <div className="text-xs text-semantic-error bg-semantic-error-bg/20 rounded-md px-3 py-2 text-center">
-          Changes rolled back
+          {t('jobDetail.changesRolledBack')}
         </div>
       </div>
     );
@@ -1071,7 +1074,7 @@ const ActionArea = memo(function ActionArea({
             onDrop={steerImages.handleDrop}
             onDragOver={steerImages.handleDragOver}
             projectId={job.projectId}
-            placeholder="Steer: redirect the current task..."
+            placeholder={t('jobDetail.steerPlaceholder')}
             rows={3}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
@@ -1082,7 +1085,7 @@ const ActionArea = memo(function ActionArea({
               disabled={!steerText.trim()}
               className="ml-auto shrink-0 flex items-center justify-center gap-1.5 px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
             >
-              Steer
+              {t('jobDetail.steer')}
             </button>
           </div>
         </div>
@@ -1101,7 +1104,7 @@ const ActionArea = memo(function ActionArea({
             onDrop={planImages.handleDrop}
             onDragOver={planImages.handleDragOver}
             projectId={job.projectId}
-            placeholder="Revision notes — scope, ordering, risks, missing work..."
+            placeholder={t('jobDetail.revisionNotes')}
             rows={3}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
@@ -1110,7 +1113,7 @@ const ActionArea = memo(function ActionArea({
             <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-2.5 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                  Model
+                  {t('jobDetail.model')}
                 </label>
                 <SegmentedPicker
                   options={availableModels}
@@ -1120,7 +1123,7 @@ const ActionArea = memo(function ActionArea({
               </div>
               <div className="flex items-center justify-between gap-3">
                 <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                  Thinking
+                  {t('jobDetail.thinking')}
                 </label>
                 <SegmentedPicker
                   options={thinkingModeOptions}
@@ -1150,7 +1153,7 @@ const ActionArea = memo(function ActionArea({
               className="ml-auto shrink-0 flex items-center justify-center gap-1.5 px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
             >
               {planAction && <Spinner className="text-content-inverted" />}
-              {planAction === 'edit' ? 'Revising...' : planAction === 'accept' ? 'Starting...' : planFeedbackText.trim() ? 'Request Edit' : 'Start Development'}
+              {planAction === 'edit' ? t('jobDetail.revising') : planAction === 'accept' ? t('jobDetail.starting') : planFeedbackText.trim() ? t('jobDetail.requestEdit') : t('jobDetail.startDevelopment')}
               <Kbd shortcutId="submitForm" />
             </button>
           </div>
@@ -1205,7 +1208,7 @@ const ActionArea = memo(function ActionArea({
                           </span>
                         </div>
                         <span className="text-[10px] text-content-tertiary opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                          Edit
+                          {t('common.edit')}
                         </span>
                       </div>
                     </button>
@@ -1216,7 +1219,7 @@ const ActionArea = memo(function ActionArea({
               {/* Step indicator */}
               <div className="flex items-center justify-between">
                 <div className="text-[10px] text-content-tertiary font-medium">
-                  {step + 1} / {total}
+                  {t('jobDetail.stepOf', { step: step + 1, total })}
                 </div>
                 {/* Step dots */}
                 <div className="flex gap-1">
@@ -1259,7 +1262,7 @@ const ActionArea = memo(function ActionArea({
                     onClick={() => setCurrentQuestionStep((s) => s - 1)}
                     className="px-4 py-1.5 text-sm rounded-lg border border-chrome text-content-secondary hover:bg-surface-tertiary transition-colors"
                   >
-                    Back
+                    {t('common.back')}
                   </button>
                 )}
                 {isLastStep ? (
@@ -1268,7 +1271,7 @@ const ActionArea = memo(function ActionArea({
                     disabled={!isCurrentAnswered}
                     className="ml-auto px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
                   >
-                    Send
+                    {t('common.send')}
                   </button>
                 ) : (
                   <button
@@ -1276,7 +1279,7 @@ const ActionArea = memo(function ActionArea({
                     disabled={!isCurrentAnswered}
                     className="ml-auto px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
                   >
-                    Next
+                    {t('common.next')}
                   </button>
                 )}
               </div>
@@ -1358,7 +1361,7 @@ const ActionArea = memo(function ActionArea({
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && onRespond()}
                 projectId={job.projectId}
-                placeholder={pq.multiSelect ? 'Select options above...' : 'Type your response...'}
+                placeholder={pq.multiSelect ? t('jobDetail.selectOptionsPlaceholder') : t('jobDetail.typeResponsePlaceholder')}
                 readOnly={!!pq.multiSelect && selectedOptions.size > 0}
                 className="w-full px-3 py-1.5 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
               />
@@ -1369,7 +1372,7 @@ const ActionArea = memo(function ActionArea({
                   : !responseText.trim()}
                 className="px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
               >
-                Send
+                {t('common.send')}
               </button>
             </div>
           </div>
@@ -1386,7 +1389,7 @@ const ActionArea = memo(function ActionArea({
             onDrop={followUpImages.handleDrop}
             onDragOver={followUpImages.handleDragOver}
             projectId={job.projectId}
-            placeholder="Follow up: e.g. 'also add tests'..."
+            placeholder={t('jobDetail.followUpPlaceholder')}
             rows={3}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
@@ -1397,7 +1400,7 @@ const ActionArea = memo(function ActionArea({
               disabled={!followUpText.trim()}
               className="ml-auto shrink-0 flex items-center justify-center gap-1.5 px-4 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
             >
-              Follow Up<Kbd shortcutId="submitForm" />
+              {t('jobDetail.followUp')}<Kbd shortcutId="submitForm" />
             </button>
           </div>
         </div>
@@ -1419,8 +1422,8 @@ const ActionArea = memo(function ActionArea({
               onDragOver={retryImages.handleDragOver}
               projectId={job.projectId}
               placeholder={isCancelled
-                ? "Add a message or leave empty to resume..."
-                : "Add a message or leave empty to retry..."
+                ? t('jobDetail.addMessageResume')
+                : t('jobDetail.addMessageRetry')
               }
               rows={2}
               className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
@@ -1431,7 +1434,7 @@ const ActionArea = memo(function ActionArea({
                 onClick={submitRetry}
                 className="ml-auto shrink-0 flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-btn-primary text-content-inverted text-sm font-medium hover:bg-btn-primary-hover transition-colors"
               >
-                {retryText.trim() ? 'Send' : isCancelled ? 'Resume' : 'Retry'}<Kbd shortcutId="submitForm" />
+                {retryText.trim() ? t('common.send') : isCancelled ? t('jobDetail.resume') : t('common.retry')}<Kbd shortcutId="submitForm" />
               </button>
             </div>
           </div>
@@ -1563,6 +1566,7 @@ function formatTokenCount(n: number): string {
 /* ─── Context Usage Bar ─── */
 
 const ContextUsageBar = memo(function ContextUsageBar({ job, settings }: { job: Job; settings: AppSettings }) {
+  const { t } = useTranslation();
   const ctx = job.contextUsage;
   if (!ctx || !settings.showContextUsage) return null;
 
@@ -1577,7 +1581,7 @@ const ContextUsageBar = memo(function ContextUsageBar({ job, settings }: { job: 
   return (
     <div className="shrink-0 px-3 py-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-[9px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">ctx</span>
+        <span className="text-[9px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">{t('jobDetail.ctx')}</span>
         <div className="flex-1 h-1 rounded-full bg-chrome-subtle/60 overflow-hidden">
           <div
             className={`h-full rounded-full ${barColor} transition-all duration-500 ease-out`}
@@ -1598,6 +1602,7 @@ const ContextUsageBar = memo(function ContextUsageBar({ job, settings }: { job: 
 /* ─── Phase Durations ─── */
 
 const DetailPhaseDurations = memo(function DetailPhaseDurations({ job, settings }: { job: Job; settings: AppSettings }) {
+  const { t } = useTranslation();
   const isActive = job.status === 'running' || job.status === 'waiting-input';
   const now = useNow(isActive ? 1000 : 0);
 
@@ -1676,14 +1681,14 @@ const DetailPhaseDurations = memo(function DetailPhaseDurations({ job, settings 
       {showBadges && (modelLabel || showThinking) && (
         <div className="flex items-center gap-2.5 min-w-0">
           {modelLabel && (
-            <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider truncate" title={`Model: ${modelLabel}`}>
+            <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider truncate" title={t('jobDetail.modelLabel', { model: modelLabel })}>
               {modelLabel}
             </span>
           )}
           {showThinking && thinkingDisplay.effortLabel && (
             <span
               className="flex items-center gap-1.5 text-content-tertiary min-w-0"
-              title={`Thinking: ${thinkingDisplay.modeLabel}${thinkingDisplay.effortLabel ? ` · ${thinkingDisplay.effortLabel}` : ''}`}
+              title={t('jobDetail.thinkingLabel', { mode: `${thinkingDisplay.modeLabel}${thinkingDisplay.effortLabel ? ` · ${thinkingDisplay.effortLabel}` : ''}` })}
             >
               <BrainIcon size={11} className="shrink-0 opacity-60" />
               <span className="text-[10px] font-medium uppercase tracking-wider truncate">
@@ -1842,6 +1847,7 @@ interface EditedFile {
 }
 
 const EditedFilesList = memo(function EditedFilesList({ files, projectId }: { files: EditedFile[]; projectId: string }) {
+  const { t } = useTranslation();
   if (files.length === 0) return null;
 
   const handleFileClick = (filePath: string) => {
@@ -1853,7 +1859,7 @@ const EditedFilesList = memo(function EditedFilesList({ files, projectId }: { fi
   return (
     <div className="mt-3">
       <div className="text-[10px] font-semibold text-content-tertiary uppercase tracking-wider mb-1.5">
-        {files.length} file{files.length !== 1 ? 's' : ''} touched
+        {t('common.filesChanged', { count: files.length })}
       </div>
       <div className="space-y-px">
         {files.map((file) => {

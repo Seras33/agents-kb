@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import appIconUrl from '../../../assets/icon.png';
 
 export function SplashScreen() {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full items-center justify-center bg-surface-primary">
       {/* Drag region for window controls */}
@@ -15,7 +17,7 @@ export function SplashScreen() {
           <div className="absolute inset-0 rounded-3xl bg-content-tertiary/10 blur-2xl scale-125 animate-[splashPulse_2s_ease-in-out_infinite]" />
           <img
             src={appIconUrl}
-            alt="Agents-KB"
+            alt={t('splash.title')}
             className="relative w-20 h-20 rounded-[18px] shadow-lg"
             draggable={false}
           />

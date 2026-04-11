@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { XIcon } from './Icons';
 import { CopyButton } from './CopyButton';
@@ -19,6 +20,7 @@ function formatTimestamp(iso: string): string {
 }
 
 export function PromptHistoryDialog() {
+  const { t } = useTranslation();
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
   const setPromptHistoryJobId = useKanbanStore((s) => s.setPromptHistoryJobId);
   const jobs = useKanbanStore((s) => s.jobs);
@@ -54,10 +56,10 @@ export function PromptHistoryDialog() {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-chrome-subtle/30">
           <div className="min-w-0 pr-6">
             <h2 className="text-[13px] font-semibold text-content-primary truncate">
-              {job.title || 'Conversation'}
+              {job.title || t('promptHistory.conversation')}
             </h2>
             <p className="text-[10px] text-content-tertiary mt-0.5">
-              {1 + followUps.length} {followUps.length === 0 ? 'turn' : 'turns'} &middot; {formatTimestamp(job.createdAt)}
+              {t('promptHistory.turns', { count: 1 + followUps.length })} &middot; {formatTimestamp(job.createdAt)}
             </p>
           </div>
           <button
@@ -71,14 +73,14 @@ export function PromptHistoryDialog() {
         {/* Chat thread */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {/* Original */}
-          <PromptBubble label="You" timestamp={formatTimestamp(job.createdAt)} text={job.prompt} />
+          <PromptBubble label={t('common.you')} timestamp={formatTimestamp(job.createdAt)} text={job.prompt} />
           {originalResponse && <ResponseSection text={originalResponse} />}
 
           {/* Follow-ups */}
           {followUps.map((f, i) => (
             <div key={i} className="space-y-4 pt-3 border-t border-chrome-subtle/15">
               <PromptBubble
-                label={f.title || `Follow-up #${i + 1}`}
+                label={f.title || t('promptHistory.followUpNumber', { index: i + 1 })}
                 timestamp={formatTimestamp(f.timestamp)}
                 text={f.prompt}
               />

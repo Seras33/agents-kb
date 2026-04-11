@@ -1,6 +1,6 @@
 {
   "name": "agents-kb",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "description": "The Kanban board for terminal-based agents",
   "main": "out/main/main.js",
   "scripts": {
@@ -37,9 +37,11 @@
     "@xterm/xterm": "^6.0.0",
     "electron-store": "^11.0.2",
     "electron-updater": "^6.8.3",
+    "i18next": "^26.0.4",
     "node-pty": "^1.2.0-beta.12",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
+    "react-i18next": "^17.0.2",
     "uuid": "^13.0.0",
     "zustand": "^5.0.12"
   },

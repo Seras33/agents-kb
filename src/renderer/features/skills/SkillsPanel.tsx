@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 import { LightbulbIcon, SearchIcon, XIcon } from '../../components/Icons';
@@ -6,6 +7,7 @@ import type { Skill } from '../../types/index';
 import { useSkillsCatalog } from './useSkillsCatalog';
 
 export function SkillsPanel({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const { skills, loading } = useSkillsCatalog(selectedProjectId ?? undefined);
   const [search, setSearch] = useState('');
@@ -56,7 +58,7 @@ export function SkillsPanel({ onClose }: { onClose: () => void }) {
             </div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-content-primary">
-                Skills
+                {t('skills.title')}
               </h2>
               {!loading && skills.length > 0 && (
                 <span className="text-[10px] font-medium tabular-nums text-content-tertiary bg-surface-tertiary/50 rounded-full px-1.5 py-0.5 leading-none">
@@ -68,7 +70,7 @@ export function SkillsPanel({ onClose }: { onClose: () => void }) {
           <button
             onClick={onClose}
             className="p-1 rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/70 transition-colors"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <XIcon size={12} />
           </button>
@@ -89,7 +91,7 @@ export function SkillsPanel({ onClose }: { onClose: () => void }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search skills…"
+                placeholder={t('skills.searchPlaceholder')}
                 spellCheck={false}
                 className="w-full h-8 pl-[30px] pr-3 rounded-lg text-xs bg-surface-tertiary/40 border border-chrome-subtle/50 text-content-primary placeholder:text-content-tertiary/60 focus:outline-none focus:border-focus-ring/40 focus:bg-surface-tertiary/60 transition-colors"
               />
@@ -118,37 +120,26 @@ export function SkillsPanel({ onClose }: { onClose: () => void }) {
                 <LightbulbIcon size={18} className="text-content-tertiary" />
               </div>
               <p className="text-xs font-medium text-content-secondary">
-                No skills installed
+                {t('skills.noSkills')}
               </p>
               <p className="text-[11px] text-content-tertiary mt-1.5 leading-relaxed max-w-[280px] mx-auto">
-                Add skill folders to{' '}
-                <span className="font-mono text-content-secondary">
-                  ~/.claude/skills/
-                </span>{' '}
-                or{' '}
-                <span className="font-mono text-content-secondary">
-                  .claude/skills/
-                </span>{' '}
-                in your project.
+                {t('skills.addSkillHelp')}
               </p>
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-xs text-content-tertiary">
-                No skills matching{' '}
-                <span className="font-mono text-content-secondary">
-                  &ldquo;{search}&rdquo;
-                </span>
+                {t('skills.noMatch', { search })}
               </p>
             </div>
           ) : (
             <div className="space-y-5">
               {projectSkills.length > 0 && (
-                <SkillSection label="Project" skills={projectSkills} startIndex={0} />
+                <SkillSection label={t('skills.project')} skills={projectSkills} startIndex={0} />
               )}
               {globalSkills.length > 0 && (
                 <SkillSection
-                  label="Global"
+                  label={t('skills.global')}
                   skills={globalSkills}
                   startIndex={projectSkills.length}
                 />

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { useShortcut } from '../hooks/useShortcut';
@@ -13,6 +14,7 @@ import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsFor
 import type { ModelChoice, EffortLevel, ThinkingMode } from '../types/index';
 
 export function NewJobDialog() {
+  const { t } = useTranslation();
   const projects = useKanbanStore((s) => s.projects);
   const addJob = useKanbanStore((s) => s.addJob);
   const setShowNewJobDialog = useKanbanStore((s) => s.setShowNewJobDialog);
@@ -20,10 +22,12 @@ export function NewJobDialog() {
   const storeWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
+  const newJobInitialPrompt = useKanbanStore((s) => s.newJobInitialPrompt);
+  const newJobIssueInfo = useKanbanStore((s) => s.newJobIssueInfo);
   const api = useElectronAPI();
 
   const [selectedProjectId, setSelectedProjectId] = useState(filteredProjectId || projects[0]?.id || '');
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(newJobInitialPrompt || '');
   const [submitting, setSubmitting] = useState(false);
   const [skipPlanning, setSkipPlanning] = useState(true);
   const imageAttachment = useImageAttachment();
@@ -61,17 +65,28 @@ export function NewJobDialog() {
   const CREATE_BRANCH_VALUE = '__create_new__';
   const CREATE_WORKTREE_VALUE = '__create_worktree__';
 
+  /** Derive a git branch name from a GitHub issue number + title */
+  const issueToBranchName = (num: number, title: string): string => {
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 50)
+      .replace(/-+$/, '');
+    return `${num}-${slug}`;
+  };
+
   const newBranchInputRef = useRef<HTMLInputElement>(null);
 
   const validateBranchName = (name: string): string | null => {
-    if (!name.trim()) return 'Branch name is required';
-    if (/\s/.test(name)) return 'Cannot contain spaces';
-    if (name.startsWith('-')) return 'Cannot start with a dash';
-    if (name.includes('..')) return 'Cannot contain ".."';
-    if (/[~^:\\]/.test(name)) return 'Contains invalid characters';
-    if (name.endsWith('.lock')) return 'Cannot end with ".lock"';
-    if (/[./]$/.test(name)) return 'Cannot end with "." or "/"';
-    if (branches.includes(name)) return 'Branch already exists';
+    if (!name.trim()) return t('newJob.branchRequired');
+    if (/\s/.test(name)) return t('newJob.branchNoSpaces');
+    if (name.startsWith('-')) return t('newJob.branchNoDash');
+    if (name.includes('..')) return t('newJob.branchNoDots');
+    if (/[~^:\\]/.test(name)) return t('newJob.branchInvalidChars');
+    if (name.endsWith('.lock')) return t('newJob.branchNoLock');
+    if (/[./]$/.test(name)) return t('newJob.branchNoTrailing');
+    if (branches.includes(name)) return t('newJob.branchExists');
     return null;
   };
 
@@ -131,6 +146,20 @@ export function NewJobDialog() {
     return () => { cancelled = true; };
   }, [selectedProjectId, api, projects, storeWorktreeId]);
 
+  // Auto-propose worktree creation when opening from an issue
+  const issueAutoApplied = useRef(false);
+  useEffect(() => {
+    if (!newJobIssueInfo || issueAutoApplied.current || branches.length === 0) return;
+    issueAutoApplied.current = true;
+    const suggestedBranch = issueToBranchName(newJobIssueInfo.number, newJobIssueInfo.title);
+    setIsCreatingWorktree(true);
+    setIsCreatingBranch(false);
+    setWorktreeFromExisting(false);
+    setNewBranchName(suggestedBranch);
+    setSelectedWorktreeId(undefined);
+    setBranchError('');
+  }, [newJobIssueInfo, branches]);
+
   useShortcut('togglePlan', togglePlan, { ref: dialogRef });
 
   const handleSubmit = async () => {
@@ -144,14 +173,14 @@ export function NewJobDialog() {
 
       if (isCreatingWorktree && worktreeFromExisting) {
         if (!worktreeExistingBranch) {
-          setBranchError('Select a branch');
+          setBranchError(t('newJob.selectBranch'));
           setSubmitting(false);
           return;
         }
       }
       if (isCreatingWorktree && !worktreeFromExisting) {
         if (!newBranchName.trim()) {
-          setBranchError('Branch name is required');
+          setBranchError(t('newJob.branchRequired'));
           setSubmitting(false);
           return;
         }
@@ -265,12 +294,12 @@ export function NewJobDialog() {
 
       {/* Dialog */}
       <div ref={dialogRef} className="relative bg-surface-elevated rounded-xl shadow-2xl border border-chrome/50 w-full max-w-lg mx-4 p-6">
-        <h2 className="text-lg font-semibold mb-4">New Job</h2>
+        <h2 className="text-lg font-semibold mb-4">{t('newJob.title')}</h2>
 
         {/* Project selector */}
         <div className="mb-4">
           <label className="flex items-center justify-between text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-            Project
+            {t('newJob.project')}
             {!filteredProjectId && <Kbd shortcutId="focusProject" />}
           </label>
           {filteredProjectId ? (() => {
@@ -306,7 +335,7 @@ export function NewJobDialog() {
                   <circle cx="12" cy="5" r="2" />
                   <path d="M12 7c0 3-2 4-6 6" />
                 </svg>
-                {isCreatingWorktree ? 'New Worktree' : isCreatingBranch ? 'New Branch' : 'Branch'}
+                {isCreatingWorktree ? t('newJob.newWorktree') : isCreatingBranch ? t('newJob.newBranch') : t('newJob.branch')}
                 <span className="ml-auto"><Kbd shortcutId="focusBranch" /></span>
               </label>
 
@@ -365,8 +394,8 @@ export function NewJobDialog() {
                       </option>
                     );
                   })}
-                  <option value={CREATE_BRANCH_VALUE}>+ Create new branch...</option>
-                  <option value={CREATE_WORKTREE_VALUE}>+ Create worktree...</option>
+                  <option value={CREATE_BRANCH_VALUE}>+ {t('newJob.createNewBranch')}...</option>
+                  <option value={CREATE_WORKTREE_VALUE}>+ {t('newJob.createWorktree')}...</option>
                 </select>
                 <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 6l4 4 4-4" />
@@ -384,14 +413,14 @@ export function NewJobDialog() {
                       setNewBranchName(e.target.value);
                       if (branchError) setBranchError('');
                     }}
-                    placeholder="feature/my-branch"
+                    placeholder={t('newJob.branchPlaceholder')}
                     error={!!branchError}
                   />
                   {branchError && (
                     <p className="text-[11px] text-semantic-error">{branchError}</p>
                   )}
                   <div>
-                    <span className="text-[11px] text-content-tertiary mb-1 block">Based on</span>
+                    <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
                     <div className="relative">
                       <select
                         value={selectedBranch}
@@ -437,7 +466,7 @@ export function NewJobDialog() {
                           : 'text-content-tertiary hover:text-content-secondary'
                       }`}
                     >
-                      Existing branch
+                      {t('newJob.existingBranch')}
                     </button>
                     <button
                       type="button"
@@ -453,7 +482,7 @@ export function NewJobDialog() {
                           : 'text-content-tertiary hover:text-content-secondary'
                       }`}
                     >
-                      New branch
+                      {t('newJob.newBranch')}
                     </button>
                   </div>
 
@@ -470,9 +499,9 @@ export function NewJobDialog() {
                           disabled={loadingRemoteBranches}
                           className="w-full appearance-none px-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
                         >
-                          <option value="" disabled>Select a branch...</option>
+                          <option value="" disabled>{t('newJob.selectBranchPlaceholder')}...</option>
                           {branches.filter((b) => !worktreeBranches[b] && b !== currentBranch).length > 0 && (
-                            <optgroup label="Local branches">
+                            <optgroup label={t('newJob.localBranches')}>
                               {branches
                                 .filter((b) => !worktreeBranches[b] && b !== currentBranch)
                                 .map((b) => (
@@ -481,7 +510,7 @@ export function NewJobDialog() {
                             </optgroup>
                           )}
                           {remoteBranches.length > 0 && (
-                            <optgroup label="Remote branches">
+                            <optgroup label={t('newJob.remoteBranches')}>
                               {remoteBranches.map((b) => (
                                 <option key={`remote-${b}`} value={`remote:${b}`}>
                                   origin/{b}
@@ -495,7 +524,7 @@ export function NewJobDialog() {
                         </svg>
                       </div>
                       {loadingRemoteBranches && (
-                        <p className="text-[11px] text-content-tertiary">Loading remote branches...</p>
+                        <p className="text-[11px] text-content-tertiary">{t('newJob.loadingRemote')}</p>
                       )}
                     </>
                   ) : (
@@ -509,11 +538,11 @@ export function NewJobDialog() {
                           setNewBranchName(e.target.value);
                           if (branchError) setBranchError('');
                         }}
-                        placeholder="feature/my-branch"
+                        placeholder={t('newJob.branchPlaceholder')}
                         error={!!branchError}
                       />
                       <div>
-                        <span className="text-[11px] text-content-tertiary mb-1 block">Based on</span>
+                        <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
                         <div className="relative">
                           <select
                             value={selectedBranch}
@@ -552,7 +581,7 @@ export function NewJobDialog() {
         {/* Prompt */}
         <div className="mb-4">
           <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-            Prompt
+            {t('newJob.prompt')}
           </label>
           <MentionTextarea
             value={prompt}
@@ -561,7 +590,7 @@ export function NewJobDialog() {
             onDrop={imageAttachment.handleDrop}
             onDragOver={imageAttachment.handleDragOver}
             projectId={selectedProjectId}
-            placeholder="Describe what you want Claude to do... Use @ to reference files"
+            placeholder={t('newJob.promptPlaceholder')}
             rows={6}
             className="w-full px-3 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40 resize-none"
             autoFocus
@@ -593,7 +622,7 @@ export function NewJobDialog() {
                 />
               </div>
               <span className="text-xs text-content-secondary group-hover:text-content-primary transition-colors">
-                Plan
+                {t('newJob.plan')}
               </span>
             </button>
             <Kbd shortcutId="togglePlan" />
@@ -604,7 +633,7 @@ export function NewJobDialog() {
         {settings.showModelEffortInNewJob && <div className="mb-6 space-y-3">
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider">
-              Model
+              {t('newJob.model')}
             </label>
             <SegmentedPicker
               options={availableModels}
@@ -615,7 +644,7 @@ export function NewJobDialog() {
           <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
-                Thinking
+                {t('newJob.thinking')}
               </label>
               <SegmentedPicker
                 options={thinkingModeOptions}
@@ -626,7 +655,7 @@ export function NewJobDialog() {
             {effortOptions.length > 0 ? (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[11px] text-content-tertiary">
-                  Effort
+                  {t('newJob.effort')}
                 </span>
                 <SegmentedPicker
                   options={effortOptions}
@@ -637,8 +666,8 @@ export function NewJobDialog() {
             ) : (
               <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
                 {selectedThinkingMode === 'disabled'
-                  ? 'Effort is unavailable while thinking is disabled.'
-                  : 'This model does not expose effort levels in the SDK.'}
+                  ? t('settings.claude.effortDisabledThinking')
+                  : t('settings.claude.effortNoSdk')}
               </div>
             )}
           </div>
@@ -657,14 +686,14 @@ export function NewJobDialog() {
             onClick={() => setShowNewJobDialog(false)}
             className="px-4 py-2 text-sm rounded-lg border border-chrome hover:bg-surface-tertiary transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleSubmit}
             disabled={!selectedProjectId || !prompt.trim() || submitting}
             className="px-4 py-2 text-sm rounded-lg bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
           >
-            {submitting ? 'Creating...' : <>Create Job<Kbd shortcutId="submitForm" /></>}
+            {submitting ? t('newJob.creating') : <>{t('newJob.createJob')}<Kbd shortcutId="submitForm" /></>}
           </button>
         </div>
       </div>
