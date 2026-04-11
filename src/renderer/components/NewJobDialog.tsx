@@ -44,6 +44,8 @@ export function NewJobDialog() {
   const [loadingRemoteBranches, setLoadingRemoteBranches] = useState(false);
   const [newBranchName, setNewBranchName] = useState('');
   const [branchError, setBranchError] = useState('');
+  const [orphanWorktrees, setOrphanWorktrees] = useState<{ path: string; branch: string }[]>([]);
+  const [selectedOrphanPath, setSelectedOrphanPath] = useState('');
   // Map of branch name → worktreeId (branches that have an existing worktree)
   const [worktreeBranches, setWorktreeBranches] = useState<Record<string, string>>({});
   // The worktreeId to use for the job (auto-set when selecting a worktree branch)
@@ -183,6 +185,21 @@ export function NewJobDialog() {
     setBranchError('');
   }, [newJobIssueInfo, branches]);
 
+  // Fetch orphan worktree folders when worktree creation mode is activated
+  useEffect(() => {
+    if (!isCreatingWorktree || !selectedProjectId) {
+      setOrphanWorktrees([]);
+      setSelectedOrphanPath('');
+      return;
+    }
+    let cancelled = false;
+    api.worktreeListOrphans(selectedProjectId).then((orphans) => {
+      if (cancelled) return;
+      setOrphanWorktrees(orphans);
+    }).catch(() => { /* ignore */ });
+    return () => { cancelled = true; };
+  }, [isCreatingWorktree, selectedProjectId, api]);
+
   useShortcut('togglePlan', togglePlan, { ref: dialogRef });
 
   const handleSubmit = async () => {
@@ -214,11 +231,13 @@ export function NewJobDialog() {
         const isRemote = worktreeExistingBranch.startsWith('remote:');
         const branchName = isRemote ? worktreeExistingBranch.slice('remote:'.length) : worktreeExistingBranch;
         // For remote branches, we create a local tracking branch; for local branches, no new branch needed
+        const reuseOrphan = selectedOrphanPath || undefined;
         const result = await api.worktreeCreate(
           selectedProjectId,
           branchName,
           isRemote,
           isRemote ? `origin/${branchName}` : undefined,
+          reuseOrphan,
         );
         if (!result.success) {
           setError(result.error || 'Failed to create worktree');
@@ -235,11 +254,13 @@ export function NewJobDialog() {
           setSubmitting(false);
           return;
         }
+        const reuseOrphan = selectedOrphanPath || undefined;
         const result = await api.worktreeCreate(
           selectedProjectId,
           newBranchName.trim(),
           true,
           selectedBranch,
+          reuseOrphan,
         );
         if (!result.success) {
           setError(result.error || 'Failed to create worktree');
@@ -481,6 +502,28 @@ export function NewJobDialog() {
               {/* Worktree fields — revealed when "Create worktree" is selected */}
               {isCreatingWorktree && (
                 <div className="mt-2 space-y-2">
+                  {/* Reuse orphan worktree folder */}
+                  {orphanWorktrees.length > 0 && (
+                    <div className="relative">
+                      <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
+                      <select
+                        value={selectedOrphanPath}
+                        onChange={(e) => setSelectedOrphanPath(e.target.value)}
+                        className="w-full appearance-none px-3 pr-10 py-1.5 text-xs rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
+                      >
+                        <option value="">{t('newJob.createNewFolder')}</option>
+                        {orphanWorktrees.map((o) => (
+                          <option key={o.path} value={o.path}>
+                            {o.path.split('/').pop()} ({o.branch})
+                          </option>
+                        ))}
+                      </select>
+                      <svg className="pointer-events-none absolute right-3 bottom-2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 6l4 4 4-4" />
+                      </svg>
+                    </div>
+                  )}
+
                   {/* Toggle: Existing branch vs New branch */}
                   <div className="flex gap-1 p-0.5 rounded-lg bg-surface-tertiary/60 border border-chrome-subtle/30">
                     <button

@@ -466,6 +466,7 @@ export function ProjectManager() {
     projectId: string;
     worktree: Worktree;
     deleteBranch: boolean;
+    deleteFolder: boolean;
   } | null>(null);
   const [wtRemoveLoading, setWtRemoveLoading] = useState(false);
   const [wtMergeDialog, setWtMergeDialog] = useState<{
@@ -1264,7 +1265,7 @@ export function ProjectManager() {
               onClick={() => {
                 const { projectId, worktree } = wtMenu;
                 setWtMenu(null);
-                setWtRemoveDialog({ projectId, worktree, deleteBranch: false });
+                setWtRemoveDialog({ projectId, worktree, deleteBranch: false, deleteFolder: false });
               }}
               className="w-full px-3 py-1.5 text-left text-xs text-status-error hover:bg-status-error/10 transition-colors flex items-center gap-2"
             >
@@ -1296,9 +1297,20 @@ export function ProjectManager() {
               <label className="flex items-center gap-2 mt-3 cursor-pointer">
                 <input
                   type="checkbox"
+                  checked={wtRemoveDialog.deleteFolder}
+                  onChange={(e) => setWtRemoveDialog({ ...wtRemoveDialog, deleteFolder: e.target.checked, ...(!e.target.checked && { deleteBranch: false }) })}
+                  disabled={wtRemoveLoading}
+                  className="rounded border-chrome text-btn-primary focus:ring-btn-primary"
+                />
+                <span className="text-xs text-content-secondary">{t('projectManager.deleteFolder')}</span>
+              </label>
+
+              <label className={`flex items-center gap-2 mt-2 ${wtRemoveDialog.deleteFolder ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'}`}>
+                <input
+                  type="checkbox"
                   checked={wtRemoveDialog.deleteBranch}
                   onChange={(e) => setWtRemoveDialog({ ...wtRemoveDialog, deleteBranch: e.target.checked })}
-                  disabled={wtRemoveLoading}
+                  disabled={wtRemoveLoading || !wtRemoveDialog.deleteFolder}
                   className="rounded border-chrome text-btn-primary focus:ring-btn-primary"
                 />
                 <span className="text-xs text-content-secondary">Also delete branch <span className="font-mono font-medium text-content-primary">{wtRemoveDialog.worktree.branch}</span></span>
@@ -1321,6 +1333,7 @@ export function ProjectManager() {
                       wtRemoveDialog.projectId,
                       wtRemoveDialog.worktree.id,
                       wtRemoveDialog.deleteBranch,
+                      wtRemoveDialog.deleteFolder,
                     );
                     if (result.success) {
                       removeWorktreeFromProject(wtRemoveDialog.projectId, wtRemoveDialog.worktree.id);
@@ -1333,7 +1346,7 @@ export function ProjectManager() {
                 disabled={wtRemoveLoading}
                 className="px-3 py-1.5 text-xs font-medium rounded bg-status-error text-content-inverted hover:bg-status-error/80 transition-colors disabled:opacity-50"
               >
-                {wtRemoveLoading ? t('projectManager.removing') : t('projectManager.removeKeepFolder')}
+                {wtRemoveLoading ? t('projectManager.removing') : (wtRemoveDialog.deleteFolder ? t('projectManager.removeAndDelete') : t('projectManager.removeKeepFolder'))}
               </button>
             </div>
           </div>

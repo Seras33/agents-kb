@@ -61,11 +61,12 @@ export interface ElectronAPI {
 
   // Worktrees
   worktreeList: (projectId: string) => Promise<{ path: string; branch: string; head: string }[]>;
-  worktreeCreate: (projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string) => Promise<{ success: boolean; worktree?: Worktree; error?: string }>;
-  worktreeRemove: (projectId: string, worktreeId: string, deleteBranch?: boolean) => Promise<{ success: boolean; error?: string }>;
+  worktreeCreate: (projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string, reuseWorktreePath?: string) => Promise<{ success: boolean; worktree?: Worktree; error?: string }>;
+  worktreeRemove: (projectId: string, worktreeId: string, deleteBranch?: boolean, deleteFolder?: boolean) => Promise<{ success: boolean; error?: string }>;
   worktreeMerge: (projectId: string, worktreeId: string, targetBranch: string, deleteAfterMerge: boolean) => Promise<{ success: boolean; error?: string; hasConflicts?: boolean; conflictFiles?: string[] }>;
   worktreeMergeAbort: (projectId: string) => Promise<{ success: boolean; error?: string }>;
   worktreeSync: (projectId: string) => Promise<Worktree[]>;
+  worktreeListOrphans: (projectId: string) => Promise<{ path: string; branch: string }[]>;
 
   // Jobs
   jobsList: () => Promise<Job[]>;

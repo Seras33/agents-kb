@@ -34,7 +34,7 @@ import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
 import { checkAllProviderHealth } from './provider-health';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
-import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees, getRemoteUrl } from './git-snapshot';
+import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees, checkoutBranchInWorktree, getRemoteUrl } from './git-snapshot';
 import type { GitHubRepoInfo, GitHubIssueDetail } from '../shared/types';
 import { addWorktreeToProject, removeWorktreeFromProject } from './store';
 import { setSkillsCache, registerSkillsIpc } from './skills/index';
@@ -1815,7 +1815,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return listWorktrees(project.path);
   });
 
-  ipcMain.handle('worktree:create', async (_event, projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string) => {
+  ipcMain.handle('worktree:create', async (_event, projectId: string, branch: string, createNewBranch?: boolean, baseBranch?: string, reuseWorktreePath?: string) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
 
@@ -1827,14 +1827,25 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       }
     }
 
-    // Compute worktree path: <parent>/<project-name>-worktrees/<sanitized-branch>/
-    const sanitizedBranch = branch.replace(/\//g, '-').replace(/[^a-zA-Z0-9_.-]/g, '_');
-    const worktreesDir = path.join(path.dirname(project.path), `${path.basename(project.path)}-worktrees`);
-    const worktreePath = path.join(worktreesDir, sanitizedBranch);
+    let worktreePath: string;
 
-    const result = await addWorktree(project.path, worktreePath, branch);
-    if (!result.success) {
-      return { success: false, error: result.error };
+    if (reuseWorktreePath) {
+      // Reuse an existing orphan worktree folder: checkout the desired branch in it
+      worktreePath = reuseWorktreePath;
+      const coResult = await checkoutBranchInWorktree(worktreePath, branch);
+      if (!coResult.success) {
+        return { success: false, error: coResult.error };
+      }
+    } else {
+      // Compute worktree path: <parent>/<project-name>-worktrees/<sanitized-branch>/
+      const sanitizedBranch = branch.replace(/\//g, '-').replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const worktreesDir = path.join(path.dirname(project.path), `${path.basename(project.path)}-worktrees`);
+      worktreePath = path.join(worktreesDir, sanitizedBranch);
+
+      const result = await addWorktree(project.path, worktreePath, branch);
+      if (!result.success) {
+        return { success: false, error: result.error };
+      }
     }
 
     const worktree: Worktree = {
@@ -1853,30 +1864,31 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return { success: true, worktree };
   });
 
-  ipcMain.handle('worktree:remove', async (_event, projectId: string, worktreeId: string, deleteBranch?: boolean) => {
+  ipcMain.handle('worktree:remove', async (_event, projectId: string, worktreeId: string, deleteBranch?: boolean, deleteFolder?: boolean) => {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) return { success: false, error: 'Project not found' };
 
     const wt = project.worktrees?.find(w => w.id === worktreeId);
     if (!wt) return { success: false, error: 'Worktree not found' };
 
-    const result = await removeWorktree(project.path, wt.path);
+    if (deleteFolder) {
+      // Hard remove: delete the folder on disk via git worktree remove --force
+      const result = await removeWorktree(project.path, wt.path);
 
-    if (!result.success) {
-      // The git command failed — the worktree directory may already be gone
-      // (deleted externally, stale entry, etc.).  Prune + re-check git state
-      // so the store stays in sync rather than leaving a ghost entry.
-      await pruneWorktrees(project.path);
-      const gitWorktrees = await listWorktrees(project.path);
-      if (gitWorktrees.some(g => g.path === wt.path)) {
-        // Worktree still genuinely exists in git — report the original error
-        return { success: false, error: result.error };
+      if (!result.success) {
+        await pruneWorktrees(project.path);
+        const gitWorktrees = await listWorktrees(project.path);
+        if (gitWorktrees.some(g => g.path === wt.path)) {
+          return { success: false, error: result.error };
+        }
+      }
+
+      if (deleteBranch) {
+        await gitDeleteBranch(project.path, wt.branch).catch(() => { });
       }
     }
-
-    if (deleteBranch) {
-      await gitDeleteBranch(project.path, wt.branch).catch(() => { });
-    }
+    // Soft remove (deleteFolder=false): keep the folder and git worktree on disk,
+    // just remove from app tracking. The folder can be reused later.
 
     const updated = removeWorktreeFromProject(projectId, worktreeId);
     if (updated) {
@@ -1925,6 +1937,20 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     }
 
     return filtered;
+  });
+
+  ipcMain.handle('worktree:list-orphans', async (_event, projectId: string) => {
+    const project = getProjects().find(p => p.id === projectId);
+    if (!project) return [];
+
+    await pruneWorktrees(project.path);
+    const gitWorktrees = await listWorktrees(project.path);
+    const trackedPaths = new Set((project.worktrees || []).map(w => w.path));
+
+    // Orphans = git worktrees on disk but not tracked by the app
+    return gitWorktrees
+      .filter(gw => gw.path !== project.path && !gw.bare && !trackedPaths.has(gw.path))
+      .map(gw => ({ path: gw.path, branch: gw.branch }));
   });
 
   ipcMain.handle('worktree:merge', async (_event, projectId: string, worktreeId: string, targetBranch: string, deleteAfterMerge: boolean) => {

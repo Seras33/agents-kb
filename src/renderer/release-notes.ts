@@ -14,7 +14,7 @@ Browse, filter, and search your repository's issues directly in the app. Create 
 
 ## Git Worktrees
 
-Create and manage git worktrees per project. Each worktree gets its own terminal context, branch, and job filtering.
+Create and manage git worktrees per project. Each worktree gets its own terminal context, branch, and job filtering. Orphan worktree folders (present on disk but untracked) are now detected and can be reused when creating a new worktree. Removal offers soft mode (untrack only) or hard mode (delete folder and optionally the branch).
 
 ## Checkpoint, Restore & Redo
 

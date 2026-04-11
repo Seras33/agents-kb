@@ -362,6 +362,18 @@ export async function removeWorktree(
   }
 }
 
+export async function checkoutBranchInWorktree(
+  worktreePath: string,
+  branch: string,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await git(worktreePath, 'checkout', branch);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export async function pruneWorktrees(projectPath: string): Promise<void> {
   try {
     await git(projectPath, 'worktree', 'prune');
