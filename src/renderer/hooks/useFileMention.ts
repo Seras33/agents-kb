@@ -46,6 +46,7 @@ interface MentionState {
 
 export interface UseFileMentionOptions {
   projectId: string;
+  worktreeId?: string;
   text: string;
   cursorPosition: number;
 }
@@ -60,7 +61,7 @@ export interface UseFileMentionResult {
   dismiss: () => void;
 }
 
-export function useFileMention({ projectId, text, cursorPosition }: UseFileMentionOptions): UseFileMentionResult {
+export function useFileMention({ projectId, worktreeId, text, cursorPosition }: UseFileMentionOptions): UseFileMentionResult {
   const [state, setState] = useState<MentionState>({
     isOpen: false,
     matches: [],
@@ -71,16 +72,17 @@ export function useFileMention({ projectId, text, cursorPosition }: UseFileMenti
   const fetchingRef = useRef<string | null>(null);
 
   // Fetch file list lazily
-  const ensureFiles = useCallback(async (pid: string) => {
-    if (fileCache.has(pid)) {
-      filesRef.current = fileCache.get(pid)!;
+  const ensureFiles = useCallback(async (pid: string, wtId?: string) => {
+    const cacheKey = wtId ? `${pid}:${wtId}` : pid;
+    if (fileCache.has(cacheKey)) {
+      filesRef.current = fileCache.get(cacheKey)!;
       return;
     }
-    if (fetchingRef.current === pid) return;
-    fetchingRef.current = pid;
+    if (fetchingRef.current === cacheKey) return;
+    fetchingRef.current = cacheKey;
     try {
-      const files = await window.electronAPI.filesList(pid);
-      fileCache.set(pid, files);
+      const files = await window.electronAPI.filesList(pid, wtId);
+      fileCache.set(cacheKey, files);
       filesRef.current = files;
     } catch {
       filesRef.current = [];
@@ -127,7 +129,7 @@ export function useFileMention({ projectId, text, cursorPosition }: UseFileMenti
       return;
     }
 
-    ensureFiles(projectId).then(() => {
+    ensureFiles(projectId, worktreeId).then(() => {
       const matches = filterFiles(filesRef.current, query, 10);
       setState({
         isOpen: true,

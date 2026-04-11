@@ -10,6 +10,7 @@ interface MentionInputProps {
   onChange: (value: string) => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   projectId: string;
+  worktreeId?: string;
   placeholder?: string;
   className?: string;
   autoFocus?: boolean;
@@ -17,14 +18,14 @@ interface MentionInputProps {
 }
 
 export const MentionInput = forwardRef<HTMLInputElement, MentionInputProps>(function MentionInput(
-  { value, onChange, onKeyDown, projectId, placeholder, className, autoFocus, readOnly },
+  { value, onChange, onKeyDown, projectId, worktreeId, placeholder, className, autoFocus, readOnly },
   outerRef,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
   useImperativeHandle(outerRef, () => inputRef.current!);
   const [cursor, setCursor] = useState(0);
 
-  const mention = useFileMention({ projectId, text: value, cursorPosition: cursor });
+  const mention = useFileMention({ projectId, worktreeId, text: value, cursorPosition: cursor });
   const slash = useSlashCommand({ projectId, text: value, cursorPosition: cursor });
 
   // Slash commands take priority when both are open
@@ -121,6 +122,7 @@ interface MentionTextareaProps {
   onDragOver?: (e: React.DragEvent) => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   projectId: string;
+  worktreeId?: string;
   placeholder?: string;
   className?: string;
   rows?: number;
@@ -129,12 +131,12 @@ interface MentionTextareaProps {
 
 export function MentionTextarea({
   value, onChange, onPaste, onDrop, onDragOver, onKeyDown,
-  projectId, placeholder, className, rows, autoFocus,
+  projectId, worktreeId, placeholder, className, rows, autoFocus,
 }: MentionTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [cursor, setCursor] = useState(0);
 
-  const mention = useFileMention({ projectId, text: value, cursorPosition: cursor });
+  const mention = useFileMention({ projectId, worktreeId, text: value, cursorPosition: cursor });
   const slash = useSlashCommand({ projectId, text: value, cursorPosition: cursor });
 
   const activeDropdown = slash.isOpen ? 'slash' : mention.isOpen ? 'mention' : null;

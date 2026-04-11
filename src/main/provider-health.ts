@@ -16,6 +16,7 @@ async function checkSingleProvider(
 ): Promise<ProviderHealthStatus> {
   const def = PROVIDER_CATALOG.find((p) => p.id === id);
   if (!def) return { installed: false, authenticated: null, error: 'Unknown provider' };
+  if (def.comingSoon) return { installed: false, authenticated: null };
 
   const cliCmd = providerSettings?.customPaths?.[id] || def.cliCommand;
 

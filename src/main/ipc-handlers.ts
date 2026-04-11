@@ -1339,9 +1339,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       if (!demo) updateSettings({ lastSeenVersion: version });
       return { show: true, version: releaseVersion, content: data.body ?? '' };
     } catch {
-      // Network error — silently skip
+      // Network error — still show with empty content (renderer has fallback)
       if (!demo) updateSettings({ lastSeenVersion: version });
-      return { show: false, version, content: '' };
+      return { show: true, version, content: '' };
     }
   });
 

@@ -13,6 +13,7 @@ import { SkillsPanel } from './features/skills';
 import { TerminalPanel } from './features/terminal';
 import { JobConversationView } from './components/JobConversationView';
 import { WhatsNewDialog } from './components/WhatsNewDialog';
+import { WhatsNewToast } from './components/WhatsNewToast';
 import { SetupScreen } from './components/SetupScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { Kbd } from './components/Kbd';
@@ -48,9 +49,11 @@ export default function App() {
   const setShowSkillsPanel = useKanbanStore((s) => s.setShowSkillsPanel);
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
   const showWhatsNew = useKanbanStore((s) => s.showWhatsNew);
+  const whatsNewDialogOpen = useKanbanStore((s) => s.whatsNewDialogOpen);
   const whatsNewContent = useKanbanStore((s) => s.whatsNewContent);
   const whatsNewVersion = useKanbanStore((s) => s.whatsNewVersion);
   const setShowWhatsNew = useKanbanStore((s) => s.setShowWhatsNew);
+  const setWhatsNewDialogOpen = useKanbanStore((s) => s.setWhatsNewDialogOpen);
   const projects = useKanbanStore((s) => s.projects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
@@ -294,10 +297,20 @@ export default function App() {
       {showSkillsPanel && <SkillsPanel onClose={() => setShowSkillsPanel(false)} />}
       {promptHistoryJobId && <JobConversationView />}
       {showWhatsNew && whatsNewContent && whatsNewVersion && (
+        <WhatsNewToast
+          version={whatsNewVersion}
+          onView={() => {
+            setShowWhatsNew(false);
+            setWhatsNewDialogOpen(true);
+          }}
+          onDismiss={() => setShowWhatsNew(false)}
+        />
+      )}
+      {whatsNewDialogOpen && whatsNewContent && whatsNewVersion && (
         <WhatsNewDialog
           version={whatsNewVersion}
           content={whatsNewContent}
-          onClose={() => setShowWhatsNew(false)}
+          onClose={() => setWhatsNewDialogOpen(false)}
         />
       )}
     </div>

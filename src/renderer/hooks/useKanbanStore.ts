@@ -18,6 +18,7 @@ import type {
 } from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
+import { RELEASE_NOTES, RELEASE_NOTES_VERSION } from '../release-notes';
 
 interface KanbanState {
   cliHealth: CliHealthStatus | null;
@@ -47,6 +48,7 @@ interface KanbanState {
   jobPanelExpanded: boolean;
   promptHistoryJobId: string | null;
   showWhatsNew: boolean;
+  whatsNewDialogOpen: boolean;
   whatsNewContent: string | null;
   whatsNewVersion: string | null;
   settings: AppSettings;
@@ -122,6 +124,7 @@ interface KanbanState {
   setJobPanelExpanded: (expanded: boolean) => void;
   setPromptHistoryJobId: (id: string | null) => void;
   setShowWhatsNew: (show: boolean) => void;
+  setWhatsNewDialogOpen: (open: boolean) => void;
   setSettings: (settings: AppSettings) => void;
   setAvailableModels: (models: ModelOption[]) => void;
   setInstalledEditors: (editors: Record<string, boolean>) => void;
@@ -264,6 +267,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   jobPanelExpanded: false,
   promptHistoryJobId: null,
   showWhatsNew: false,
+  whatsNewDialogOpen: false,
   whatsNewContent: null,
   whatsNewVersion: null,
   settings: DEFAULT_SETTINGS,
@@ -666,6 +670,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setJobPanelExpanded: (expanded) => set({ jobPanelExpanded: expanded }),
   setPromptHistoryJobId: (id) => set({ promptHistoryJobId: id }),
   setShowWhatsNew: (show) => set({ showWhatsNew: show }),
+  setWhatsNewDialogOpen: (open) => set({ whatsNewDialogOpen: open }),
   setSettings: (settings) => set({ settings }),
   setAvailableModels: (models) => set({ availableModels: models }),
   setInstalledEditors: (editors) => set({ installedEditors: editors }),
@@ -714,10 +719,10 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       });
     }
 
-    // Check for release notes on version change (in demo mode, always fetches latest)
-    api.releaseNotesCheck().then(({ show, version, content }) => {
+    // Check for release notes on version change — always use bundled content, GitHub only gates visibility
+    api.releaseNotesCheck().then(({ show }) => {
       if (show) {
-        set({ showWhatsNew: true, whatsNewContent: content, whatsNewVersion: version });
+        set({ showWhatsNew: true, whatsNewContent: RELEASE_NOTES, whatsNewVersion: RELEASE_NOTES_VERSION });
       }
     }).catch(() => { /* silently skip if release notes check fails */ });
 

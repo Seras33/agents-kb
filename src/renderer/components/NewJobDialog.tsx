@@ -60,6 +60,7 @@ export function NewJobDialog() {
   const availableProviders = useMemo(() => {
     if (!providerStatuses) return PROVIDER_CATALOG.filter((p) => p.id === 'claude');
     return PROVIDER_CATALOG.filter((p) => {
+      if (p.comingSoon) return false;
       const s = providerStatuses[p.id];
       if (!s?.installed) return false;
       if (p.authType === 'interactive' && !s.authenticated) return false;
@@ -619,6 +620,7 @@ export function NewJobDialog() {
             onDrop={imageAttachment.handleDrop}
             onDragOver={imageAttachment.handleDragOver}
             projectId={selectedProjectId}
+            worktreeId={selectedWorktreeId}
             placeholder={t('newJob.promptPlaceholderWithAgent', {
               agent: availableProviders.find((p) => p.id === selectedProvider)?.name ?? t('common.agent'),
             })}

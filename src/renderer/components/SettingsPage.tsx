@@ -12,6 +12,7 @@ import { ProvidersSection } from './settings/ProvidersSection';
 import { ShortcutsSection } from './settings/ShortcutsSection';
 import { AboutSection } from './settings/AboutSection';
 import type { ProviderId } from '../types/index';
+import { PROVIDER_CATALOG } from '../types/index';
 
 type SectionId = 'account' | 'providers' | 'appearance' | 'git' | 'claude' | 'cursor' | 'codex' | 'shortcuts' | 'about';
 
@@ -65,6 +66,11 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
     const disabled = new Set<SectionId>();
     for (const section of SECTIONS) {
       if (section.providerId) {
+        const providerDef = PROVIDER_CATALOG.find((p) => p.id === section.providerId);
+        if (providerDef?.comingSoon) {
+          disabled.add(section.id);
+          continue;
+        }
         const status = providerStatuses?.[section.providerId];
         if (!status?.installed) {
           disabled.add(section.id);

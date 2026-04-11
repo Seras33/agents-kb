@@ -110,154 +110,170 @@ function ProviderCard({ provider, status, settings, patchSettings, onRefresh }: 
                 {t('settings.providers.required')}
               </span>
             )}
+            {provider.comingSoon && (
+              <span className="text-[9px] font-medium uppercase tracking-wider text-interactive-link bg-interactive-link/10 rounded px-1.5 py-0.5">
+                {t('settings.providers.comingSoon')}
+              </span>
+            )}
           </div>
           <div className="text-[11px] text-content-tertiary mt-0.5">{provider.description}</div>
         </div>
       </div>
 
-      {/* Status */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          {isLoading ? (
-            <span className="w-4 h-4 flex items-center justify-center">
-              <span className="w-3 h-3 border border-content-tertiary/40 border-t-content-primary rounded-full animate-spin" />
-            </span>
-          ) : status.installed ? (
-            <CheckCircle />
-          ) : (
-            <XCircle />
-          )}
-          <span className="text-[12px] text-content-secondary">
-            {isLoading
-              ? t('settings.providers.checking')
-              : status.installed
-                ? t('settings.providers.cliInstalled')
-                : t('settings.providers.cliNotFound')}
-          </span>
-          {status?.version && (
-            <span className="ml-auto text-[10px] text-content-tertiary font-mono">
-              {status.version}
-            </span>
-          )}
+      {/* Coming soon — skip status & actions */}
+      {provider.comingSoon && (
+        <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
+          {t('settings.providers.comingSoonDescription', { name: provider.name })}
         </div>
+      )}
 
-        {/* Auth status — only show when relevant */}
-        {provider.authType !== 'app-internal' && (
-          <div className="flex items-center gap-2">
-            {isLoading ? (
-              <span className="w-4 h-4 flex items-center justify-center">
-                <span className="w-3 h-3 border border-content-tertiary/40 border-t-content-primary rounded-full animate-spin" />
+      {/* Status, config & actions — hidden for coming-soon providers */}
+      {!provider.comingSoon && (
+        <>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              {isLoading ? (
+                <span className="w-4 h-4 flex items-center justify-center">
+                  <span className="w-3 h-3 border border-content-tertiary/40 border-t-content-primary rounded-full animate-spin" />
+                </span>
+              ) : status.installed ? (
+                <CheckCircle />
+              ) : (
+                <XCircle />
+              )}
+              <span className="text-[12px] text-content-secondary">
+                {isLoading
+                  ? t('settings.providers.checking')
+                  : status.installed
+                    ? t('settings.providers.cliInstalled')
+                    : t('settings.providers.cliNotFound')}
               </span>
-            ) : status?.authenticated === null ? (
-              <MinusCircle />
-            ) : status?.authenticated ? (
-              <CheckCircle />
-            ) : (
-              <XCircle />
+              {status?.version && (
+                <span className="ml-auto text-[10px] text-content-tertiary font-mono">
+                  {status.version}
+                </span>
+              )}
+            </div>
+
+            {/* Auth status — only show when relevant */}
+            {provider.authType !== 'app-internal' && (
+              <div className="flex items-center gap-2">
+                {isLoading ? (
+                  <span className="w-4 h-4 flex items-center justify-center">
+                    <span className="w-3 h-3 border border-content-tertiary/40 border-t-content-primary rounded-full animate-spin" />
+                  </span>
+                ) : status?.authenticated === null ? (
+                  <MinusCircle />
+                ) : status?.authenticated ? (
+                  <CheckCircle />
+                ) : (
+                  <XCircle />
+                )}
+                <span className="text-[12px] text-content-secondary">
+                  {isLoading
+                    ? t('settings.providers.checking')
+                    : status?.authenticated === null
+                      ? t('settings.providers.authManagedExternally')
+                      : status?.authenticated
+                        ? t('settings.providers.authenticated')
+                        : provider.authType === 'api-key'
+                          ? t('settings.providers.apiKeyNotConfigured')
+                          : t('settings.providers.notLoggedIn')}
+                </span>
+              </div>
             )}
-            <span className="text-[12px] text-content-secondary">
-              {isLoading
-                ? t('settings.providers.checking')
-                : status?.authenticated === null
-                  ? t('settings.providers.authManagedExternally')
-                  : status?.authenticated
-                    ? t('settings.providers.authenticated')
-                    : provider.authType === 'api-key'
-                      ? t('settings.providers.apiKeyNotConfigured')
-                      : t('settings.providers.notLoggedIn')}
-            </span>
           </div>
-        )}
-      </div>
 
-      {/* Custom path (for providers that support it — currently cursor and codex) */}
-      {!provider.required && (
-        <div className="space-y-1">
-          <label className="text-[11px] text-content-tertiary">
-            {t('settings.providers.customCliPath')} <span className="text-content-tertiary/60">{t('settings.providers.optional')}</span>
-          </label>
-          <input
-            type="text"
-            value={customPath}
-            onChange={(e) => handlePathChange(e.target.value)}
-            placeholder={t('settings.providers.pathPlaceholder', { path: `/usr/local/bin/${provider.cliCommand}` })}
-            className="w-full px-2.5 py-1.5 text-[12px] font-mono rounded-md border border-chrome/40 bg-surface-primary text-content-primary placeholder:text-content-tertiary/50 focus:outline-none focus:ring-1 focus:ring-focus-ring/50 focus:border-focus-ring/50"
-          />
-        </div>
-      )}
+          {/* Custom path (for providers that support it — currently cursor and codex) */}
+          {!provider.required && (
+            <div className="space-y-1">
+              <label className="text-[11px] text-content-tertiary">
+                {t('settings.providers.customCliPath')} <span className="text-content-tertiary/60">{t('settings.providers.optional')}</span>
+              </label>
+              <input
+                type="text"
+                value={customPath}
+                onChange={(e) => handlePathChange(e.target.value)}
+                placeholder={t('settings.providers.pathPlaceholder', { path: `/usr/local/bin/${provider.cliCommand}` })}
+                className="w-full px-2.5 py-1.5 text-[12px] font-mono rounded-md border border-chrome/40 bg-surface-primary text-content-primary placeholder:text-content-tertiary/50 focus:outline-none focus:ring-1 focus:ring-focus-ring/50 focus:border-focus-ring/50"
+              />
+            </div>
+          )}
 
-      {/* Error message */}
-      {status?.error && (
-        <div className="rounded-md bg-semantic-error/8 border border-semantic-error/20 px-3 py-2 text-[11px] text-semantic-error leading-relaxed">
-          {status.error}
-        </div>
-      )}
+          {/* Error message */}
+          {status?.error && (
+            <div className="rounded-md bg-semantic-error/8 border border-semantic-error/20 px-3 py-2 text-[11px] text-semantic-error leading-relaxed">
+              {status.error}
+            </div>
+          )}
 
-      {/* Actions */}
-      <div className="flex items-center gap-2 pt-1">
-        {/* Install docs link — show when not installed */}
-        {status && !status.installed && (
-          <a
-            href={provider.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center text-[11px] font-medium text-interactive-link hover:text-interactive-link-hover transition-colors"
-            onClick={(e) => {
-              e.preventDefault();
-              window.electronAPI.shellOpenExternal(provider.docsUrl);
-            }}
-          >
-            {t('settings.providers.installName', { name: provider.name })}
-            <ExternalLinkIcon />
-          </a>
-        )}
+          {/* Actions */}
+          <div className="flex items-center gap-2 pt-1">
+            {/* Install docs link — show when not installed */}
+            {status && !status.installed && (
+              <a
+                href={provider.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center text-[11px] font-medium text-interactive-link hover:text-interactive-link-hover transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.electronAPI.shellOpenExternal(provider.docsUrl);
+                }}
+              >
+                {t('settings.providers.installName', { name: provider.name })}
+                <ExternalLinkIcon />
+              </a>
+            )}
 
-        {/* Claude-specific: login button */}
-        {provider.id === 'claude' && status?.installed && !status.authenticated && !showLogin && (
-          <button
-            type="button"
-            onClick={() => setShowLogin(true)}
-            className="px-3 py-1.5 rounded-md bg-btn-primary text-content-inverted text-[11px] font-medium hover:bg-btn-primary-hover transition-colors"
-          >
-            {t('settings.providers.logIn')}
-          </button>
-        )}
+            {/* Claude-specific: login button */}
+            {provider.id === 'claude' && status?.installed && !status.authenticated && !showLogin && (
+              <button
+                type="button"
+                onClick={() => setShowLogin(true)}
+                className="px-3 py-1.5 rounded-md bg-btn-primary text-content-inverted text-[11px] font-medium hover:bg-btn-primary-hover transition-colors"
+              >
+                {t('settings.providers.logIn')}
+              </button>
+            )}
 
-        {/* Codex-specific: API key hint */}
-        {provider.id === 'codex' && status?.installed && !status.authenticated && (
-          <div className="text-[11px] text-content-tertiary">
-            {t('settings.providers.openaiApiKeyHint')}
+            {/* Codex-specific: API key hint */}
+            {provider.id === 'codex' && status?.installed && !status.authenticated && (
+              <div className="text-[11px] text-content-tertiary">
+                {t('settings.providers.openaiApiKeyHint')}
+              </div>
+            )}
+
+            {/* Cursor-specific: API key hint */}
+            {provider.id === 'cursor' && status?.installed && !status.authenticated && (
+              <div className="text-[11px] text-content-tertiary">
+                {t('settings.providers.cursorApiKeyHint')}
+              </div>
+            )}
+
+            {/* Docs link — always available when installed */}
+            {status?.installed && (
+              <a
+                href={provider.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-auto inline-flex items-center text-[10px] text-content-tertiary hover:text-content-secondary transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.electronAPI.shellOpenExternal(provider.docsUrl);
+                }}
+              >
+                {t('settings.providers.docs')}
+                <ExternalLinkIcon />
+              </a>
+            )}
           </div>
-        )}
 
-        {/* Cursor-specific: API key hint */}
-        {provider.id === 'cursor' && status?.installed && !status.authenticated && (
-          <div className="text-[11px] text-content-tertiary">
-            {t('settings.providers.cursorApiKeyHint')}
-          </div>
-        )}
-
-        {/* Docs link — always available when installed */}
-        {status?.installed && (
-          <a
-            href={provider.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto inline-flex items-center text-[10px] text-content-tertiary hover:text-content-secondary transition-colors"
-            onClick={(e) => {
-              e.preventDefault();
-              window.electronAPI.shellOpenExternal(provider.docsUrl);
-            }}
-          >
-            {t('settings.providers.docs')}
-            <ExternalLinkIcon />
-          </a>
-        )}
-      </div>
-
-      {/* Inline login terminal for Claude */}
-      {provider.id === 'claude' && showLogin && (
-        <LoginTerminal onComplete={handleLoginComplete} />
+          {/* Inline login terminal for Claude */}
+          {provider.id === 'claude' && showLogin && (
+            <LoginTerminal onComplete={handleLoginComplete} />
+          )}
+        </>
       )}
     </div>
   );
@@ -286,6 +302,7 @@ export function ProvidersSection({ local, patchSettings }: Props) {
   const availableProviders = useMemo(() => {
     if (!providerStatuses) return [];
     return PROVIDER_CATALOG.filter((p) => {
+      if (p.comingSoon) return false;
       const s = providerStatuses[p.id];
       if (!s?.installed) return false;
       // For providers requiring auth, only include if authenticated

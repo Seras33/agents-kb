@@ -20,6 +20,8 @@ export interface ProviderDefinition {
   required: boolean;
   /** Auth model: 'interactive' (PTY login), 'api-key' (env var), 'app-internal' (no CLI auth) */
   authType: 'interactive' | 'api-key' | 'app-internal';
+  /** When true, provider is shown but not selectable (coming soon) */
+  comingSoon?: boolean;
 }
 
 export const PROVIDER_CATALOG: ProviderDefinition[] = [
@@ -49,6 +51,7 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
     docsUrl: 'https://github.com/openai/codex',
     required: false,
     authType: 'api-key',
+    comingSoon: true,
   },
 ];
 

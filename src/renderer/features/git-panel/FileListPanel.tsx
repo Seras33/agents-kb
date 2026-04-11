@@ -334,7 +334,7 @@ export function FileListPanel({
   const { t } = useTranslation();
   const [discardConfirm, setDiscardConfirm] = useState<string | null>(null);
   const [discardAllConfirm, setDiscardAllConfirm] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'tree'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'tree'>('tree');
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const fileRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 

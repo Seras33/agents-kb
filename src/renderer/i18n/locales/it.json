@@ -143,6 +143,8 @@
       "cliInstalled": "CLI installata",
       "cliNotFound": "CLI non trovata",
       "required": "Obbligatorio",
+      "comingSoon": "In arrivo",
+      "comingSoonDescription": "L'integrazione con {{name}} è in arrivo. Resta aggiornato.",
       "authManagedExternally": "Autenticazione gestita esternamente",
       "authenticated": "Autenticato",
       "apiKeyNotConfigured": "API key non configurata",
@@ -429,7 +431,9 @@
   },
   "whatsNew": {
     "title": "Novità nella v{{version}}",
-    "gotIt": "Ho capito"
+    "gotIt": "Ho capito",
+    "toastBody": "Supporto multi-provider, GitHub Issues, worktree e altro ancora.",
+    "viewNotes": "Vedi le note di rilascio"
   },
   "promptHistory": {
     "conversation": "Conversazione",
