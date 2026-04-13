@@ -89,7 +89,11 @@ function draftImagesToAttachedImages(draft?: JobComposerDraft): ReturnType<typeo
   return (draft?.images || []).map(draftImageToAttachedImage);
 }
 
-export function JobDetailPanel() {
+interface JobDetailPanelProps {
+  width?: number;
+}
+
+export function JobDetailPanel({ width }: JobDetailPanelProps) {
   const { t } = useTranslation();
   const selectedJobId = useKanbanStore((s) => s.selectedJobId);
   const job = useKanbanStore((s) => s.jobs.find((j) => j.id === selectedJobId));
@@ -645,7 +649,10 @@ export function JobDetailPanel() {
   const canDelete = job.status !== 'running' && job.status !== 'waiting-input';
 
   return (
-    <div className={`${jobPanelExpanded ? 'flex-1' : 'w-[480px]'} shrink-0 border-l border-chrome-subtle/70 bg-surface-secondary flex flex-col overflow-hidden`}>
+    <div
+      className={`${jobPanelExpanded ? 'flex-1' : ''} shrink-0 border-l border-chrome-subtle/70 bg-surface-secondary flex flex-col overflow-hidden`}
+      style={!jobPanelExpanded ? { width: width ?? 480 } : undefined}
+    >
       {/* Project color accent bar */}
       <div className="h-[3px] shrink-0" style={{ backgroundColor: projectColor }} />
 
@@ -1040,8 +1047,17 @@ const ActionArea = memo(function ActionArea({
   const availableModels = useKanbanStore((s) => s.availableModels);
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
 
-  // Resolve effective provider for development phase (override > job > settings default)
-  const effectiveProvider: ProviderId = devProvider || job.provider || settings.providerSettings?.defaultProvider || 'claude';
+  // Resolve effective provider for development phase (override > job > settings default > first available)
+  const resolvedDefaultProvider = useMemo(() => {
+    if (settings.providerSettings?.defaultProvider) return settings.providerSettings.defaultProvider;
+    if (!providerStatuses) return 'claude' as ProviderId;
+    const firstAvailable = PROVIDER_CATALOG.find((p) => {
+      const s = providerStatuses[p.id];
+      return s?.installed && s?.authenticated;
+    });
+    return (firstAvailable?.id || 'claude') as ProviderId;
+  }, [settings.providerSettings?.defaultProvider, providerStatuses]);
+  const effectiveProvider: ProviderId = devProvider || job.provider || resolvedDefaultProvider;
 
   // Available providers (installed + authenticated)
   const availableProviders = useMemo(() => {

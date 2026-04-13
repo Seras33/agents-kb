@@ -543,18 +543,35 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
             )}
           </div>
           {detail && (
-            <button
-              onClick={() => window.electronAPI.shellOpenExternal(detail.issue.htmlUrl)}
-              className="text-[11px] px-2 py-0.5 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors shrink-0"
-              title={t('issues.github')}
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
-                <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-              {t('issues.github')}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => {
+                  const issueUrl = detail.issue.htmlUrl;
+                  const body = detail.issue.body ? `\n\n${detail.issue.body}` : '';
+                  const prompt = `Issue #${detail.issue.number}: ${detail.issue.title}\n${issueUrl}${body}`;
+                  openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title });
+                }}
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-interactive-focus hover:bg-interactive-hover text-white transition-colors"
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Create Job
+              </button>
+              <button
+                onClick={() => window.electronAPI.shellOpenExternal(detail.issue.htmlUrl)}
+                className="text-[11px] px-2 py-0.5 rounded text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-colors"
+                title={t('issues.github')}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
+                  <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+                {t('issues.github')}
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -658,26 +675,6 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
         </div>
       ) : null}
 
-      {/* Bottom action bar */}
-      {detail && (
-        <div className="shrink-0 border-t border-chrome/30 px-4 py-2.5">
-          <button
-            onClick={() => {
-              const issueUrl = detail.issue.htmlUrl;
-              const body = detail.issue.body ? `\n\n${detail.issue.body}` : '';
-              const prompt = `Issue #${detail.issue.number}: ${detail.issue.title}\n${issueUrl}${body}`;
-              openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title });
-            }}
-            className="w-full flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-interactive-focus hover:bg-interactive-hover text-white transition-colors"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            Create Job from Issue
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -21,6 +21,8 @@ import { UpdateButton } from './components/UpdateButton';
 import { XIcon } from './components/Icons';
 import { SearchInput } from './components/SearchInput';
 import { IssuesList } from './components/IssuesList';
+import { ResizeHandle } from './components/ResizeHandle';
+import { useResizable } from './hooks/useResizable';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
 import { getProjectColor } from '../shared/types';
 import { PROVIDER_CATALOG } from '../shared/providers';
@@ -31,6 +33,7 @@ function applyDarkClass(isDark: boolean) {
 }
 
 const isWindows = window.electronAPI.appGetPlatform() === 'win32';
+const isLinux = window.electronAPI.appGetPlatform() === 'linux';
 
 export default function App() {
   useLanguageSync();
@@ -69,6 +72,9 @@ export default function App() {
   const activeTab = useKanbanStore((s) => s.activeTab);
   const setActiveTab = useKanbanStore((s) => s.setActiveTab);
   const theme = useKanbanStore((s) => s.settings.theme);
+
+  const sidebar = useResizable({ initialWidth: 240, minWidth: 160, maxWidth: 480, side: 'right', storageKey: 'sidebar-width' });
+  const detailPanel = useResizable({ initialWidth: 480, minWidth: 320, maxWidth: 900, side: 'left', storageKey: 'detail-panel-width' });
 
   const applyResolvedTheme = useCallback((actual: 'light' | 'dark') => {
     applyDarkClass(actual === 'dark');
@@ -177,14 +183,15 @@ export default function App() {
   return (
     <div className="flex h-full">
       {/* Sidebar */}
-      <ProjectManager />
+      <ProjectManager width={sidebar.width} />
+      {!sidebarCollapsed && <ResizeHandle onMouseDown={sidebar.onMouseDown} side="right" />}
 
       {/* Main board area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Drag region / title bar */}
         <div
           className="h-10 flex items-center px-3 shrink-0 relative"
-          style={{ WebkitAppRegion: 'drag', ...(isWindows ? { paddingRight: 140 } : {}), ...(sidebarCollapsed && !isWindows ? { paddingLeft: 40 } : {}) } as React.CSSProperties}
+          style={{ WebkitAppRegion: 'drag', ...((isWindows || isLinux) ? { paddingRight: 140 } : {}), ...(sidebarCollapsed && !isWindows && !isLinux ? { paddingLeft: 40 } : {}) } as React.CSSProperties}
         >
           <div className="flex-1" />
 
@@ -294,7 +301,8 @@ export default function App() {
             ) : (
               <>
                 {!(selectedJobId && jobPanelExpanded) && <KanbanBoard />}
-                {selectedJobId && <JobDetailPanel />}
+                {selectedJobId && !jobPanelExpanded && <ResizeHandle onMouseDown={detailPanel.onMouseDown} side="left" />}
+                {selectedJobId && <JobDetailPanel width={detailPanel.width} />}
               </>
             )}
           </div>

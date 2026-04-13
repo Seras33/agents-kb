@@ -416,7 +416,11 @@ function ProjectDetailDialog({
   );
 }
 
-export function ProjectManager() {
+interface ProjectManagerProps {
+  width?: number;
+}
+
+export function ProjectManager({ width }: ProjectManagerProps) {
   const { t } = useTranslation();
   const projects = useKanbanStore((s) => s.projects);
   const jobs = useKanbanStore((s) => s.jobs);
@@ -704,7 +708,10 @@ export function ProjectManager() {
   };
 
   return (
-    <div className={`${sidebarCollapsed ? 'w-11' : 'w-60'} shrink-0 border-r border-chrome-subtle/70 bg-surface-secondary/80 flex flex-col transition-[width] duration-200 ease-out`}>
+    <div
+      className={`shrink-0 border-r border-chrome-subtle/70 bg-surface-secondary/80 flex flex-col ${sidebarCollapsed ? 'transition-[width] duration-200 ease-out' : ''}`}
+      style={{ width: sidebarCollapsed ? 44 : (width ?? 240) }}
+    >
       {/* Drag area for title bar */}
       <div
         className="h-10 shrink-0 flex items-center px-3"

@@ -2,13 +2,8 @@ import { CliSession } from './cli-session';
 import type { ProviderId } from '../shared/providers';
 import type { SessionPhase } from './base-session';
 
-/** Maps Cursor tool names to canonical names used by JobStepHistoryTracker's FILE_TOOLS set. */
-const CURSOR_TOOL_MAP: Record<string, string> = {
-  write: 'Write',
-  edit: 'Edit',
-  create: 'Write',
-  notebookEdit: 'NotebookEdit',
-};
+/** Maps canonical display tool names to names used by JobStepHistoryTracker's FILE_TOOLS set. */
+const CURSOR_FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
 
 export interface CursorSessionOptions {
   jobId: string;
@@ -155,15 +150,21 @@ export class CursorSession extends CliSession {
           this.lastAssistantText = '';
           const toolCall = parsed.tool_call || {};
           const toolName = this.extractToolName(toolCall);
-          const content = this.buildToolStartedContent(toolCall) || toolName;
+          const content = this.buildToolStartedContent(toolCall);
           this.emitOutput('tool-use', content, { toolName });
+
+          // Capture plan content from createPlanToolCall
+          const planText = this.extractCreatePlanContent(toolCall);
+          if (planText) {
+            this.planBuffer = planText;
+            this.emitOutput('plan', planText);
+          }
 
           // Emit pre-tool-call for file-modifying tools so the step history
           // tracker can capture "before" file states (enables diffs & checkpoints).
-          const canonicalName = CURSOR_TOOL_MAP[toolName];
-          if (canonicalName) {
+          if (CURSOR_FILE_TOOLS.has(toolName)) {
             const input = this.extractToolInput(toolCall);
-            if (input) this.emit('pre-tool-call', { name: canonicalName, input });
+            if (input) this.emit('pre-tool-call', { name: toolName, input });
           }
         } else if (parsed.subtype === 'completed') {
           const toolCall = parsed.tool_call || {};
@@ -260,15 +261,40 @@ export class CursorSession extends CliSession {
     return null;
   }
 
+  /** Extract full plan text from a createPlanToolCall, if present. */
+  private extractCreatePlanContent(toolCall: Record<string, unknown>): string | undefined {
+    const inner = toolCall.createPlanToolCall as Record<string, unknown> | undefined;
+    const plan = (inner?.args as Record<string, unknown> | undefined)?.plan;
+    if (typeof plan === 'string' && plan.trim()) return plan.trim();
+    return undefined;
+  }
+
+  /** Map from cursor CLI tool names to canonical display names. */
+  private static readonly TOOL_DISPLAY_NAMES: Record<string, string> = {
+    glob: 'Glob',
+    grep: 'Grep',
+    read: 'Read',
+    write: 'Write',
+    edit: 'Edit',
+    shell: 'Bash',
+    create: 'Write',
+    createPlan: 'Plan',
+    notebookEdit: 'NotebookEdit',
+    codebaseSearch: 'Search',
+    listDir: 'ListDir',
+    parallel: 'Parallel',
+  };
+
   /** Extract the tool name from a stream-json tool_call object. */
   private extractToolName(toolCall: Record<string, unknown>): string {
     // Tool calls are keyed like: { writeToolCall: {...}, readToolCall: {...} }
     for (const key of Object.keys(toolCall)) {
       if (key.endsWith('ToolCall')) {
-        return key.replace('ToolCall', '');
+        const raw = key.replace('ToolCall', '');
+        return CursorSession.TOOL_DISPLAY_NAMES[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
       }
     }
-    return 'tool';
+    return 'Tool';
   }
 
   /**

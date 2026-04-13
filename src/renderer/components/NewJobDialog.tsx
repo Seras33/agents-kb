@@ -51,7 +51,18 @@ export function NewJobDialog() {
   // The worktreeId to use for the job (auto-set when selecting a worktree branch)
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | undefined>(storeWorktreeId ?? undefined);
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
-  const defaultProvider = settings.providerSettings?.defaultProvider || 'claude';
+  // Resolve default provider: explicit setting > first available > 'claude'
+  const resolvedDefaultProvider = useMemo(() => {
+    if (settings.providerSettings?.defaultProvider) return settings.providerSettings.defaultProvider;
+    if (!providerStatuses) return 'claude' as ProviderId;
+    const firstAvailable = PROVIDER_CATALOG.find((p) => {
+      if (p.comingSoon) return false;
+      const s = providerStatuses[p.id];
+      return s?.installed && s?.authenticated;
+    });
+    return (firstAvailable?.id || 'claude') as ProviderId;
+  }, [settings.providerSettings?.defaultProvider, providerStatuses]);
+  const defaultProvider = resolvedDefaultProvider;
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>(defaultProvider);
   const [selectedCursorModel, setSelectedCursorModel] = useState(settings.providerSettings?.cursorModel || 'auto');
   const [selectedModel, setSelectedModel] = useState<ModelChoice>(settings.defaultModel);
@@ -752,6 +763,20 @@ export function NewJobDialog() {
                 options={availableModels}
                 value={selectedModel}
                 onChange={(v) => setSelectedModel(v as ModelChoice)}
+              />
+            </div>
+          </div>
+        )}
+        {availableProviders.length <= 1 && selectedProvider === 'cursor' && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                {t('newJob.model')}
+              </label>
+              <CompactSelect
+                options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                value={selectedCursorModel}
+                onChange={setSelectedCursorModel}
               />
             </div>
           </div>

@@ -100,6 +100,11 @@ function finalizeSection(section: OutputSection): OutputSection | null {
     return null;
   }
 
+  // Drop whitespace-only text sections (e.g. newlines between Cursor tool calls)
+  if (section.kind === 'text' && !section.content.trim()) {
+    return null;
+  }
+
   return section;
 }
 
