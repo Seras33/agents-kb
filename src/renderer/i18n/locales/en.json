@@ -112,10 +112,10 @@
       "permissionSkipAllDescription": "All permission checks bypassed (--dangerously-skip-permissions)",
       "permissionDefault": "Default",
       "permissionDefaultDescription": "Claude will ask for permission when needed",
-      "cavemanMode": "Caveman Mode",
-      "cavemanModeDescription": "Ultra-terse responses that cut ~75% tokens while keeping technical accuracy",
-      "cavemanModeShort": "Ultra-terse responses, ~75% fewer tokens",
-      "cavemanModeAppliesAll": "Also applies to Cursor and Codex jobs by adding terse-style instructions to the prompt. Claude uses a local skill when enabled."
+      "cavemanMode": "Caveman Mode (disabled)",
+      "cavemanModeDescription": "This feature has been disabled — it did not work as intended.",
+      "cavemanModeShort": "Feature disabled",
+      "cavemanModeAppliesAll": ""
     },
     "shortcuts": {
       "title": "Keyboard Shortcuts",
@@ -145,6 +145,10 @@
       "maintainersSeras33Role": "maintainer",
       "updates": "Updates",
       "updatesDescription": "Check for new versions on GitHub",
+      "settingsBackup": "Settings Backup",
+      "settingsBackupDescription": "Export or import your settings as a JSON file",
+      "exportSettings": "Export Settings",
+      "importSettings": "Import Settings",
       "resetSettings": "Reset all settings to defaults"
     },
     "providers": {
@@ -199,6 +203,7 @@
     "dropToStart": "Drop to start development",
     "noJobs": "No jobs",
     "allProjects": "All Projects",
+    "allWorktrees": "All Worktrees",
     "kanbanTab": "Kanban",
     "issuesTab": "Issues",
     "settingsTab": "Settings",
@@ -434,7 +439,10 @@
     "promptsTab": "Prompts",
     "commitPromptOverride": "Commit message prompt",
     "commitPromptOverrideDescription": "Override the global commit prompt for this project",
-    "usingGlobalPrompt": "Using global commit prompt"
+    "usingGlobalPrompt": "Using global commit prompt",
+    "permissionModeOverride": "Permission Mode",
+    "permissionModeOverrideDescription": "Override the global permission mode for this project",
+    "usingGlobalPermissionMode": "Using global setting ({{mode}})"
   },
   "diff": {
     "loadingDiff": "Loading diff...",

@@ -1,7 +1,8 @@
-import { useEffect, useCallback, useMemo, useRef } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from './hooks/useKanbanStore';
 import { useShortcut } from './hooks/useShortcut';
+import { useModifierDigitShortcut } from './hooks/useModifierDigitShortcut';
 import { useLanguageSync } from './hooks/useLanguageSync';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProjectManager } from './components/ProjectManager';
@@ -18,13 +19,14 @@ import { SetupScreen } from './components/SetupScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { Kbd } from './components/Kbd';
 import { UpdateButton } from './components/UpdateButton';
-import { XIcon } from './components/Icons';
+import { XIcon, ChevronDownIcon, SettingsIcon, ArrowUpFromLineIcon } from './components/Icons';
+import { GitPanel } from './features/git-panel';
 import { SearchInput } from './components/SearchInput';
 import { IssuesList } from './components/IssuesList';
 import { ResizeHandle } from './components/ResizeHandle';
 import { useResizable } from './hooks/useResizable';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
-import { getProjectColor } from '../shared/types';
+import { getProjectColor, getWorktreeColor } from '../shared/types';
 import { PROVIDER_CATALOG } from '../shared/providers';
 import type { ProviderId, ProviderHealthStatus } from '../shared/providers';
 
@@ -52,6 +54,7 @@ export default function App() {
   const setShowAdvancedSettings = useKanbanStore((s) => s.setShowAdvancedSettings);
   const showSkillsPanel = useKanbanStore((s) => s.showSkillsPanel);
   const setShowSkillsPanel = useKanbanStore((s) => s.setShowSkillsPanel);
+  const setOpenProjectDetailId = useKanbanStore((s) => s.setOpenProjectDetailId);
   const promptHistoryJobId = useKanbanStore((s) => s.promptHistoryJobId);
   const showWhatsNew = useKanbanStore((s) => s.showWhatsNew);
   const whatsNewDialogOpen = useKanbanStore((s) => s.whatsNewDialogOpen);
@@ -63,6 +66,7 @@ export default function App() {
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
   const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const selectProject = useKanbanStore((s) => s.selectProject);
+  const selectWorktree = useKanbanStore((s) => s.selectWorktree);
   const toggleTerminalForProject = useKanbanStore((s) => s.toggleTerminalForProject);
   const setShowAddTerminal = useKanbanStore((s) => s.setShowAddTerminal);
   const sidebarCollapsed = useKanbanStore((s) => s.sidebarCollapsed);
@@ -88,6 +92,99 @@ export default function App() {
     [projects, selectedProjectId],
   );
   const projectColor = selectedProject ? getProjectColor(selectedProject.color) : null;
+
+  // Project quick-switcher dropdown state
+  const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false);
+  const projectSwitcherRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!projectSwitcherOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (projectSwitcherRef.current && !projectSwitcherRef.current.contains(e.target as Node)) {
+        setProjectSwitcherOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [projectSwitcherOpen]);
+
+  // Worktree quick-switcher dropdown state
+  const [worktreeSwitcherOpen, setWorktreeSwitcherOpen] = useState(false);
+  const worktreeSwitcherRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!worktreeSwitcherOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (worktreeSwitcherRef.current && !worktreeSwitcherRef.current.contains(e.target as Node)) {
+        setWorktreeSwitcherOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [worktreeSwitcherOpen]);
+
+  // Git panel state (commit button in header)
+  const removeJob = useKanbanStore((s) => s.removeJob);
+  const patchJob = useKanbanStore((s) => s.patchJob);
+  const [gitPanel, setGitPanel] = useState<{
+    projectId: string;
+    branch: string;
+    isDirty: boolean;
+    hasUpstream: boolean;
+    worktreeId?: string;
+  } | null>(null);
+  const [branchInfo, setBranchInfo] = useState<{ name: string; dirtyFiles: number; ahead: number } | null>(null);
+
+  // Refresh branch info for the header chip
+  const refreshBranchInfo = useCallback(async () => {
+    if (!selectedProjectId || !selectedProject?.isGitRepo) { setBranchInfo(null); return; }
+    const branches = await window.electronAPI.gitBranchesStatus(selectedProjectId);
+    if (!branches) { setBranchInfo(null); return; }
+    const wId = selectedWorktreeId ?? undefined;
+    const current = wId ? branches.find((b) => b.worktreeId === wId) : branches.find((b) => b.isCurrent);
+    if (!current) { setBranchInfo(null); return; }
+    setBranchInfo({ name: current.name, dirtyFiles: current.dirtyFiles, ahead: current.ahead });
+  }, [selectedProjectId, selectedProject?.isGitRepo, selectedWorktreeId]);
+
+  useEffect(() => { void refreshBranchInfo(); }, [refreshBranchInfo]);
+  useEffect(() => {
+    if (!selectedProjectId || !selectedProject?.isGitRepo) return;
+    const id = setInterval(() => void refreshBranchInfo(), 5000);
+    return () => clearInterval(id);
+  }, [selectedProjectId, selectedProject?.isGitRepo, refreshBranchInfo]);
+
+  const openGitPanel = useCallback(async () => {
+    if (!selectedProjectId || !selectedProject?.isGitRepo) return;
+    const api = window.electronAPI;
+    const branches = await api.gitBranchesStatus(selectedProjectId);
+    if (!branches) return;
+    const worktreeId = selectedWorktreeId ?? undefined;
+    const current = worktreeId
+      ? branches.find((b) => b.worktreeId === worktreeId)
+      : branches.find((b) => b.isCurrent);
+    if (!current) return;
+    setGitPanel({
+      projectId: selectedProjectId,
+      branch: current.name,
+      isDirty: current.dirtyFiles > 0,
+      hasUpstream: current.hasUpstream,
+      worktreeId,
+    });
+  }, [selectedProjectId, selectedProject?.isGitRepo, selectedWorktreeId]);
+
+  useShortcut('openGitPanel', openGitPanel, { enabled: !!selectedProject?.isGitRepo });
+
+  const handleGitPanelCommitted = useCallback(
+    (result: { deletedJobIds?: string[]; archivedJobIds?: string[]; warning?: string }) => {
+      for (const jobId of result.deletedJobIds || []) removeJob(jobId);
+      for (const jobId of result.archivedJobIds || []) patchJob(jobId, { archivedAt: new Date().toISOString() });
+      void refreshBranchInfo();
+    },
+    [removeJob, patchJob, refreshBranchInfo],
+  );
+
+  const selectedWorktree = useMemo(
+    () => selectedProject?.worktrees?.find((w) => w.id === selectedWorktreeId) ?? null,
+    [selectedProject, selectedWorktreeId],
+  );
 
   const archivedCount = useMemo(() => {
     let filtered = selectedProjectId ? jobs.filter((j) => j.projectId === selectedProjectId) : jobs;
@@ -164,6 +261,21 @@ export default function App() {
   const toggleSidebar = useCallback(() => setSidebarCollapsed(!sidebarCollapsed), [setSidebarCollapsed, sidebarCollapsed]);
   useShortcut('toggleSidebar', toggleSidebar);
 
+  const switchViewTab = useCallback(
+    (index: number) => {
+      if (index === 1) setActiveTab('kanban');
+      else if (index === 2) setActiveTab('issues');
+    },
+    [setActiveTab],
+  );
+  useModifierDigitShortcut('switchViewTab', switchViewTab, { enabled: !!selectedProject?.isGitRepo });
+
+  const cycleViewTab = useCallback(
+    () => setActiveTab(activeTab === 'kanban' ? 'issues' : 'kanban'),
+    [activeTab, setActiveTab],
+  );
+  useShortcut('cycleViewTab', cycleViewTab, { enabled: !!selectedProject?.isGitRepo });
+
   // Show splash screen during initial health check
   if (providerStatuses === null && cliHealthLoading) {
     return <SplashScreen />;
@@ -236,27 +348,114 @@ export default function App() {
         {/* Project name + tabs row (below title bar) */}
         {!showAdvancedSettings && (
           <div className="flex items-center gap-2 px-3 pb-1 shrink-0">
-            {selectedProject ? (
-              <div className="flex items-center gap-1.5">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: projectColor! }}
-                />
-                <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[200px]">
-                  {selectedProject.name}
-                </span>
-                <button
-                  onClick={() => selectProject(null)}
-                  className="w-4 h-4 flex items-center justify-center rounded text-content-tertiary hover:text-content-primary hover:bg-surface-tertiary/80 transition-colors duration-150"
-                  title={t('kanban.clearProjectFilter')}
-                >
-                  <XIcon size={9} />
-                </button>
-              </div>
-            ) : (
-              <span className="text-sm font-medium text-content-tertiary">
-                {t('kanban.allProjects')}
-              </span>
+            {/* Project quick-switcher dropdown */}
+            <div className="relative" ref={projectSwitcherRef}>
+              <button
+                onClick={() => setProjectSwitcherOpen((o) => !o)}
+                className="flex items-center gap-1.5 px-1.5 py-0.5 -ml-1.5 rounded hover:bg-surface-tertiary/60 transition-colors duration-150 group"
+              >
+                {selectedProject ? (
+                  <>
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: projectColor! }}
+                    />
+                    <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[200px]">
+                      {selectedProject.name}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-medium text-content-tertiary">
+                    {t('kanban.allProjects')}
+                  </span>
+                )}
+                <ChevronDownIcon size={10} className="text-content-tertiary group-hover:text-content-secondary transition-colors" />
+              </button>
+              {projectSwitcherOpen && (
+                <div className="absolute top-full left-0 mt-1 z-50 min-w-[180px] max-w-[260px] py-1 rounded-lg border border-border-primary bg-surface-primary shadow-lg">
+                  <button
+                    onClick={() => { selectProject(null); setProjectSwitcherOpen(false); }}
+                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
+                      !selectedProjectId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                    }`}
+                  >
+                    {t('kanban.allProjects')}
+                  </button>
+                  {projects.map((p) => {
+                    const color = getProjectColor(p.color);
+                    const isActive = p.id === selectedProjectId;
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => { selectProject(p.id); setProjectSwitcherOpen(false); }}
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
+                          isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                        }`}
+                      >
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                        <span className="truncate">{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {/* Worktree quick-switcher dropdown */}
+            {selectedProject && selectedProject.worktrees && selectedProject.worktrees.length > 0 && (
+              <>
+                <span className="text-content-quaternary text-xs select-none">/</span>
+                <div className="relative" ref={worktreeSwitcherRef}>
+                  <button
+                    onClick={() => setWorktreeSwitcherOpen((o) => !o)}
+                    className="flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-surface-tertiary/60 transition-colors duration-150 group"
+                  >
+                    {selectedWorktree ? (
+                      <>
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: getWorktreeColor(selectedProject.worktrees!.indexOf(selectedWorktree)) }}
+                        />
+                        <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[160px]">
+                          {selectedWorktree.label || selectedWorktree.branch}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs font-medium text-content-tertiary">
+                        {t('kanban.allWorktrees')}
+                      </span>
+                    )}
+                    <ChevronDownIcon size={10} className="text-content-tertiary group-hover:text-content-secondary transition-colors" />
+                  </button>
+                  {worktreeSwitcherOpen && (
+                    <div className="absolute top-full left-0 mt-1 z-50 min-w-[180px] max-w-[260px] py-1 rounded-lg border border-border-primary bg-surface-primary shadow-lg">
+                      <button
+                        onClick={() => { selectWorktree(selectedProject!.id, null); setWorktreeSwitcherOpen(false); }}
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
+                          !selectedWorktreeId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                        }`}
+                      >
+                        {t('kanban.allWorktrees')}
+                      </button>
+                      {selectedProject.worktrees!.map((wt, idx) => {
+                        const wtColor = getWorktreeColor(idx);
+                        const isActive = wt.id === selectedWorktreeId;
+                        return (
+                          <button
+                            key={wt.id}
+                            onClick={() => { selectWorktree(selectedProject!.id, wt.id); setWorktreeSwitcherOpen(false); }}
+                            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
+                              isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                            }`}
+                          >
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: wtColor }} />
+                            <span className="truncate">{wt.label || wt.branch}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
             {selectedProject && selectedProject.isGitRepo && (
               <div className="flex items-center gap-0.5 ml-1">
@@ -281,6 +480,34 @@ export default function App() {
                   {t('kanban.issuesTab')}
                 </button>
               </div>
+            )}
+            {selectedProjectId && (
+              <>
+                <div className="flex-1" />
+                {selectedProject?.isGitRepo && branchInfo && (
+                  <button
+                    onClick={openGitPanel}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-surface-tertiary/60 text-content-tertiary hover:text-content-secondary transition-colors"
+                    title={`${t('gitPanel.commit')} (${branchInfo.name})   ⌘K`}
+                  >
+                    <ArrowUpFromLineIcon size={12} />
+                    <span className="text-[10px] font-medium max-w-[100px] truncate">{branchInfo.name}</span>
+                    {branchInfo.dirtyFiles > 0 && (
+                      <span className="text-[10px] font-semibold text-semantic-warning">±{branchInfo.dirtyFiles}</span>
+                    )}
+                    {branchInfo.ahead > 0 && (
+                      <span className="text-[10px] font-semibold text-column-development">{branchInfo.ahead}↑</span>
+                    )}
+                  </button>
+                )}
+                <button
+                  onClick={() => setOpenProjectDetailId(selectedProjectId)}
+                  className="p-1 rounded hover:bg-surface-tertiary/60 text-content-tertiary hover:text-content-secondary transition-colors"
+                  title={t('projectManager.projectDetails')}
+                >
+                  <SettingsIcon size={14} />
+                </button>
+              </>
             )}
           </div>
         )}
@@ -311,6 +538,21 @@ export default function App() {
       </div>
 
       {/* Modals */}
+      {gitPanel && selectedProject && (
+        <GitPanel
+          projectId={gitPanel.projectId}
+          branch={gitPanel.branch}
+          projectName={selectedProject.name}
+          projectColor={getProjectColor(selectedProject.color)}
+          isDirty={gitPanel.isDirty}
+          hasUpstream={gitPanel.hasUpstream}
+          worktreeId={gitPanel.worktreeId}
+          onClose={() => { setGitPanel(null); void refreshBranchInfo(); }}
+          onCommitted={handleGitPanelCommitted}
+          onPushed={() => void refreshBranchInfo()}
+          onBranchDeleted={() => void refreshBranchInfo()}
+        />
+      )}
       {showNewJobDialog && <NewJobDialog />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showSkillsPanel && <SkillsPanel onClose={() => setShowSkillsPanel(false)} />}

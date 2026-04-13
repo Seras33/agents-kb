@@ -287,6 +287,9 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: "toggleSidebar", label: "Toggle Project Explorer", keys: "mod+shift+b", enabled: true },
   { id: "closeJobDetail", label: "Close Job Panel", keys: "escape", enabled: true },
   { id: "searchJobs", label: "Search Jobs", keys: "mod+f", enabled: true },
+  { id: "switchViewTab", label: "Switch View Tab (1=Kanban, 2=Issues)", keys: "ctrl", enabled: true },
+  { id: "cycleViewTab", label: "Cycle View Tab", keys: "ctrl+tab", enabled: true },
+  { id: "openGitPanel", label: "Commit / Push", keys: "mod+k", enabled: true },
 ];
 
 export const DEFAULT_COMMIT_PROMPT =
@@ -489,6 +492,8 @@ export interface Project {
   worktrees?: Worktree[];
   /** Project-level prompt config overrides. Falls back to global settings when absent. */
   promptConfigs?: Partial<Record<string, PromptConfig>>;
+  /** Project-level permission mode override. Falls back to global settings when absent. */
+  permissionMode?: PermissionMode;
 }
 
 export interface OutputEntry {

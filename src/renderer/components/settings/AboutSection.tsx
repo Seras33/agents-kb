@@ -5,10 +5,11 @@ import { matchesFilter } from './shared';
 
 interface Props {
   onResetDefaults: () => void;
+  onSettingsImported?: (settings: import('../../types/index').AppSettings) => void;
   filter?: string;
 }
 
-export function AboutSection({ onResetDefaults, filter }: Props) {
+export function AboutSection({ onResetDefaults, onSettingsImported, filter }: Props) {
   const { t } = useTranslation();
   const [appVersion, setAppVersion] = useState<string>('');
 
@@ -31,6 +32,7 @@ export function AboutSection({ onResetDefaults, filter }: Props) {
       t('settings.about.maintainersSeras33Role'),
     ),
     updates: m('Updates', t('settings.about.updates'), 'check new versions github'),
+    exportImport: m('Export', 'Import', t('settings.about.exportSettings'), t('settings.about.importSettings'), 'backup restore'),
     reset: m('Reset all settings', t('settings.about.resetSettings'), 'defaults reset'),
   };
 
@@ -93,6 +95,36 @@ export function AboutSection({ onResetDefaults, filter }: Props) {
             </div>
             <CheckForUpdatesButton />
           </div>
+        )}
+
+        {show.exportImport && (
+          <>
+            <div className="border-t border-chrome-subtle/40" />
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.about.settingsBackup')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.about.settingsBackupDescription')}
+              </div>
+              <div className="flex items-center gap-3 mt-2">
+                <button
+                  onClick={() => window.electronAPI.settingsExport()}
+                  className="text-[11px] text-content-secondary hover:text-content-primary transition-colors"
+                >
+                  {t('settings.about.exportSettings')}
+                </button>
+                <span className="text-content-tertiary/40">|</span>
+                <button
+                  onClick={async () => {
+                    const imported = await window.electronAPI.settingsImport();
+                    if (imported) onSettingsImported?.(imported);
+                  }}
+                  className="text-[11px] text-content-secondary hover:text-content-primary transition-colors"
+                >
+                  {t('settings.about.importSettings')}
+                </button>
+              </div>
+            </div>
+          </>
         )}
 
         {show.reset && !filter && (

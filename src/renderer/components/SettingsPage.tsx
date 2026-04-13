@@ -104,8 +104,8 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
 
   const renderAllSections = () => (
     <div className="space-y-8">
-      <AccountSection />
-      <ProvidersSection local={local} patchSettings={patchSettings} />
+      <AccountSection filter={filter} />
+      <ProvidersSection local={local} patchSettings={patchSettings} filter={filter} />
       <AppearanceSection
         local={local}
         patchSettings={patchSettings}
@@ -123,8 +123,8 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
         normalizedDefaultEffort={normalizedDefaultEffort}
         filter={filter}
       />
-      <CursorSection local={local} patchSettings={patchSettings} />
-      <CodexSection local={local} patchSettings={patchSettings} />
+      <CursorSection local={local} patchSettings={patchSettings} filter={filter} />
+      <CodexSection local={local} patchSettings={patchSettings} filter={filter} />
       <ShortcutsSection
         local={local}
         patchSettings={patchSettings}
@@ -134,7 +134,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
         toggleHints={toggleHints}
         filter={filter}
       />
-      <AboutSection onResetDefaults={resetDefaults} filter={filter} />
+      <AboutSection onResetDefaults={resetDefaults} onSettingsImported={(s) => patchSettings(() => s)} filter={filter} />
     </div>
   );
 
@@ -178,7 +178,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
           />
         );
       case 'about':
-        return <AboutSection onResetDefaults={resetDefaults} />;
+        return <AboutSection onResetDefaults={resetDefaults} onSettingsImported={(s) => patchSettings(() => s)} />;
       default:
         return null;
     }

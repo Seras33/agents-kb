@@ -1,8 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AccountInfo } from '../../types/index';
+import { matchesFilter } from './shared';
 
-export function AccountSection() {
+interface Props {
+  filter?: string;
+}
+
+export function AccountSection({ filter }: Props = {}) {
   const { t } = useTranslation();
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
 
@@ -11,6 +16,9 @@ export function AccountSection() {
     const unsub = window.electronAPI.onAccountUpdated(setAccountInfo);
     return unsub;
   }, []);
+
+  const m = (...texts: string[]) => matchesFilter(filter, ...texts);
+  if (filter && !m('Account', t('settings.account.title'), 'email organization subscription')) return null;
 
   if (!accountInfo) {
     return (

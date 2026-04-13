@@ -194,8 +194,9 @@ export function ClaudeSection({
               </div>
             </div>
             <Toggle
-              checked={local.cavemanMode}
-              onChange={() => patchSettings({ cavemanMode: !local.cavemanMode })}
+              checked={false}
+              onChange={() => {}}
+              disabled
             />
           </div>
         )}

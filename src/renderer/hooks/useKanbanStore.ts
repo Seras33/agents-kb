@@ -59,6 +59,10 @@ interface KanbanState {
   /** Provider health statuses detected at startup */
   providerStatuses: Record<ProviderId, ProviderHealthStatus> | null;
 
+  // Project detail dialog (opened from header gear icon)
+  openProjectDetailId: string | null;
+  setOpenProjectDetailId: (id: string | null) => void;
+
   // Tab navigation
   activeTab: 'kanban' | 'issues';
   issuesCache: Record<string, { issues: GitHubIssue[]; fetchedAt: number; repoInfo: GitHubRepoInfo }>;
@@ -250,9 +254,10 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   newJobIssueInfo: null,
   showSettings: false,
   showSkillsPanel: false,
+  openProjectDetailId: null,
   showAdvancedSettings: false,
   advancedSettingsSection: null,
-  sidebarCollapsed: false,
+  sidebarCollapsed: true,
   searchQuery: '',
   activeTab: 'kanban',
   issuesCache: {},
@@ -419,6 +424,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   setShowNewJobDialog: (show) => set({ showNewJobDialog: show, ...(!show ? { newJobInitialPrompt: null, newJobIssueInfo: null } : {}) }),
   openNewJobWithPrompt: (prompt, issueInfo) => set({ showNewJobDialog: true, newJobInitialPrompt: prompt, newJobIssueInfo: issueInfo ?? null }),
   setShowSettings: (show) => set({ showSettings: show }),
+  setOpenProjectDetailId: (id) => set({ openProjectDetailId: id }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   setSearchQuery: (query) => set({ searchQuery: query }),
   setActiveTab: (tab) => set({ activeTab: tab, selectedIssueNumber: null }),

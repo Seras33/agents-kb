@@ -13,6 +13,7 @@ import {
   reorderProjects,
   setProjectDefaultBranch,
   setProjectColor,
+  setProjectPermissionMode,
   setProjectPromptConfig,
   getJobs,
   getJob,
@@ -804,7 +805,7 @@ async function startClaudeSession(
     model: isClaudeProvider ? (overrides?.model || effectiveThinking.model) : undefined,
     thinkingMode: isClaudeProvider ? effectiveThinking.thinkingMode : undefined,
     effort: isClaudeProvider ? (overrides?.effort || effectiveThinking.effort) : undefined,
-    permissionMode: settings.permissionMode,
+    permissionMode: project.permissionMode ?? settings.permissionMode,
     // Cursor-specific
     cursorModel: provider === 'cursor' ? job.cursorModel : undefined,
   });
@@ -1304,10 +1305,11 @@ async function rollbackWithModel(job: Job, projectPath: string, targetIndex: num
   const prompt = buildPromptText(config, `\n\n${serializeRollbackContext(rollbackPlan.targets, targetLabel)}`);
 
   const settings = getSettings();
+  const project = getProjects().find(p => p.id === job.projectId);
   await runClaudeEditTask(projectPath, prompt, {
     model: config.model,
     effort: config.effort,
-    permissionMode: settings.permissionMode,
+    permissionMode: project?.permissionMode ?? settings.permissionMode,
   });
   const valid = await validateRollbackTargets(projectPath, rollbackPlan.targets);
   if (!valid) {
@@ -1394,7 +1396,7 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
   // Mutation channels — all no-ops
   const noOpChannels = [
     'projects:add', 'projects:rename', 'projects:remove', 'projects:reorder',
-    'projects:set-default-branch', 'projects:set-color', 'projects:set-prompt-config', 'projects:open-folder', 'projects:open-in-editor',
+    'projects:set-default-branch', 'projects:set-color', 'projects:set-prompt-config', 'projects:set-permission-mode', 'projects:open-folder', 'projects:open-in-editor',
     'prompt:import-file',
     'git:list-branches', 'git:push', 'git:delete-branch', 'git:create-branch', 'git:commit', 'git:generate-commit-message', 'git:log',
     'git:list-changed-files', 'git:diff-file', 'git:discard-file', 'git:discard-all', 'git:unpushed-commits',
@@ -1451,8 +1453,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     runAutoDelete(getWindow);
   });
 
-  // Sync caveman skill on startup based on current settings (Claude). Cursor/Codex use prompt prefix in session-factory.
-  syncCavemanSkill(getSettings().cavemanMode);
+  // Caveman mode disabled — always uninstall the skill on startup.
+  syncCavemanSkill(false);
 
   // App version — always available
   ipcMain.handle('app:get-version', () => app.getVersion());
@@ -1612,6 +1614,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
   ipcMain.handle('projects:set-prompt-config', (_event, id: string, promptId: string, config: PromptConfig | null) => {
     return setProjectPromptConfig(id, promptId, config);
+  });
+
+  ipcMain.handle('projects:set-permission-mode', (_event, id: string, mode: PermissionMode | null) => {
+    return setProjectPermissionMode(id, mode);
   });
 
   ipcMain.handle('prompt:import-file', async () => {
@@ -2848,8 +2854,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         }
       }
     }
+    // Caveman mode disabled — ignore any attempt to enable it.
     if (partial.cavemanMode !== undefined) {
-      syncCavemanSkill(partial.cavemanMode);
+      syncCavemanSkill(false);
     }
     return getEffectiveSettings();
   });
@@ -2891,6 +2898,44 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       );
       if (!valid) return null;
       return parsed as ShortcutBinding[];
+    } catch {
+      return null;
+    }
+  });
+
+  // === Settings Export/Import ===
+  ipcMain.handle('settings:export', async () => {
+    const win = getWindow();
+    if (!win) return false;
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Export Settings',
+      defaultPath: 'agents-kb-settings.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    const settings = getStoredSettings();
+    await fs.promises.writeFile(result.filePath, JSON.stringify(settings, null, 2), 'utf-8');
+    return true;
+  });
+
+  ipcMain.handle('settings:import', async () => {
+    const win = getWindow();
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Import Settings',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    try {
+      const raw = await fs.promises.readFile(result.filePaths[0], 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+      updateSettings(parsed as Partial<AppSettings>);
+      if (parsed.theme) {
+        nativeTheme.themeSource = parsed.theme;
+      }
+      return getEffectiveSettings();
     } catch {
       return null;
     }

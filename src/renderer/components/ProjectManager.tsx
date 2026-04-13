@@ -5,9 +5,10 @@ import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { ClaudeMdEditor } from './ClaudeMdEditor';
 import { AdvancedPromptEditor } from './AdvancedPromptEditor';
-import { DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS } from '../../shared/types';
-import type { PromptConfig } from '../../shared/types';
+import { DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PERMISSION_MODE_CATALOG } from '../../shared/types';
+import type { PromptConfig, PermissionMode } from '../../shared/types';
 import { Toggle } from './settings/shared';
+import { SegmentedPicker } from './SegmentedPicker';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
 import type { KanbanColumn, Project, Worktree } from '../types/index';
@@ -64,6 +65,75 @@ function areBranchStatusMapsEqual(left: Map<string, BranchStatus[]>, right: Map<
 const COLUMN_ORDER: KanbanColumn[] = ['planning', 'development', 'done'];
 
 type DetailTab = 'details' | 'claude-md' | 'prompts';
+
+function ProjectPermissionMode({ project }: { project: Project }) {
+  const { t } = useTranslation();
+  const api = useElectronAPI();
+  const globalSettings = useKanbanStore((s) => s.settings);
+  const updateProjectInStore = useKanbanStore((s) => s.updateProject);
+
+  const hasOverride = project.permissionMode != null;
+  const effectiveMode = project.permissionMode ?? globalSettings.permissionMode;
+
+  const handleToggleOverride = async () => {
+    if (hasOverride) {
+      const updated = await api.projectsSetPermissionMode(project.id, null);
+      if (updated) updateProjectInStore(updated);
+    } else {
+      const updated = await api.projectsSetPermissionMode(project.id, globalSettings.permissionMode);
+      if (updated) updateProjectInStore(updated);
+    }
+  };
+
+  const handleChange = async (mode: PermissionMode) => {
+    const updated = await api.projectsSetPermissionMode(project.id, mode);
+    if (updated) updateProjectInStore(updated);
+  };
+
+  const modeLabel = (value: string) =>
+    value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault');
+  const modeDescription = (value: string) =>
+    value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription');
+
+  return (
+    <div className="px-5 py-4 space-y-4 border-b border-chrome-subtle/40">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[13px] text-content-primary">{t('projectManager.permissionModeOverride')}</div>
+            <div className="text-[11px] text-content-tertiary mt-0.5">
+              {t('projectManager.permissionModeOverrideDescription')}
+            </div>
+          </div>
+          <Toggle checked={hasOverride} onChange={handleToggleOverride} />
+        </div>
+
+        {hasOverride ? (
+          <div className="space-y-2">
+            <SegmentedPicker
+              options={PERMISSION_MODE_CATALOG.map((o) => ({
+                ...o,
+                label: modeLabel(o.value),
+                description: modeDescription(o.value),
+              }))}
+              value={effectiveMode}
+              onChange={handleChange}
+            />
+            <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
+              <span className="text-content-secondary font-medium">{modeLabel(effectiveMode)}</span> — {modeDescription(effectiveMode)}
+            </div>
+          </div>
+        ) : (
+          <div className="px-3 py-2 rounded-lg border border-chrome/40 bg-surface-tertiary/20">
+            <p className="text-[11px] text-content-tertiary italic">
+              {t('projectManager.usingGlobalPermissionMode', { mode: modeLabel(globalSettings.permissionMode) })}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function ProjectPromptEditor({ project }: { project: Project }) {
   const { t } = useTranslation();
@@ -509,7 +579,8 @@ function ProjectDetailDialog({
           </div>
         ) : (
           /* Prompts tab content */
-          <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
+            <ProjectPermissionMode project={project} />
             <ProjectPromptEditor project={project} />
           </div>
         )}
@@ -550,7 +621,14 @@ export function ProjectManager({ width }: ProjectManagerProps) {
   const setSidebarCollapsed = useKanbanStore((s) => s.setSidebarCollapsed);
   const setShowSettings = useKanbanStore((s) => s.setShowSettings);
   const setShowSkillsPanel = useKanbanStore((s) => s.setShowSkillsPanel);
-  const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
+  const openProjectDetailId = useKanbanStore((s) => s.openProjectDetailId);
+  const setOpenProjectDetailId = useKanbanStore((s) => s.setOpenProjectDetailId);
+  const [localDetailProjectId, setLocalDetailProjectId] = useState<string | null>(null);
+  const detailProjectId = openProjectDetailId ?? localDetailProjectId;
+  const setDetailProjectId = useCallback((id: string | null) => {
+    setOpenProjectDetailId(null);
+    setLocalDetailProjectId(id);
+  }, [setOpenProjectDetailId]);
   const [gitHistoryProjectId, setGitHistoryProjectId] = useState<string | null>(null);
   const [gitHistoryBranches, setGitHistoryBranches] = useState<{ branches: string[]; current: string } | null>(null);
   const [branchStatuses, setBranchStatuses] = useState<Map<string, BranchStatus[]>>(new Map());

@@ -32,11 +32,8 @@ export interface CreateSessionParams {
   cavemanMode?: boolean;
 }
 
-function applyCavemanToPrompt(prompt: string, provider: ProviderId, cavemanMode?: boolean): string {
-  if (!cavemanMode || provider === 'claude') return prompt;
-  if (provider === 'cursor' || provider === 'codex') {
-    return `${CAVEMAN_PROMPT_PREFIX.trimEnd()}\n\n${prompt}`;
-  }
+// Caveman mode disabled — always return prompt unchanged.
+function applyCavemanToPrompt(prompt: string, _provider: ProviderId, _cavemanMode?: boolean): string {
   return prompt;
 }
 

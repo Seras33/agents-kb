@@ -183,8 +183,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             <Toggle
-              checked={local.cavemanMode}
-              onChange={() => patchSettings({ cavemanMode: !local.cavemanMode })}
+              checked={false}
+              onChange={() => {}}
+              disabled
             />
           </div>
 

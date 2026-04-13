@@ -6,6 +6,7 @@ import { CompactSelect } from '../CompactSelect';
 import type { ProviderDefinition, ProviderHealthStatus, AppSettings } from '../../types/index';
 import { PROVIDER_CATALOG } from '../../types/index';
 import type { ProviderId } from '../../types/index';
+import { matchesFilter } from './shared';
 
 /* ─── Icons ─── */
 
@@ -284,9 +285,10 @@ function ProviderCard({ provider, status, settings, patchSettings, onRefresh }: 
 interface Props {
   local: AppSettings;
   patchSettings: (updater: Partial<AppSettings> | ((current: AppSettings) => AppSettings)) => void;
+  filter?: string;
 }
 
-export function ProvidersSection({ local, patchSettings }: Props) {
+export function ProvidersSection({ local, patchSettings, filter }: Props) {
   const { t } = useTranslation();
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
   const refreshProviderStatuses = useKanbanStore((s) => s.refreshProviderStatuses);
@@ -311,6 +313,9 @@ export function ProvidersSection({ local, patchSettings }: Props) {
       return true;
     });
   }, [providerStatuses]);
+
+  const providerNames = PROVIDER_CATALOG.map((p) => p.name).join(' ');
+  if (filter && !matchesFilter(filter, 'Providers', t('settings.providers.title'), 'claude cursor codex provider CLI', providerNames)) return null;
 
   const defaultProvider = local.providerSettings?.defaultProvider || 'claude';
   const showDefaultPicker = availableProviders.length > 1;

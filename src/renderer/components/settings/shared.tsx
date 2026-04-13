@@ -12,13 +12,14 @@ export const DEFAULT_SHORTCUT_LABELS = new Map(DEFAULT_SHORTCUTS.map((s) => [s.i
 
 /* ─── Toggle ─── */
 
-export function Toggle({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+export function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
   return (
     <button
       role="switch"
       aria-checked={checked}
       onClick={onChange}
-      className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${checked ? 'bg-btn-primary' : 'bg-chrome/40'
+      disabled={disabled}
+      className={`relative w-8 h-[18px] rounded-full transition-colors shrink-0 ${disabled ? 'bg-chrome/20 cursor-not-allowed opacity-50' : checked ? 'bg-btn-primary' : 'bg-chrome/40'
         }`}
     >
       <div

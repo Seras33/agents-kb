@@ -112,10 +112,10 @@
       "permissionSkipAllDescription": "Todas las verificaciones de permisos omitidas (--dangerously-skip-permissions)",
       "permissionDefault": "Predeterminado",
       "permissionDefaultDescription": "Claude pedirá permiso cuando sea necesario",
-      "cavemanMode": "Modo Caveman",
-      "cavemanModeDescription": "Respuestas ultra-concisas que reducen ~75% de tokens manteniendo precisión técnica",
-      "cavemanModeShort": "Respuestas ultra-concisas, ~75% menos tokens",
-      "cavemanModeAppliesAll": "También aplica a trabajos de Cursor y Codex añadiendo instrucciones de estilo conciso al prompt. Claude usa una skill local cuando está activo."
+      "cavemanMode": "Modo Caveman (deshabilitado)",
+      "cavemanModeDescription": "Esta función ha sido deshabilitada — no funcionaba como se esperaba.",
+      "cavemanModeShort": "Función deshabilitada",
+      "cavemanModeAppliesAll": ""
     },
     "shortcuts": {
       "title": "Atajos de teclado",
@@ -145,6 +145,10 @@
       "maintainersSeras33Role": "mantenedor",
       "updates": "Actualizaciones",
       "updatesDescription": "Buscar nuevas versiones en GitHub",
+      "settingsBackup": "Copia de seguridad",
+      "settingsBackupDescription": "Exportar o importar la configuración como archivo JSON",
+      "exportSettings": "Exportar configuración",
+      "importSettings": "Importar configuración",
       "resetSettings": "Restablecer toda la configuración a valores predeterminados"
     },
     "providers": {
@@ -199,6 +203,7 @@
     "dropToStart": "Soltar para iniciar desarrollo",
     "noJobs": "Sin jobs",
     "allProjects": "Todos los proyectos",
+    "allWorktrees": "Todos los worktrees",
     "kanbanTab": "Kanban",
     "issuesTab": "Issues",
     "settingsTab": "Configuración",
@@ -434,7 +439,10 @@
     "promptsTab": "Prompts",
     "commitPromptOverride": "Prompt de mensaje de commit",
     "commitPromptOverrideDescription": "Sobreescribir el prompt global de commit para este proyecto",
-    "usingGlobalPrompt": "Usando el prompt global de commit"
+    "usingGlobalPrompt": "Usando el prompt global de commit",
+    "permissionModeOverride": "Modo de permisos",
+    "permissionModeOverrideDescription": "Sobreescribir el modo de permisos global para este proyecto",
+    "usingGlobalPermissionMode": "Usando configuración global ({{mode}})"
   },
   "diff": {
     "loadingDiff": "Cargando diff...",

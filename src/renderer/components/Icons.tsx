@@ -137,6 +137,16 @@ export function BranchIcon({ size = 16, ...props }: IconProps) {
   );
 }
 
+export function ArrowUpFromLineIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...defaults(size, props)}>
+      <path d="M8 12V3" />
+      <path d="M4.5 6.5 8 3l3.5 3.5" />
+      <line x1="3" y1="14" x2="13" y2="14" />
+    </svg>
+  );
+}
+
 export function CodeXmlIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...defaults(size, props, '0 0 24 24', 2)}>

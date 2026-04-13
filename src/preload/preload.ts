@@ -12,6 +12,7 @@ const api: ElectronAPI = {
   projectsSetDefaultBranch: (id, branch) => ipcRenderer.invoke('projects:set-default-branch', id, branch),
   projectsSetColor: (id, color) => ipcRenderer.invoke('projects:set-color', id, color),
   projectsSetPromptConfig: (id, promptId, config) => ipcRenderer.invoke('projects:set-prompt-config', id, promptId, config),
+  projectsSetPermissionMode: (id, mode) => ipcRenderer.invoke('projects:set-permission-mode', id, mode),
   promptImportFile: () => ipcRenderer.invoke('prompt:import-file'),
   projectsOpenInEditor: (id, branch, worktreeId) => ipcRenderer.invoke('projects:open-in-editor', id, branch, worktreeId),
   projectsOpenFolder: (id, worktreeId) => ipcRenderer.invoke('projects:open-folder', id, worktreeId),
@@ -105,6 +106,10 @@ const api: ElectronAPI = {
   // Settings
   settingsGet: () => ipcRenderer.invoke('settings:get'),
   settingsUpdate: (partial) => ipcRenderer.invoke('settings:update', partial),
+
+  // Settings Export/Import
+  settingsExport: () => ipcRenderer.invoke('settings:export'),
+  settingsImport: () => ipcRenderer.invoke('settings:import'),
 
   // Shortcuts Export/Import
   shortcutsExport: (shortcuts) => ipcRenderer.invoke('shortcuts:export', shortcuts),

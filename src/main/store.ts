@@ -234,6 +234,19 @@ export function setProjectPromptConfig(
   return project;
 }
 
+export function setProjectPermissionMode(id: string, mode: import('../shared/types').PermissionMode | null): Project | undefined {
+  const projects = store.get('projects');
+  const project = projects.find(p => p.id === id);
+  if (!project) return undefined;
+  if (mode) {
+    project.permissionMode = mode;
+  } else {
+    delete project.permissionMode;
+  }
+  store.set('projects', projects);
+  return project;
+}
+
 export function setProjectColor(id: string, color: string | null): Project | undefined {
   const projects = store.get('projects');
   const project = projects.find(p => p.id === id);

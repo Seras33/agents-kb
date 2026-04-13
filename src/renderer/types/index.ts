@@ -30,6 +30,7 @@ export interface ElectronAPI {
   projectsSetDefaultBranch: (id: string, branch: string | null) => Promise<Project | undefined>;
   projectsSetColor: (id: string, color: string | null) => Promise<Project | undefined>;
   projectsSetPromptConfig: (id: string, promptId: string, config: import('../shared/types').PromptConfig | null) => Promise<Project | undefined>;
+  projectsSetPermissionMode: (id: string, mode: import('../shared/types').PermissionMode | null) => Promise<Project | undefined>;
   promptImportFile: () => Promise<string | null>;
   projectsOpenInEditor: (id: string, branch?: string, worktreeId?: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
   projectsOpenFolder: (id: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
@@ -123,6 +124,10 @@ export interface ElectronAPI {
   // Settings
   settingsGet: () => Promise<AppSettings>;
   settingsUpdate: (partial: Partial<AppSettings>) => Promise<AppSettings>;
+
+  // Settings Export/Import
+  settingsExport: () => Promise<boolean>;
+  settingsImport: () => Promise<AppSettings | null>;
 
   // Shortcuts Export/Import
   shortcutsExport: (shortcuts: ShortcutBinding[]) => Promise<boolean>;

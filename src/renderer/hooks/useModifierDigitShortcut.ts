@@ -3,6 +3,7 @@ import { useKanbanStore } from './useKanbanStore';
 
 interface ParsedModifiers {
   mod: boolean;
+  ctrl: boolean;
   alt: boolean;
 }
 
@@ -10,16 +11,24 @@ function parseModifiers(keys: string): ParsedModifiers {
   const parts = keys.toLowerCase().split('+');
   return {
     mod: parts.includes('mod'),
+    ctrl: parts.includes('ctrl'),
     alt: parts.includes('alt'),
   };
 }
 
 function modifiersMatch(parsed: ParsedModifiers, e: KeyboardEvent): boolean {
-  const modPressed = e.metaKey || e.ctrlKey;
-  const modMatch = parsed.mod ? modPressed : !modPressed;
+  if (parsed.ctrl) {
+    // "ctrl" = specifically ctrlKey, NOT metaKey
+    if (!e.ctrlKey || e.metaKey) return false;
+  } else if (parsed.mod) {
+    // "mod" = metaKey (Mac) or ctrlKey (Windows/Linux)
+    if (!(e.metaKey || e.ctrlKey)) return false;
+  } else {
+    if (e.metaKey || e.ctrlKey) return false;
+  }
   // Ignore shift state — some keyboard layouts require Shift to type digits.
   const altMatch = parsed.alt ? e.altKey : !e.altKey;
-  return modMatch && altMatch;
+  return altMatch;
 }
 
 function getDigit(e: KeyboardEvent): number | null {
