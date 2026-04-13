@@ -31,7 +31,7 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
     description: "Anthropic's CLI coding agent",
     cliCommand: 'claude',
     docsUrl: 'https://code.claude.com/docs/en/quickstart',
-    required: true,
+    required: false,
     authType: 'interactive',
   },
   {

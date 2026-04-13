@@ -23,6 +23,8 @@ import { SearchInput } from './components/SearchInput';
 import { IssuesList } from './components/IssuesList';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
 import { getProjectColor } from '../shared/types';
+import { PROVIDER_CATALOG } from '../shared/providers';
+import type { ProviderId, ProviderHealthStatus } from '../shared/providers';
 
 function applyDarkClass(isDark: boolean) {
   document.documentElement.classList.toggle('dark', isDark);
@@ -33,9 +35,9 @@ const isWindows = window.electronAPI.appGetPlatform() === 'win32';
 export default function App() {
   useLanguageSync();
   const { t } = useTranslation();
-  const cliHealth = useKanbanStore((s) => s.cliHealth);
   const cliHealthLoading = useKanbanStore((s) => s.cliHealthLoading);
-  const checkCliHealth = useKanbanStore((s) => s.checkCliHealth);
+  const checkProviderHealth = useKanbanStore((s) => s.checkProviderHealth);
+  const providerStatuses = useKanbanStore((s) => s.providerStatuses);
   const init = useKanbanStore((s) => s.init);
   const selectedJobId = useKanbanStore((s) => s.selectedJobId);
   const jobPanelExpanded = useKanbanStore((s) => s.jobPanelExpanded);
@@ -87,13 +89,22 @@ export default function App() {
     return filtered.filter((j) => !!j.archivedAt).length;
   }, [jobs, selectedProjectId, selectedWorktreeId]);
 
-  // Check CLI health on mount
+  // Check all provider health on mount
   useEffect(() => {
-    checkCliHealth();
-  }, [checkCliHealth]);
+    checkProviderHealth();
+  }, [checkProviderHealth]);
 
-  // Only initialize store once CLI is healthy
-  const cliReady = cliHealth?.installed && cliHealth?.authenticated;
+  // App is ready if at least one non-comingSoon provider is installed + authenticated
+  const anyProviderReady = useMemo(() => {
+    if (!providerStatuses) return false;
+    return PROVIDER_CATALOG.some((def) => {
+      if (def.comingSoon) return false;
+      const s = providerStatuses[def.id];
+      return s?.installed && (s.authenticated === true || s.authenticated === null);
+    });
+  }, [providerStatuses]);
+
+  const cliReady = anyProviderReady;
   useEffect(() => {
     if (cliReady) {
       init().catch((err) => console.error('[App] init failed:', err));
@@ -148,16 +159,16 @@ export default function App() {
   useShortcut('toggleSidebar', toggleSidebar);
 
   // Show splash screen during initial health check
-  if (cliHealth === null && cliHealthLoading) {
+  if (providerStatuses === null && cliHealthLoading) {
     return <SplashScreen />;
   }
 
-  // Show setup screen if CLI is not ready
+  // Show setup screen if no provider is ready
   if (!cliReady) {
     return (
       <SetupScreen
-        health={cliHealth ?? { installed: false, authenticated: false }}
-        onRetry={checkCliHealth}
+        providerStatuses={providerStatuses ?? {}}
+        onRetry={checkProviderHealth}
         loading={cliHealthLoading}
       />
     );

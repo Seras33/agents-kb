@@ -131,8 +131,8 @@ interface KanbanState {
   setProviderStatuses: (statuses: Record<ProviderId, ProviderHealthStatus>) => void;
   refreshProviderStatuses: () => Promise<void>;
 
-  // CLI Health
-  checkCliHealth: () => Promise<void>;
+  // Provider Health (replaces CLI-only check)
+  checkProviderHealth: () => Promise<void>;
 
   // Initialization
   init: () => Promise<void>;
@@ -682,14 +682,22 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     } catch { /* provider health check failed, leave current state */ }
   },
 
-  checkCliHealth: async () => {
+  checkProviderHealth: async () => {
     set({ cliHealthLoading: true });
     try {
-      const health = await window.electronAPI.cliCheckHealth();
-      set({ cliHealth: health, cliHealthLoading: false });
+      const statuses = await window.electronAPI.providersCheckHealth();
+      if (statuses) {
+        set({ providerStatuses: statuses });
+        // Derive legacy cliHealth from Claude provider for backward compatibility
+        const claude = statuses.claude;
+        if (claude) {
+          set({ cliHealth: { installed: claude.installed, authenticated: claude.authenticated === true, version: claude.version, error: claude.error } });
+        }
+      }
+      set({ cliHealthLoading: false });
     } catch {
       set({
-        cliHealth: { installed: false, authenticated: false, error: 'Failed to check CLI status.' },
+        cliHealth: { installed: false, authenticated: false, error: 'Failed to check provider status.' },
         cliHealthLoading: false,
       });
     }
