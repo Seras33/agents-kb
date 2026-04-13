@@ -110,6 +110,7 @@ const createWindow = () => {
   const isDark = nativeTheme.shouldUseDarkColors;
   const isMac = process.platform === 'darwin';
   const isWin = process.platform === 'win32';
+  const isLinux = process.platform === 'linux';
 
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -118,7 +119,7 @@ const createWindow = () => {
     minHeight: 600,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 16, y: 16 } } : {}),
-    ...(isWin ? { titleBarOverlay: {
+    ...(isWin || isLinux ? { titleBarOverlay: {
       color: isDark ? '#0c0a09' : '#f1f0ee',
       symbolColor: isDark ? '#e7e5e4' : '#1c1917',
       height: 40,

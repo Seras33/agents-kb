@@ -2,6 +2,8 @@
   "name": "agents-kb",
   "version": "0.0.20",
   "description": "The Kanban board for terminal-based agents",
+  "homepage": "https://github.com/Seras33/agents-kb",
+  "author": "seras33 & signorcrypto",
   "main": "out/main/main.js",
   "scripts": {
     "start": "electron-vite dev",
@@ -14,6 +16,7 @@
     "make:mac:arm64": "pnpm build && electron-builder --mac --arm64",
     "make:mac:x64": "pnpm build && electron-builder --mac --x64",
     "make:win": "pnpm build && electron-builder --win --x64",
+    "make:linux": "pnpm build && electron-builder --linux",
     "publish": "pnpm build && electron-builder --publish always"
   },
   "license": "MIT",
