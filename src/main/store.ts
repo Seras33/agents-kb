@@ -211,6 +211,29 @@ export function setProjectDefaultBranch(id: string, branch: string | null): Proj
   return project;
 }
 
+export function setProjectPromptConfig(
+  id: string,
+  promptId: string,
+  config: import('../shared/types').PromptConfig | null,
+): Project | undefined {
+  const projects = store.get('projects');
+  const project = projects.find(p => p.id === id);
+  if (!project) return undefined;
+  if (config) {
+    if (!project.promptConfigs) project.promptConfigs = {};
+    project.promptConfigs[promptId] = config;
+  } else {
+    if (project.promptConfigs) {
+      delete project.promptConfigs[promptId];
+      if (Object.keys(project.promptConfigs).length === 0) {
+        delete project.promptConfigs;
+      }
+    }
+  }
+  store.set('projects', projects);
+  return project;
+}
+
 export function setProjectColor(id: string, color: string | null): Project | undefined {
   const projects = store.get('projects');
   const project = projects.find(p => p.id === id);

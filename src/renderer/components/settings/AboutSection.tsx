@@ -20,6 +20,16 @@ export function AboutSection({ onResetDefaults, filter }: Props) {
 
   const show = {
     version: m('Version', t('settings.about.version'), 'installed version'),
+    maintainers: m(
+      'Maintainer',
+      'Seras33',
+      'SignorCrypto',
+      'founder',
+      'github',
+      t('settings.about.maintainersLabel'),
+      t('settings.about.maintainersSignorCryptoRole'),
+      t('settings.about.maintainersSeras33Role'),
+    ),
     updates: m('Updates', t('settings.about.updates'), 'check new versions github'),
     reset: m('Reset all settings', t('settings.about.resetSettings'), 'defaults reset'),
   };
@@ -40,6 +50,36 @@ export function AboutSection({ onResetDefaults, filter }: Props) {
               </div>
             </div>
             <span className="text-[11px] text-content-secondary font-mono">v{appVersion}</span>
+          </div>
+        )}
+
+        {show.maintainers && (
+          <div>
+            <div className="text-[13px] text-content-primary">{t('settings.about.maintainersLabel')}</div>
+            <div className="mt-0.5 space-y-1 text-[11px] text-content-tertiary">
+              <div>
+                <a
+                  href="https://github.com/SignorCrypto"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-content-secondary hover:text-content-primary underline-offset-2 hover:underline"
+                >
+                  SignorCrypto
+                </a>
+                <span className="text-content-tertiary"> — {t('settings.about.maintainersSignorCryptoRole')}</span>
+              </div>
+              <div>
+                <a
+                  href="https://github.com/Seras33"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-content-secondary hover:text-content-primary underline-offset-2 hover:underline"
+                >
+                  Seras33
+                </a>
+                <span className="text-content-tertiary"> — {t('settings.about.maintainersSeras33Role')}</span>
+              </div>
+            </div>
           </div>
         )}
 

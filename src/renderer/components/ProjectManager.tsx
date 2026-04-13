@@ -4,6 +4,10 @@ import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { ClaudeMdEditor } from './ClaudeMdEditor';
+import { AdvancedPromptEditor } from './AdvancedPromptEditor';
+import { DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS } from '../../shared/types';
+import type { PromptConfig } from '../../shared/types';
+import { Toggle } from './settings/shared';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
 import type { KanbanColumn, Project, Worktree } from '../types/index';
@@ -12,6 +16,7 @@ import { GitHistoryPanel } from '../features/git-history';
 import { GitPanel } from '../features/git-panel';
 import { NotificationBadge } from './NotificationBadge';
 import { StageIcon, getStageLabel } from './StageIcon';
+import { CustomSelect } from './CustomSelect';
 
 interface BranchStatus {
   name: string;
@@ -58,7 +63,94 @@ function areBranchStatusMapsEqual(left: Map<string, BranchStatus[]>, right: Map<
 
 const COLUMN_ORDER: KanbanColumn[] = ['planning', 'development', 'done'];
 
-type DetailTab = 'details' | 'claude-md';
+type DetailTab = 'details' | 'claude-md' | 'prompts';
+
+function ProjectPromptEditor({ project }: { project: Project }) {
+  const { t } = useTranslation();
+  const api = useElectronAPI();
+  const globalSettings = useKanbanStore((s) => s.settings);
+  const updateProjectInStore = useKanbanStore((s) => s.updateProject);
+
+  const hasOverride = !!project.promptConfigs?.commit;
+  const globalPrompt = globalSettings.promptConfigs?.commit?.prompt ?? DEFAULT_COMMIT_PROMPT;
+  const currentPrompt = project.promptConfigs?.commit?.prompt ?? globalPrompt;
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const handleToggleOverride = async () => {
+    if (hasOverride) {
+      const updated = await api.projectsSetPromptConfig(project.id, 'commit', null);
+      if (updated) updateProjectInStore(updated);
+    } else {
+      const config: PromptConfig = {
+        ...DEFAULT_PROMPT_CONFIGS.commit,
+        prompt: globalPrompt,
+      };
+      const updated = await api.projectsSetPromptConfig(project.id, 'commit', config);
+      if (updated) updateProjectInStore(updated);
+    }
+  };
+
+  const handlePromptChange = async (prompt: string) => {
+    const config: PromptConfig = {
+      ...(project.promptConfigs?.commit ?? DEFAULT_PROMPT_CONFIGS.commit),
+      prompt,
+    };
+    const updated = await api.projectsSetPromptConfig(project.id, 'commit', config);
+    if (updated) updateProjectInStore(updated);
+  };
+
+  return (
+    <div className="px-5 py-4 space-y-4">
+      {/* Commit prompt override */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[13px] text-content-primary">{t('projectManager.commitPromptOverride')}</div>
+            <div className="text-[11px] text-content-tertiary mt-0.5">
+              {t('projectManager.commitPromptOverrideDescription')}
+            </div>
+          </div>
+          <Toggle checked={hasOverride} onChange={handleToggleOverride} />
+        </div>
+
+        {hasOverride ? (
+          <div className="space-y-2">
+            <textarea
+              value={currentPrompt}
+              onChange={(e) => handlePromptChange(e.target.value)}
+              rows={4}
+              spellCheck={false}
+              className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-chrome bg-surface-elevated text-content-primary focus:outline-none focus:ring-2 focus:ring-focus-ring/40 transition-colors placeholder:text-content-tertiary resize-none"
+            />
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowAdvanced(true)}
+                className="text-[11px] text-content-tertiary hover:text-interactive-link-hover transition-colors"
+              >
+                {t('settings.git.openAdvancedEditor')}
+              </button>
+            </div>
+            {showAdvanced && (
+              <AdvancedPromptEditor
+                value={currentPrompt}
+                onSave={handlePromptChange}
+                onClose={() => setShowAdvanced(false)}
+                title={t('projectManager.commitPromptOverride')}
+                description={t('projectManager.commitPromptOverrideDescription')}
+                defaultValue={DEFAULT_COMMIT_PROMPT}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="px-3 py-2 rounded-lg border border-chrome/40 bg-surface-tertiary/20">
+            <p className="text-[11px] text-content-tertiary italic mb-1">{t('projectManager.usingGlobalPrompt')}</p>
+            <p className="text-xs font-mono text-content-tertiary/70 line-clamp-3">{globalPrompt}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function ProjectDetailDialog({
   project,
@@ -143,7 +235,7 @@ function ProjectDetailDialog({
     day: 'numeric',
   });
 
-  const isClaudeMdTab = activeTab === 'claude-md';
+  const isWideTab = activeTab === 'claude-md' || activeTab === 'prompts';
 
   return createPortal(
     <div
@@ -156,7 +248,7 @@ function ProjectDetailDialog({
       {/* Dialog */}
       <div
         ref={dialogRef}
-        className={`relative rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl shadow-surface-overlay/20 overflow-hidden animate-[dialogIn_150ms_ease-out] transition-[width] duration-200 ease-out flex flex-col ${isClaudeMdTab ? 'w-[560px] h-[480px]' : 'w-80'
+        className={`relative rounded-xl border border-chrome/50 bg-surface-elevated shadow-2xl shadow-surface-overlay/20 overflow-hidden animate-[dialogIn_150ms_ease-out] transition-[width] duration-200 ease-out flex flex-col ${isWideTab ? 'w-[560px] h-[480px]' : 'w-80'
           }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -221,6 +313,18 @@ function ProjectDetailDialog({
           >
             CLAUDE.md
             {activeTab === 'claude-md' && (
+              <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-active-indicator" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('prompts')}
+            className={`relative px-3 py-2 text-[11px] font-medium transition-colors ${activeTab === 'prompts'
+              ? 'text-content-primary'
+              : 'text-content-tertiary hover:text-content-secondary'
+              }`}
+          >
+            {t('projectManager.promptsTab')}
+            {activeTab === 'prompts' && (
               <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-active-indicator" />
             )}
           </button>
@@ -329,21 +433,17 @@ function ProjectDetailDialog({
               {branches.length > 0 && (
                 <div>
                   <span className="text-[10px] uppercase tracking-wider text-content-tertiary font-medium">Default Branch</span>
-                  <div className="relative mt-0.5">
-                    <select
+                  <div className="mt-0.5">
+                    <CustomSelect
+                      items={[
+                        { value: '', label: 'None (use current)' },
+                        ...branches.map((b) => ({ value: b, label: b })),
+                      ]}
                       value={project.defaultBranch || ''}
-                      onChange={(e) => onSetDefaultBranch(e.target.value || null)}
+                      onChange={(v) => onSetDefaultBranch(v || null)}
                       disabled={loadingBranches}
-                      className="w-full appearance-none px-2 pr-8 py-1 text-xs rounded border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                    >
-                      <option value="">None (use current)</option>
-                      {branches.map((b) => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
-                    </select>
-                    <svg className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M4 6l4 4 4-4" />
-                    </svg>
+                      size="sm"
+                    />
                   </div>
                 </div>
               )}
@@ -402,10 +502,15 @@ function ProjectDetailDialog({
               )}
             </div>
           </>
-        ) : (
+        ) : activeTab === 'claude-md' ? (
           /* CLAUDE.md tab content */
           <div className="flex-1 min-h-0 flex flex-col">
             <ClaudeMdEditor projectId={project.id} />
+          </div>
+        ) : (
+          /* Prompts tab content */
+          <div className="flex-1 min-h-0 flex flex-col">
+            <ProjectPromptEditor project={project} />
           </div>
         )}
 
@@ -1574,16 +1679,15 @@ export function ProjectManager({ width }: ProjectManagerProps) {
               </p>
 
               {/* Target branch picker */}
-              <select
-                value={wtMergeDialog.targetBranch}
-                onChange={(e) => setWtMergeDialog({ ...wtMergeDialog, targetBranch: e.target.value })}
-                disabled={wtMergeLoading}
-                className="mt-2 w-full rounded-md border border-chrome bg-surface-secondary px-2.5 py-1.5 text-xs text-content-primary focus:outline-none focus:ring-1 focus:ring-btn-primary"
-              >
-                {wtMergeDialog.branches.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
+              <div className="mt-2">
+                <CustomSelect
+                  items={wtMergeDialog.branches.map((b) => ({ value: b, label: b }))}
+                  value={wtMergeDialog.targetBranch}
+                  onChange={(v) => setWtMergeDialog({ ...wtMergeDialog, targetBranch: v })}
+                  disabled={wtMergeLoading}
+                  size="sm"
+                />
+              </div>
 
               {/* Delete after merge checkbox */}
               <label className="flex items-center gap-2 mt-3 cursor-pointer">

@@ -811,6 +811,12 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       }));
     });
 
+    api.onJobsAutoDeleted((jobIds) => {
+      set((s) => ({
+        jobs: s.jobs.filter(j => !jobIds.includes(j.id)),
+      }));
+    });
+
     api.onProjectUpdated((project) => {
       get().updateProject(project);
     });

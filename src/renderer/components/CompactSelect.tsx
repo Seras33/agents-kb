@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useDropdownPosition, Z_DROPDOWN_MENU } from '../hooks/useDropdownPosition';
 
 interface CompactSelectOption<T extends string> {
   value: T;
@@ -13,12 +14,6 @@ interface CompactSelectProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-const MENU_MAX_CAP_PX = 280;
-const VIEWPORT_PADDING = 8;
-const GAP_PX = 4;
-const MIN_OPEN_SPACE = 72;
-const Z_MENU = 80;
-
 export function CompactSelect<T extends string>({
   options,
   value,
@@ -29,108 +24,17 @@ export function CompactSelect<T extends string>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const [menuStyle, setMenuStyle] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-    maxHeight: number;
-  } | null>(null);
-
   const selected = options.find((o) => o.value === value);
   const hasDescriptions = options.some((o) => o.description);
 
-  const updateMenuPosition = useCallback(() => {
-    const trigger = triggerRef.current?.getBoundingClientRect();
-    if (!trigger) return;
-
-    const minWidth = hasDescriptions ? 240 : 130;
-    const menuWidth = Math.max(trigger.width, minWidth);
-    let left = trigger.right - menuWidth;
-    left = Math.max(
-      VIEWPORT_PADDING,
-      Math.min(left, window.innerWidth - menuWidth - VIEWPORT_PADDING),
-    );
-
-    const spaceBelow = window.innerHeight - trigger.bottom - VIEWPORT_PADDING;
-    const spaceAbove = trigger.top - VIEWPORT_PADDING;
-
-    const openDown =
-      spaceBelow >= MIN_OPEN_SPACE &&
-      (spaceBelow >= spaceAbove || spaceBelow >= MENU_MAX_CAP_PX * 0.45);
-
-    if (openDown) {
-      const maxHeight = Math.min(MENU_MAX_CAP_PX, Math.max(MIN_OPEN_SPACE, spaceBelow - GAP_PX));
-      setMenuStyle({
-        top: trigger.bottom + GAP_PX,
-        left,
-        width: menuWidth,
-        maxHeight,
-      });
-    } else {
-      const maxHeight = Math.min(MENU_MAX_CAP_PX, Math.max(MIN_OPEN_SPACE, spaceAbove - GAP_PX));
-      setMenuStyle({
-        bottom: window.innerHeight - trigger.top + GAP_PX,
-        left,
-        width: menuWidth,
-        maxHeight,
-      });
-    }
-  }, [hasDescriptions]);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setMenuStyle(null);
-      return;
-    }
-    updateMenuPosition();
-    const menu = menuRef.current;
-    if (menu) {
-      const ro = new ResizeObserver(() => updateMenuPosition());
-      ro.observe(menu);
-      return () => ro.disconnect();
-    }
-  }, [open, options.length, hasDescriptions, updateMenuPosition]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onResizeOrScroll = () => updateMenuPosition();
-    window.addEventListener('resize', onResizeOrScroll);
-    window.addEventListener('scroll', onResizeOrScroll, true);
-    return () => {
-      window.removeEventListener('resize', onResizeOrScroll);
-      window.removeEventListener('scroll', onResizeOrScroll, true);
-    };
-  }, [open, updateMenuPosition]);
-
-  // Close on outside click (menu is portaled — check trigger + menu)
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (
-        containerRef.current?.contains(t) ||
-        menuRef.current?.contains(t)
-      ) {
-        return;
-      }
-      setOpen(false);
-    };
-    document.addEventListener('mousedown', handler, true);
-    return () => document.removeEventListener('mousedown', handler, true);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [open]);
+  const { menuStyle } = useDropdownPosition({
+    open,
+    triggerRef,
+    menuRef,
+    containerRef,
+    minWidth: hasDescriptions ? 240 : 130,
+    onClose: () => setOpen(false),
+  });
 
   const menuNode =
     open &&
@@ -140,7 +44,7 @@ export function CompactSelect<T extends string>({
         ref={menuRef}
         style={{
           position: 'fixed',
-          zIndex: Z_MENU,
+          zIndex: Z_DROPDOWN_MENU,
           left: menuStyle.left,
           width: menuStyle.width,
           maxHeight: menuStyle.maxHeight,

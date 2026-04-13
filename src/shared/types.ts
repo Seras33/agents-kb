@@ -266,6 +266,7 @@ export interface AppSettings {
   deleteCompletedJobsOnCommit?: boolean;
   completedJobAction: CompletedJobAction;
   autoArchiveDays: number | null;
+  autoDeleteDays: number | null;
   permissionMode: PermissionMode;
   cavemanMode: boolean;
   lastSeenVersion: string;
@@ -326,6 +327,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notificationsEnabled: true,
   completedJobAction: "none",
   autoArchiveDays: null,
+  autoDeleteDays: null,
   permissionMode: "bypassPermissions",
   cavemanMode: false,
   lastSeenVersion: "0.0.0",
@@ -388,7 +390,17 @@ export interface TerminalSplit {
 /* ─── Kanban ─── */
 
 export type KanbanColumn = "planning" | "development" | "done";
-export type JobStatus = "running" | "waiting-input" | "plan-ready" | "completed" | "error" | "rejected";
+export type JobStatus =
+  | "running"
+  | "waiting-input"
+  | "plan-ready"
+  | "completed"
+  | "error"
+  | "rejected"
+  | "blocked";
+
+/** When to unblock a job that `dependsOnJobId` points to. */
+export type JobDependencyGate = "completed" | "plan-ready";
 export type CompletedJobAction = "none" | "archive" | "delete";
 
 export type JobFileSnapshotKind = "text" | "binary" | "created" | "deleted";
@@ -475,6 +487,8 @@ export interface Project {
   isGitRepo?: boolean;
   color?: ProjectColorId;
   worktrees?: Worktree[];
+  /** Project-level prompt config overrides. Falls back to global settings when absent. */
+  promptConfigs?: Partial<Record<string, PromptConfig>>;
 }
 
 export interface OutputEntry {
@@ -614,6 +628,11 @@ export interface Job {
   jobDetailDraftVersion?: number;
   archivedAt?: string;
   worktreeId?: string;
+  /** When set with `status: 'blocked'`, session starts only after the predecessor satisfies `dependencyGate`. */
+  dependsOnJobId?: string;
+  dependencyGate?: JobDependencyGate;
+  /** Set when the job was released from a dependency (manual clear or predecessor satisfied). */
+  dependencySatisfiedAt?: string;
 }
 
 /* --- Checkpoint Restore --- */

@@ -11,6 +11,8 @@ const api: ElectronAPI = {
   projectsReorder: (orderedIds) => ipcRenderer.invoke('projects:reorder', orderedIds),
   projectsSetDefaultBranch: (id, branch) => ipcRenderer.invoke('projects:set-default-branch', id, branch),
   projectsSetColor: (id, color) => ipcRenderer.invoke('projects:set-color', id, color),
+  projectsSetPromptConfig: (id, promptId, config) => ipcRenderer.invoke('projects:set-prompt-config', id, promptId, config),
+  promptImportFile: () => ipcRenderer.invoke('prompt:import-file'),
   projectsOpenInEditor: (id, branch, worktreeId) => ipcRenderer.invoke('projects:open-in-editor', id, branch, worktreeId),
   projectsOpenFolder: (id, worktreeId) => ipcRenderer.invoke('projects:open-folder', id, worktreeId),
 
@@ -47,7 +49,9 @@ const api: ElectronAPI = {
 
   // Jobs
   jobsList: () => ipcRenderer.invoke('jobs:list'),
-  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel) => ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel),
+  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, dependsOnJobId, dependencyGate) =>
+    ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, dependsOnJobId, dependencyGate),
+  jobsClearDependency: (jobId) => ipcRenderer.invoke('jobs:clear-dependency', jobId),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
   jobsDelete: (jobId, options) => ipcRenderer.invoke('jobs:delete', jobId, options),
   jobsArchive: (jobId) => ipcRenderer.invoke('jobs:archive', jobId),
@@ -246,6 +250,12 @@ const api: ElectronAPI = {
     ipcRenderer.on('jobs:auto-archived', handler);
     return () => ipcRenderer.removeListener('jobs:auto-archived', handler);
   },
+  onJobsAutoDeleted: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
+    ipcRenderer.on('jobs:auto-deleted', handler);
+    return () => ipcRenderer.removeListener('jobs:auto-deleted', handler);
+  },
+  runAutoCleanup: () => ipcRenderer.invoke('jobs:run-auto-cleanup'),
   onProjectUpdated: (callback) => {
     const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
     ipcRenderer.on('project:updated', handler);

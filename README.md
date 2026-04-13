@@ -49,6 +49,10 @@ If you like it and want to help, I really appreciate the interest. I will start 
 
 For the current contribution status, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
+## Maintainers
+
+**[SignorCrypto](https://github.com/SignorCrypto)** — founder and maintainer. **[Seras33](https://github.com/Seras33)** — maintainer.
+
 ## License
 
 MIT. See [LICENSE.md](./LICENSE.md).

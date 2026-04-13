@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 import { useShortcut } from '../../hooks/useShortcut';
-import { ProjectSelect } from '../../components/ProjectSelect';
+import { ProjectSelect, type ProjectSelectHandle } from '../../components/ProjectSelect';
+import { CustomSelect } from '../../components/CustomSelect';
 import { Input } from '../../components/Input';
 import { Kbd } from '../../components/Kbd';
 
@@ -26,7 +27,7 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
   const [name, setName] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const projectSelectRef = useRef<HTMLSelectElement>(null);
+  const projectSelectRef = useRef<ProjectSelectHandle>(null);
 
   // Get worktrees for selected project
   const selectedProject = projects.find((p) => p.id === projectId);
@@ -122,33 +123,17 @@ export function AddTerminalPopover({ defaultProjectId, defaultWorktreeId, pane, 
             <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
               {t('terminal.worktree')}
             </label>
-            <div className="relative">
-              <select
-                value={worktreeId}
-                onChange={(e) => setWorktreeId(e.target.value)}
-                className="w-full appearance-none pl-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-              >
-                <option value="">{t('terminal.mainDirectory')}</option>
-                {worktrees.map((wt) => (
-                  <option key={wt.id} value={wt.id}>
-                    {wt.label || wt.branch}
-                  </option>
-                ))}
-              </select>
-              <svg
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary"
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M4 6l4 4 4-4" />
-              </svg>
-            </div>
+            <CustomSelect
+              items={[
+                { value: '', label: t('terminal.mainDirectory') },
+                ...worktrees.map((wt) => ({
+                  value: wt.id,
+                  label: wt.label || wt.branch,
+                })),
+              ]}
+              value={worktreeId}
+              onChange={setWorktreeId}
+            />
           </div>
         )}
 

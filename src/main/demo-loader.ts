@@ -47,9 +47,12 @@ const demoBranchStatuses: Record<string, BranchStatus[]> = {
   'demo-proj-agents-kb': [
     { name: 'dev', isCurrent: true, ahead: 2, dirtyFiles: 4, hasUpstream: true },
     { name: 'feat/onboarding', isCurrent: false, ahead: 3, dirtyFiles: 0, hasUpstream: false },
+    { name: 'feat/job-dependencies', isCurrent: false, ahead: 0, dirtyFiles: 2, hasUpstream: false },
+    { name: 'feat/onboarding-wizard', isCurrent: false, ahead: 1, dirtyFiles: 0, hasUpstream: true },
   ],
   'demo-proj-billing-api': [
     { name: 'main', isCurrent: true, ahead: 1, dirtyFiles: 3, hasUpstream: true },
+    { name: 'experiment/stripe-dashboard', isCurrent: false, ahead: 0, dirtyFiles: 5, hasUpstream: false },
   ],
   'demo-proj-marketing-site': [
     { name: 'dev', isCurrent: true, ahead: 0, dirtyFiles: 7, hasUpstream: true },

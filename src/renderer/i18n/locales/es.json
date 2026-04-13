@@ -75,8 +75,18 @@
       "autoArchive": "Archivar automáticamente jobs completados",
       "autoArchiveDescription": "Archivar automáticamente los jobs después de un número de días",
       "days": "días",
+      "autoDelete": "Eliminar automáticamente jobs completados",
+      "autoDeleteDescription": "Eliminar permanentemente los jobs después de un número de días",
+      "syncCleanup": "Sincronizar limpieza",
+      "syncCleanupDescription": "Aplicar inmediatamente las reglas de archivado y eliminación",
+      "syncNow": "Sincronizar ahora",
       "commitPrompt": "Prompt del mensaje de commit",
-      "commitPromptDescription": "Usado para generar el mensaje de commit sugerido para las ramas git"
+      "commitPromptDescription": "Usado para generar el mensaje de commit sugerido para las ramas git",
+      "openAdvancedEditor": "Editor avanzado",
+      "importFile": "Importar archivo",
+      "resetToDefault": "Restablecer predeterminado",
+      "characters": "caracteres",
+      "unsavedChangesConfirm": "Tienes cambios sin guardar. ¿Descartar?"
     },
     "claude": {
       "title": "Claude",
@@ -130,6 +140,9 @@
       "title": "Acerca de",
       "version": "Versión",
       "versionDescription": "Versión actualmente instalada",
+      "maintainersLabel": "Mantenedores",
+      "maintainersSignorCryptoRole": "fundador y mantenedor",
+      "maintainersSeras33Role": "mantenedor",
       "updates": "Actualizaciones",
       "updatesDescription": "Buscar nuevas versiones en GitHub",
       "resetSettings": "Restablecer toda la configuración a valores predeterminados"
@@ -205,8 +218,12 @@
       "planReady": "Plan listo",
       "done": "Completado",
       "error": "Error",
-      "rejected": "Rechazado"
+      "rejected": "Rechazado",
+      "blocked": "En espera"
     },
+    "waitingOn": "Después de: {{title}}",
+    "blocksOthers": "{{count}} trabajo esperando",
+    "blocksOthers_plural": "{{count}} trabajos esperando",
     "hasRevertedSteps": "Tiene pasos revertidos",
     "archived": "Archivado",
     "less": "Menos",
@@ -257,7 +274,14 @@
     "ctx": "ctx",
     "modelLabel": "Modelo: {{model}}",
     "thinkingLabel": "Thinking: {{mode}}...",
-    "codexUsesDefaultModel": "Usa el modelo predeterminado"
+    "codexUsesDefaultModel": "Usa el modelo predeterminado",
+    "blockedExplanation": "Este job comienza cuando \"{{title}}\" alcance: {{gate}}.",
+    "blockedPredecessorMissing": "El job predecesor ya no está disponible. Puedes quitar la dependencia para iniciar manualmente.",
+    "openPredecessor": "Abrir job predecesor",
+    "clearDependency": "Quitar dependencia e iniciar",
+    "clearDependencyBusy": "Iniciando…",
+    "dependencyGateCompleted": "job completado",
+    "dependencyGatePlanReady": "plan listo"
   },
   "conversation": {
     "title": "Conversación",
@@ -318,8 +342,14 @@
     "codexDefaultModel": "predeterminado",
     "thinking": "Thinking",
     "effort": "Effort",
+    "expand": "Expandir",
+    "expandPrompt": "Expandir editor de prompt",
     "createJob": "Crear Job",
-    "creating": "Creando..."
+    "creating": "Creando...",
+    "runAfterJob": "Ejecutar después del job",
+    "dependencyNone": "Ninguno — iniciar de inmediato",
+    "dependencyGateCompleted": "Cuando el predecesor termine",
+    "dependencyGatePlanReady": "Cuando el plan del predecesor esté listo"
   },
   "issues": {
     "sortNewest": "Más recientes",
@@ -400,7 +430,11 @@
     "abortResolve": "Cancelar y resolver manualmente",
     "startingAI": "Iniciando...",
     "letAIResolve": "Resolver con IA",
-    "rename": "Renombrar"
+    "rename": "Renombrar",
+    "promptsTab": "Prompts",
+    "commitPromptOverride": "Prompt de mensaje de commit",
+    "commitPromptOverrideDescription": "Sobreescribir el prompt global de commit para este proyecto",
+    "usingGlobalPrompt": "Usando el prompt global de commit"
   },
   "diff": {
     "loadingDiff": "Cargando diff...",

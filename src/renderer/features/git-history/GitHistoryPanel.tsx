@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useGitHistory } from './useGitHistory';
 import { computeGraphLayout } from './graph-layout';
 import GitCommitRow from './GitCommitRow';
-import { CommitDetailView } from '../git-panel/CommitDetailView';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
+import { CustomSelect } from '../../components/CustomSelect';
 import type { GitCommit } from '../../types/index';
 
 const api = window.electronAPI;
@@ -33,7 +33,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
   const addJob = useKanbanStore((s) => s.addJob);
   const [initializing, setInitializing] = useState(false);
 
-  const [selectedCommit, setSelectedCommit] = useState<GitCommit | null>(null);
+  const [expandedHash, setExpandedHash] = useState<string | null>(null);
 
   // Filter commits by search query (client-side)
   const filteredCommits = useMemo(() => {
@@ -104,11 +104,7 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
   }, [loadMore]);
 
   const handleCommitClick = useCallback((commit: GitCommit) => {
-    setSelectedCommit(commit);
-  }, []);
-
-  const handleBack = useCallback(() => {
-    setSelectedCommit(null);
+    setExpandedHash((prev) => (prev === commit.hash ? null : commit.hash));
   }, []);
 
   const handleInitGit = useCallback(async () => {
@@ -196,39 +192,34 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
           <div className="flex items-center gap-2">
             {/* Branch selector with "All branches" option */}
             {branches && branches.length > 0 && (
-              <div className="relative">
-                <select
-                  value={showAllBranches ? ALL_BRANCHES_VALUE : (currentBranch || '')}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === ALL_BRANCHES_VALUE) {
-                      setShowAllBranches(true);
-                    } else {
-                      setShowAllBranches(false);
-                      if (val && val !== currentBranch) {
-                        onBranchChange?.(val);
-                      }
+              <CustomSelect
+                items={[
+                  { value: ALL_BRANCHES_VALUE, label: t('gitHistory.allBranches') },
+                  ...branches.map((b) => ({ value: b, label: b })),
+                ]}
+                value={showAllBranches ? ALL_BRANCHES_VALUE : (currentBranch || '')}
+                onChange={(val) => {
+                  if (val === ALL_BRANCHES_VALUE) {
+                    setShowAllBranches(true);
+                  } else {
+                    setShowAllBranches(false);
+                    if (val && val !== currentBranch) {
+                      onBranchChange?.(val);
                     }
-                  }}
-                  className="appearance-none text-[11px] font-medium bg-surface-tertiary/40 border border-chrome/40 rounded-md pl-5 pr-6 py-0.5 text-content-primary outline-none hover:bg-surface-tertiary/70 focus:ring-1 focus:ring-focus-ring/40 transition-colors cursor-pointer"
-                >
-                  <option value={ALL_BRANCHES_VALUE}>{t('gitHistory.allBranches')}</option>
-                  {branches.map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-                {/* Branch icon */}
-                <svg className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-content-tertiary" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="5" cy="4" r="2" />
-                  <circle cx="5" cy="12" r="2" />
-                  <circle cx="13" cy="8" r="2" />
-                  <path d="M5 6v4M7 12h4c1.1 0 2-.9 2-2" />
-                </svg>
-                {/* Chevron */}
-                <svg className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-content-tertiary" width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 6l4 4 4-4" />
-                </svg>
-              </div>
+                  }
+                }}
+                size="xs"
+                fullWidth={false}
+                dropdownMinWidth={220}
+                triggerIcon={
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-content-tertiary">
+                    <circle cx="5" cy="4" r="2" />
+                    <circle cx="5" cy="12" r="2" />
+                    <circle cx="13" cy="8" r="2" />
+                    <path d="M5 6v4M7 12h4c1.1 0 2-.9 2-2" />
+                  </svg>
+                }
+              />
             )}
             {/* Search toggle */}
             <button
@@ -286,14 +277,8 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
         )}
       </div>
 
-      {/* Scrollable commit list or detail view */}
+      {/* Scrollable commit list */}
       <div className="flex-1 overflow-auto min-h-0">
-        {selectedCommit ? (
-          <div className="px-4 py-2">
-            <CommitDetailView commit={selectedCommit} onBack={handleBack} />
-          </div>
-        ) : (
-        <>
         {/* Commit rows with inline graph */}
         <div className="min-w-0">
           {matchingHashes !== null ? (
@@ -301,7 +286,16 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
               layout.nodes.map((node, i) => {
                 if (!matchingHashes.has(node.commit.hash)) return null;
                 return (
-                  <GitCommitRow key={node.commit.hash} commit={node.commit} graphData={layout.rowGraphData[i]} onClick={handleCommitClick} />
+                  <div key={node.commit.hash}>
+                    <GitCommitRow commit={node.commit} graphData={layout.rowGraphData[i]} onClick={handleCommitClick} expanded={expandedHash === node.commit.hash} />
+                    {expandedHash === node.commit.hash && (
+                      <div className="pl-[72px] pr-4 pb-2">
+                        <div className="text-[11px] text-content-secondary whitespace-pre-wrap max-h-[3.6em] overflow-y-auto leading-[1.2em] scrollbar-thin">
+                          {node.commit.message}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 );
               })
             ) : (
@@ -315,7 +309,16 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
             )
           ) : (
             layout.nodes.map((node, i) => (
-              <GitCommitRow key={node.commit.hash} commit={node.commit} graphData={layout.rowGraphData[i]} onClick={handleCommitClick} />
+              <div key={node.commit.hash}>
+                <GitCommitRow commit={node.commit} graphData={layout.rowGraphData[i]} onClick={handleCommitClick} expanded={expandedHash === node.commit.hash} />
+                {expandedHash === node.commit.hash && (
+                  <div className="pl-[72px] pr-4 pb-2">
+                    <div className="text-[11px] text-content-secondary whitespace-pre-wrap max-h-[3.6em] overflow-y-auto leading-[1.2em] scrollbar-thin">
+                      {node.commit.message}
+                    </div>
+                  </div>
+                )}
+              </div>
             ))
           )}
         </div>
@@ -340,8 +343,6 @@ export function GitHistoryPanel({ projectId, isGitRepo = true, currentBranch, br
             <span className="text-[10px] text-content-tertiary/50">{t('gitHistory.endOfHistory')}</span>
           ) : null}
         </div>
-        </>
-        )}
       </div>
     </div>
   );

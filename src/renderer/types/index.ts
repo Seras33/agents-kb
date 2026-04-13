@@ -1,10 +1,10 @@
-export type { KanbanColumn, JobStatus, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail } from '../../shared/types';
+export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail } from '../../shared/types';
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
 export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings, CursorModelOption } from '../../shared/providers';
 export { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
 
-import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile, GitHubIssue, GitHubRepoInfo, GitHubIssueDetail } from '../../shared/types';
+import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile, GitHubIssue, GitHubRepoInfo, GitHubIssueDetail, JobDependencyGate } from '../../shared/types';
 import type { ProviderId, ProviderHealthStatus } from '../../shared/providers';
 
 // IPC API exposed via preload
@@ -29,6 +29,8 @@ export interface ElectronAPI {
   projectsReorder: (orderedIds: string[]) => Promise<Project[]>;
   projectsSetDefaultBranch: (id: string, branch: string | null) => Promise<Project | undefined>;
   projectsSetColor: (id: string, color: string | null) => Promise<Project | undefined>;
+  projectsSetPromptConfig: (id: string, promptId: string, config: import('../shared/types').PromptConfig | null) => Promise<Project | undefined>;
+  promptImportFile: () => Promise<string | null>;
   projectsOpenInEditor: (id: string, branch?: string, worktreeId?: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
   projectsOpenFolder: (id: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
 
@@ -71,7 +73,22 @@ export interface ElectronAPI {
 
   // Jobs
   jobsList: () => Promise<Job[]>;
-  jobsCreate: (projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string, provider?: ProviderId, cursorModel?: string) => Promise<Job>;
+  jobsCreate: (
+    projectId: string,
+    prompt: string,
+    skipPlanning?: boolean,
+    images?: JobImage[],
+    branch?: string,
+    model?: ModelChoice,
+    thinkingMode?: ThinkingMode,
+    effort?: EffortLevel,
+    worktreeId?: string,
+    provider?: ProviderId,
+    cursorModel?: string,
+    dependsOnJobId?: string,
+    dependencyGate?: JobDependencyGate,
+  ) => Promise<Job>;
+  jobsClearDependency: (jobId: string) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;
   jobsDelete: (jobId: string, options?: { rollback?: boolean }) => Promise<void>;
   jobsArchive: (jobId: string) => Promise<Job>;
@@ -171,6 +188,8 @@ export interface ElectronAPI {
   onJobComplete: (callback: (data: { jobId: string }) => void) => () => void;
   onJobFocus: (callback: (data: { jobId: string }) => void) => () => void;
   onJobsAutoArchived: (callback: (jobIds: string[]) => void) => () => void;
+  onJobsAutoDeleted: (callback: (jobIds: string[]) => void) => () => void;
+  runAutoCleanup: () => Promise<void>;
   onProjectUpdated: (callback: (project: Project) => void) => () => void;
 }
 

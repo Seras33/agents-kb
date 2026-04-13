@@ -75,8 +75,18 @@
       "autoArchive": "Archiviazione automatica job completati",
       "autoArchiveDescription": "Archivia automaticamente i job dopo un numero di giorni",
       "days": "giorni",
+      "autoDelete": "Eliminazione automatica job completati",
+      "autoDeleteDescription": "Elimina definitivamente i job dopo un numero di giorni",
+      "syncCleanup": "Sincronizza pulizia",
+      "syncCleanupDescription": "Applica immediatamente le regole di archiviazione ed eliminazione",
+      "syncNow": "Sincronizza ora",
       "commitPrompt": "Prompt messaggio di commit",
-      "commitPromptDescription": "Usato per generare il messaggio di commit suggerito per i branch git"
+      "commitPromptDescription": "Usato per generare il messaggio di commit suggerito per i branch git",
+      "openAdvancedEditor": "Editor avanzato",
+      "importFile": "Importa file",
+      "resetToDefault": "Ripristina predefinito",
+      "characters": "caratteri",
+      "unsavedChangesConfirm": "Hai modifiche non salvate. Vuoi scartarle?"
     },
     "claude": {
       "title": "Claude",
@@ -130,6 +140,9 @@
       "title": "Info",
       "version": "Versione",
       "versionDescription": "Versione attualmente installata",
+      "maintainersLabel": "Maintainer",
+      "maintainersSignorCryptoRole": "fondatore e maintainer",
+      "maintainersSeras33Role": "maintainer",
       "updates": "Aggiornamenti",
       "updatesDescription": "Controlla nuove versioni su GitHub",
       "resetSettings": "Ripristina tutte le impostazioni ai valori predefiniti"
@@ -205,8 +218,12 @@
       "planReady": "Piano pronto",
       "done": "Completato",
       "error": "Errore",
-      "rejected": "Rifiutato"
+      "rejected": "Rifiutato",
+      "blocked": "In attesa"
     },
+    "waitingOn": "Dopo: {{title}}",
+    "blocksOthers": "{{count}} job in attesa",
+    "blocksOthers_plural": "{{count}} job in attesa",
     "hasRevertedSteps": "Ha passi annullati",
     "archived": "Archiviato",
     "less": "Meno",
@@ -257,7 +274,14 @@
     "ctx": "ctx",
     "modelLabel": "Modello: {{model}}",
     "thinkingLabel": "Thinking: {{mode}}...",
-    "codexUsesDefaultModel": "Usa il modello predefinito"
+    "codexUsesDefaultModel": "Usa il modello predefinito",
+    "blockedExplanation": "Questo job parte quando \"{{title}}\" raggiunge: {{gate}}.",
+    "blockedPredecessorMissing": "Il job predecessore non è più disponibile. Puoi rimuovere la dipendenza per avviare manualmente.",
+    "openPredecessor": "Apri job predecessore",
+    "clearDependency": "Rimuovi dipendenza e avvia",
+    "clearDependencyBusy": "Avvio…",
+    "dependencyGateCompleted": "job completato",
+    "dependencyGatePlanReady": "piano pronto"
   },
   "conversation": {
     "title": "Conversazione",
@@ -318,8 +342,14 @@
     "codexDefaultModel": "predefinito",
     "thinking": "Thinking",
     "effort": "Effort",
+    "expand": "Espandi",
+    "expandPrompt": "Espandi editor prompt",
     "createJob": "Crea Job",
-    "creating": "Creazione..."
+    "creating": "Creazione...",
+    "runAfterJob": "Esegui dopo il job",
+    "dependencyNone": "Nessuno — avvia subito",
+    "dependencyGateCompleted": "Quando il predecessore è completato",
+    "dependencyGatePlanReady": "Quando il piano del predecessore è pronto"
   },
   "issues": {
     "sortNewest": "Più recenti",
@@ -400,7 +430,11 @@
     "abortResolve": "Annulla e risolvi manualmente",
     "startingAI": "Avvio...",
     "letAIResolve": "Risolvi con IA",
-    "rename": "Rinomina"
+    "rename": "Rinomina",
+    "promptsTab": "Prompt",
+    "commitPromptOverride": "Prompt messaggio di commit",
+    "commitPromptOverrideDescription": "Sovrascrivi il prompt globale per il commit di questo progetto",
+    "usingGlobalPrompt": "Usa il prompt globale per il commit"
   },
   "diff": {
     "loadingDiff": "Caricamento diff...",

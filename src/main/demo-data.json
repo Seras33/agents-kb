@@ -6,7 +6,26 @@
       "path": "/Users/demo/projects/agents-kb",
       "addedAt": "2026-02-15T10:00:00.000Z",
       "isGitRepo": true,
-      "color": "blue"
+      "defaultBranch": "dev",
+      "color": "blue",
+      "worktrees": [
+        {
+          "id": "demo-wt-agents-deps",
+          "projectId": "demo-proj-agents-kb",
+          "path": "/Users/demo/projects/agents-kb-wt/feat-job-deps",
+          "branch": "feat/job-dependencies",
+          "createdAt": "2026-03-08T11:00:00.000Z",
+          "label": "feat/job-deps"
+        },
+        {
+          "id": "demo-wt-agents-onboarding",
+          "projectId": "demo-proj-agents-kb",
+          "path": "/Users/demo/projects/agents-kb-wt/feat-onboarding",
+          "branch": "feat/onboarding-wizard",
+          "createdAt": "2026-03-07T15:30:00.000Z",
+          "label": "onboarding"
+        }
+      ]
     },
     {
       "id": "demo-proj-billing-api",
@@ -14,7 +33,18 @@
       "path": "/Users/demo/projects/billing-api",
       "addedAt": "2026-02-20T14:30:00.000Z",
       "isGitRepo": true,
-      "color": "emerald"
+      "defaultBranch": "main",
+      "color": "emerald",
+      "worktrees": [
+        {
+          "id": "demo-wt-billing-stripe-ui",
+          "projectId": "demo-proj-billing-api",
+          "path": "/Users/demo/projects/billing-api-wt/stripe-dashboard",
+          "branch": "experiment/stripe-dashboard",
+          "createdAt": "2026-03-09T08:00:00.000Z",
+          "label": "stripe-dashboard"
+        }
+      ]
     },
     {
       "id": "demo-proj-marketing-site",
@@ -386,6 +416,349 @@
       "editedFiles": ["src/webhooks/stripe.ts", "src/webhooks/verify.ts", "tests/webhooks/stripe.test.ts"],
       "outputLog": [],
       "rawMessages": []
+    },
+    {
+      "id": "demo-job-14",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "Wire job dependency UI into NewJobDialog and JobDetailPanel. Add i18n keys and demo fixtures.",
+      "title": "Job dependencies UI polish",
+      "column": "development",
+      "status": "running",
+      "branch": "feat/job-dependencies",
+      "worktreeId": "demo-wt-agents-deps",
+      "createdAt": "2026-03-10T09:45:00.000Z",
+      "planningStartedAt": "2026-03-10T09:45:05.000Z",
+      "planningEndedAt": "2026-03-10T09:50:00.000Z",
+      "planningElapsedMs": 295000,
+      "_developmentStartedAgoMs": 120000,
+      "model": "sonnet",
+      "effort": "default",
+      "planningTokens": { "inputTokens": 10200, "outputTokens": 3800 },
+      "developmentTokens": { "inputTokens": 25600, "outputTokens": 9100 },
+      "contextUsage": { "used": 112400, "limit": 200000 },
+      "planText": "## Plan: Dependencies UI\n\n1. Extend `NewJobDialog` with predecessor select + gate radios.\n2. Blocked state in `JobDetailPanel` with clear-dependency action.\n3. Update `demo-data.json` with worktree + chained jobs.",
+      "outputLog": [
+        { "timestamp": "2026-03-10T09:52:00.000Z", "type": "system", "content": "--- Planning complete. Starting development phase ---" },
+        { "timestamp": "2026-03-10T09:52:05.000Z", "type": "tool-use", "content": "Reading src/renderer/components/NewJobDialog.tsx", "toolName": "Read" },
+        { "timestamp": "2026-03-10T09:52:20.000Z", "type": "text", "content": "Adding worktree-aware labels on job cards next…" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-15",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "Build a three-step onboarding wizard: project path, provider health check, optional CLAUDE.md seed.",
+      "title": "Onboarding wizard (worktree)",
+      "column": "planning",
+      "status": "running",
+      "branch": "feat/onboarding-wizard",
+      "worktreeId": "demo-wt-agents-onboarding",
+      "createdAt": "2026-03-10T09:20:00.000Z",
+      "_planningStartedAgoMs": 60000,
+      "model": "opus",
+      "effort": "high",
+      "planningTokens": { "inputTokens": 8400, "outputTokens": 2100 },
+      "outputLog": [
+        { "timestamp": "2026-03-10T09:21:00.000Z", "type": "thinking", "content": "Mapping onboarding steps to existing Settings and project add flows…" },
+        { "timestamp": "2026-03-10T09:22:00.000Z", "type": "text", "content": "I'll reuse provider-health statuses for step 2 and gate Continue until Claude or another provider is ready." }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-16",
+      "projectId": "demo-proj-billing-api",
+      "prompt": "Prototype Stripe Customer Portal deep links and return URLs inside the experimental dashboard shell.",
+      "title": "Stripe portal links (worktree)",
+      "column": "development",
+      "status": "running",
+      "branch": "experiment/stripe-dashboard",
+      "worktreeId": "demo-wt-billing-stripe-ui",
+      "createdAt": "2026-03-10T08:50:00.000Z",
+      "planningStartedAt": "2026-03-10T08:50:05.000Z",
+      "planningEndedAt": "2026-03-10T08:54:00.000Z",
+      "planningElapsedMs": 235000,
+      "_developmentStartedAgoMs": 90000,
+      "provider": "cursor",
+      "cursorModel": "composer-2",
+      "thinkingMode": "sdkDefault",
+      "planningTokens": { "inputTokens": 6800, "outputTokens": 2400 },
+      "developmentTokens": { "inputTokens": 19200, "outputTokens": 7400 },
+      "contextUsage": { "used": 88400, "limit": 128000 },
+      "planText": "## Plan: Portal links\n\n- Add env-driven `PORTAL_RETURN_URL`\n- Dashboard card with copyable portal URL\n- Feature flag in config",
+      "outputLog": [
+        { "timestamp": "2026-03-10T08:55:00.000Z", "type": "tool-use", "content": "Editing src/dashboard/PortalCard.tsx", "toolName": "Edit" },
+        { "timestamp": "2026-03-10T08:55:30.000Z", "type": "text", "content": "Using Cursor agent stream to iterate on the portal deep-link helper…" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-17",
+      "projectId": "demo-proj-billing-api",
+      "prompt": "After the open Stripe webhook plan is approved, scaffold integration tests with stripe-mock and CI job.",
+      "title": "Webhook tests after plan approval",
+      "column": "planning",
+      "status": "blocked",
+      "branch": "main",
+      "createdAt": "2026-03-10T07:28:00.000Z",
+      "dependsOnJobId": "demo-job-01",
+      "dependencyGate": "plan-ready",
+      "model": "sonnet",
+      "effort": "default",
+      "outputLog": [
+        { "timestamp": "2026-03-10T07:28:05.000Z", "type": "system", "content": "--- Waiting for predecessor job (plan-ready): Dark mode toggle for settings ---" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-18",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "Emit WebSocket connection metrics (active count, churn) to the metrics endpoint after the leak fix ships.",
+      "title": "WS metrics after leak fix",
+      "column": "development",
+      "status": "blocked",
+      "branch": "dev",
+      "createdAt": "2026-03-10T07:00:00.000Z",
+      "dependsOnJobId": "demo-job-04",
+      "dependencyGate": "completed",
+      "model": "sonnet",
+      "effort": "default",
+      "skipPlanning": true,
+      "outputLog": [
+        { "timestamp": "2026-03-10T07:00:05.000Z", "type": "system", "content": "--- Waiting for predecessor job (completed): Hero section redesign ---" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-19",
+      "projectId": "demo-proj-marketing-site",
+      "prompt": "Replace legacy blog markdown pipeline with Contentlayer 2. Keep URL slugs and RSS compatible.",
+      "title": "Contentlayer 2 migration",
+      "column": "done",
+      "status": "rejected",
+      "branch": "dev",
+      "createdAt": "2026-03-08T10:00:00.000Z",
+      "planningStartedAt": "2026-03-08T10:00:05.000Z",
+      "planningEndedAt": "2026-03-08T10:04:00.000Z",
+      "planningElapsedMs": 235000,
+      "developmentStartedAt": "2026-03-08T10:04:05.000Z",
+      "rejectedAt": "2026-03-08T10:25:00.000Z",
+      "model": "haiku",
+      "effort": "low",
+      "planningTokens": { "inputTokens": 5100, "outputTokens": 1800 },
+      "developmentTokens": { "inputTokens": 14200, "outputTokens": 5200 },
+      "planText": "## Plan: Contentlayer 2\n\n- Bump deps\n- Migrate `contentlayer.config.ts`\n- Fix MDX imports",
+      "outputLog": [
+        { "timestamp": "2026-03-08T10:20:00.000Z", "type": "text", "content": "Rollback requested: team decided to stay on v1 until Q3." }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-20",
+      "projectId": "demo-proj-ml-pipeline",
+      "prompt": "Add a single CLI entrypoint `train.py --config configs/default.yaml` with Hydra overrides. No planning phase.",
+      "title": "Hydra train CLI (skip plan)",
+      "column": "development",
+      "status": "running",
+      "branch": "main",
+      "createdAt": "2026-03-10T06:30:00.000Z",
+      "skipPlanning": true,
+      "developmentStartedAt": "2026-03-10T06:30:05.000Z",
+      "_developmentStartedAgoMs": 45000,
+      "model": "opus",
+      "effort": "high",
+      "developmentTokens": { "inputTokens": 17800, "outputTokens": 6200 },
+      "contextUsage": { "used": 156000, "limit": 200000 },
+      "outputLog": [
+        { "timestamp": "2026-03-10T06:30:08.000Z", "type": "system", "content": "--- Development started (planning skipped) ---" },
+        { "timestamp": "2026-03-10T06:31:10.000Z", "type": "tool-use", "content": "Creating train.py with @hydra.main decorator", "toolName": "Write" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-21",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "Add request ID propagation across IPC and log lines for support bundles.",
+      "title": "Request ID propagation",
+      "column": "done",
+      "status": "completed",
+      "branch": "dev",
+      "createdAt": "2026-03-07T16:00:00.000Z",
+      "planningStartedAt": "2026-03-07T16:00:05.000Z",
+      "planningEndedAt": "2026-03-07T16:03:00.000Z",
+      "planningElapsedMs": 175000,
+      "developmentStartedAt": "2026-03-07T16:03:05.000Z",
+      "completedAt": "2026-03-07T16:28:00.000Z",
+      "developmentElapsedMs": 1495000,
+      "model": "sonnet",
+      "effort": "default",
+      "planningTokens": { "inputTokens": 7600, "outputTokens": 2600 },
+      "developmentTokens": { "inputTokens": 31200, "outputTokens": 10800 },
+      "userMessageUuids": ["uuid-initial-prompt", "uuid-followup-verbose-logs"],
+      "stepSnapshots": [
+        {
+          "id": "demo-snap-21-0",
+          "label": "Original",
+          "order": 0,
+          "startedAt": "2026-03-07T16:03:05.000Z",
+          "completedAt": "2026-03-07T16:10:00.000Z",
+          "appliedSeq": 1,
+          "files": [
+            {
+              "path": "src/main/logging.ts",
+              "kind": "text",
+              "beforeExists": true,
+              "afterExists": true,
+              "beforeIsBinary": false,
+              "afterIsBinary": false,
+              "beforeContent": "export function logInfo(msg: string) { console.log(msg); }\n",
+              "afterContent": "export function logInfo(msg: string, reqId?: string) { console.log(reqId ? `[${reqId}] ${msg}` : msg); }\n"
+            }
+          ]
+        },
+        {
+          "id": "demo-snap-21-1",
+          "label": "Follow-up #1",
+          "order": 1,
+          "startedAt": "2026-03-07T16:11:00.000Z",
+          "completedAt": "2026-03-07T16:18:00.000Z",
+          "appliedSeq": 2,
+          "rejectedAt": "2026-03-07T16:22:00.000Z",
+          "files": [
+            {
+              "path": "src/main/ipc-handlers.ts",
+              "kind": "text",
+              "beforeExists": true,
+              "afterExists": true,
+              "beforeIsBinary": false,
+              "afterIsBinary": false,
+              "beforeContent": "// ipc batch\n",
+              "afterContent": "// ipc batch + reqId wrapper (reverted in demo)\n"
+            }
+          ]
+        },
+        {
+          "id": "demo-snap-21-2",
+          "label": "Follow-up #2",
+          "order": 2,
+          "startedAt": "2026-03-07T16:23:00.000Z",
+          "completedAt": "2026-03-07T16:27:00.000Z",
+          "appliedSeq": 3,
+          "files": []
+        }
+      ],
+      "editedFiles": ["src/main/logging.ts", "src/renderer/utils/requestId.ts"],
+      "summaryText": "Request IDs are injected in main-process logs; renderer helper added for future use. One IPC batch experiment was rolled back.",
+      "outputLog": [],
+      "rawMessages": [],
+      "followUps": [
+        {
+          "prompt": "Also tag every IPC handler entry with the same request ID",
+          "timestamp": "2026-03-07T16:10:30.000Z",
+          "title": "IPC handler tags",
+          "rolledBack": true,
+          "summaryText": "Wrapped batched sender; reverted after review."
+        },
+        {
+          "prompt": "Expose requestId in the support bundle zip filename",
+          "timestamp": "2026-03-07T16:22:00.000Z",
+          "title": "Bundle filename"
+        }
+      ]
+    },
+    {
+      "id": "demo-job-22",
+      "projectId": "demo-proj-marketing-site",
+      "prompt": "Configure next/image for remote patterns and add blur placeholders for hero assets.",
+      "title": "next/image remote patterns",
+      "column": "planning",
+      "status": "waiting-input",
+      "branch": "dev",
+      "createdAt": "2026-03-10T05:30:00.000Z",
+      "planningStartedAt": "2026-03-10T05:30:05.000Z",
+      "model": "sonnet",
+      "effort": "default",
+      "planningTokens": { "inputTokens": 6200, "outputTokens": 1900 },
+      "waitingStartedAt": "2026-03-10T05:35:00.000Z",
+      "pendingQuestion": {
+        "questionId": "demo-multi-q-01",
+        "text": "Configuration choices for image pipeline",
+        "timestamp": "2026-03-10T05:35:00.000Z",
+        "subQuestions": [
+          {
+            "question": "Which image CDN domains should we allow?",
+            "header": "Remote patterns",
+            "options": [
+              { "label": "Cloudflare Images only", "description": "Single provider, simplest security review" },
+              { "label": "Cloudflare + Imgix", "description": "Marketing already uses Imgix for blog" }
+            ]
+          },
+          {
+            "question": "Blur placeholder strategy?",
+            "header": "Placeholders",
+            "options": [
+              { "label": "LQIP from build", "description": "Generate at build time" },
+              { "label": "Shimmer skeleton", "description": "CSS-only until load" }
+            ]
+          }
+        ]
+      },
+      "outputLog": [
+        { "timestamp": "2026-03-10T05:32:00.000Z", "type": "text", "content": "I need product input on allowed domains and placeholder UX before editing next.config." }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-23",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "Fan-out demo: two jobs wait on the same predecessor in docs — this card waits on demo-job-21 completion.",
+      "title": "Docs: job dependencies page",
+      "column": "planning",
+      "status": "blocked",
+      "branch": "dev",
+      "createdAt": "2026-03-10T04:00:00.000Z",
+      "dependsOnJobId": "demo-job-05",
+      "dependencyGate": "completed",
+      "model": "haiku",
+      "effort": "low",
+      "outputLog": [
+        { "timestamp": "2026-03-10T04:00:05.000Z", "type": "system", "content": "--- Waiting for predecessor job (completed): Drag-and-drop reordering ---" }
+      ],
+      "rawMessages": [],
+      "followUps": []
+    },
+    {
+      "id": "demo-job-24",
+      "projectId": "demo-proj-agents-kb",
+      "prompt": "This job already satisfied its dependency at demo load (predecessor completed). Shows dependencySatisfiedAt + cleared dependsOn in real runs; here we keep a completed sample.",
+      "title": "Post-release notes automation",
+      "column": "done",
+      "status": "completed",
+      "branch": "dev",
+      "createdAt": "2026-03-06T12:00:00.000Z",
+      "planningStartedAt": "2026-03-06T12:00:05.000Z",
+      "planningEndedAt": "2026-03-06T12:02:00.000Z",
+      "planningElapsedMs": 115000,
+      "developmentStartedAt": "2026-03-06T12:02:05.000Z",
+      "completedAt": "2026-03-06T12:18:00.000Z",
+      "developmentElapsedMs": 955000,
+      "dependencySatisfiedAt": "2026-03-06T12:02:02.000Z",
+      "model": "sonnet",
+      "effort": "default",
+      "planningTokens": { "inputTokens": 5400, "outputTokens": 2000 },
+      "developmentTokens": { "inputTokens": 19800, "outputTokens": 7200 },
+      "editedFiles": ["src/renderer/release-notes.ts", ".github/workflows/release.yml"],
+      "summaryText": "Release workflow now uploads bundled release notes when version tag matches package.json.",
+      "outputLog": [],
+      "rawMessages": [],
+      "followUps": []
     }
   ]
 }

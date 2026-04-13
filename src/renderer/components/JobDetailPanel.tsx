@@ -1046,6 +1046,10 @@ const ActionArea = memo(function ActionArea({
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
+  const jobs = useKanbanStore((s) => s.jobs);
+  const selectJob = useKanbanStore((s) => s.selectJob);
+  const api = useElectronAPI();
+  const [clearDependencyBusy, setClearDependencyBusy] = useState(false);
 
   // Resolve effective provider for development phase (override > job > settings default > first available)
   const resolvedDefaultProvider = useMemo(() => {
@@ -1116,6 +1120,55 @@ const ActionArea = memo(function ActionArea({
       <div className="shrink-0 px-3 py-2 border-t border-chrome-subtle/70">
         <div className="text-xs text-semantic-error bg-semantic-error-bg/20 rounded-md px-3 py-2 text-center">
           {t('jobDetail.changesRolledBack')}
+        </div>
+      </div>
+    );
+  }
+
+  if (job.status === 'blocked' && job.dependsOnJobId) {
+    const pred = jobs.find((j) => j.id === job.dependsOnJobId);
+    const predTitle = pred?.title || pred?.prompt?.slice(0, 100) || job.dependsOnJobId;
+    const gate = job.dependencyGate ?? 'completed';
+    const gateLabel =
+      gate === 'completed' ? t('jobDetail.dependencyGateCompleted') : t('jobDetail.dependencyGatePlanReady');
+
+    const handleClearDependency = async () => {
+      setClearDependencyBusy(true);
+      try {
+        const updated = await api.jobsClearDependency(job.id);
+        useKanbanStore.getState().updateJob(updated);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      } finally {
+        setClearDependencyBusy(false);
+      }
+    };
+
+    return (
+      <div className="shrink-0 px-3 py-2.5 border-t border-chrome-subtle/70 space-y-2">
+        <p className="text-xs text-content-secondary leading-relaxed">
+          {pred
+            ? t('jobDetail.blockedExplanation', { title: predTitle, gate: gateLabel })
+            : t('jobDetail.blockedPredecessorMissing')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {pred && (
+            <button
+              type="button"
+              onClick={() => selectJob(job.dependsOnJobId!)}
+              className="shrink-0 px-3 py-1.5 text-sm rounded-lg border border-chrome bg-surface-elevated text-content-primary hover:bg-surface-tertiary/60 transition-colors"
+            >
+              {t('jobDetail.openPredecessor')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleClearDependency()}
+            disabled={clearDependencyBusy}
+            className="shrink-0 px-3 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
+          >
+            {clearDependencyBusy ? t('jobDetail.clearDependencyBusy') : t('jobDetail.clearDependency')}
+          </button>
         </div>
       </div>
     );

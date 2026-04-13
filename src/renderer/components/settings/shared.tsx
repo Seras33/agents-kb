@@ -1,9 +1,12 @@
 import type { ShortcutBinding, ThemeMode, CompletedJobAction, Language } from '../../types/index';
 import { DEFAULT_SHORTCUTS } from '../../types/index';
 import { KbdRaw } from '../Kbd';
+import { useState } from 'react';
 import { Textarea } from '../Input';
 import { MODIFIER_SHORTCUT_IDS } from '../../hooks/useSettingsEditor';
 import { useTranslation } from 'react-i18next';
+import { AdvancedPromptEditor } from '../AdvancedPromptEditor';
+import { DEFAULT_COMMIT_PROMPT } from '../../../shared/types';
 
 export const DEFAULT_SHORTCUT_LABELS = new Map(DEFAULT_SHORTCUTS.map((s) => [s.id, s.label]));
 
@@ -76,6 +79,7 @@ export function CommitPromptEditor({
   onChange: (prompt: string) => void;
 }) {
   const { t } = useTranslation();
+  const [showAdvanced, setShowAdvanced] = useState(false);
   return (
     <div className="space-y-2">
       <div>
@@ -90,6 +94,24 @@ export function CommitPromptEditor({
         rows={3}
         className="text-xs font-mono"
       />
+      <div className="flex justify-end">
+        <button
+          onClick={() => setShowAdvanced(true)}
+          className="text-[11px] text-content-tertiary hover:text-interactive-link-hover transition-colors"
+        >
+          {t('settings.git.openAdvancedEditor')}
+        </button>
+      </div>
+      {showAdvanced && (
+        <AdvancedPromptEditor
+          value={value}
+          onSave={onChange}
+          onClose={() => setShowAdvanced(false)}
+          title={t('settings.git.commitPrompt')}
+          description={t('settings.git.commitPromptDescription')}
+          defaultValue={DEFAULT_COMMIT_PROMPT}
+        />
+      )}
     </div>
   );
 }

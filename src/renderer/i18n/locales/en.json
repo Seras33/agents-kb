@@ -75,8 +75,18 @@
       "autoArchive": "Auto-archive completed jobs",
       "autoArchiveDescription": "Automatically archive jobs after a number of days",
       "days": "days",
+      "autoDelete": "Auto-delete completed jobs",
+      "autoDeleteDescription": "Permanently delete jobs after a number of days",
+      "syncCleanup": "Sync cleanup",
+      "syncCleanupDescription": "Immediately apply archive and delete rules",
+      "syncNow": "Sync now",
       "commitPrompt": "Commit message prompt",
-      "commitPromptDescription": "Used to generate the suggested commit message for git branches"
+      "commitPromptDescription": "Used to generate the suggested commit message for git branches",
+      "openAdvancedEditor": "Advanced editor",
+      "importFile": "Import file",
+      "resetToDefault": "Reset to default",
+      "characters": "characters",
+      "unsavedChangesConfirm": "You have unsaved changes. Discard them?"
     },
     "claude": {
       "title": "Claude",
@@ -130,6 +140,9 @@
       "title": "About",
       "version": "Version",
       "versionDescription": "Currently installed version",
+      "maintainersLabel": "Maintainers",
+      "maintainersSignorCryptoRole": "founder and maintainer",
+      "maintainersSeras33Role": "maintainer",
       "updates": "Updates",
       "updatesDescription": "Check for new versions on GitHub",
       "resetSettings": "Reset all settings to defaults"
@@ -205,8 +218,12 @@
       "planReady": "Plan Ready",
       "done": "Done",
       "error": "Error",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "blocked": "Waiting"
     },
+    "waitingOn": "After: {{title}}",
+    "blocksOthers": "{{count}} job waiting",
+    "blocksOthers_plural": "{{count}} jobs waiting",
     "hasRevertedSteps": "Has reverted steps",
     "archived": "Archived",
     "less": "Less",
@@ -257,7 +274,14 @@
     "ctx": "ctx",
     "modelLabel": "Model: {{model}}",
     "thinkingLabel": "Thinking: {{mode}}...",
-    "codexUsesDefaultModel": "Uses the default model"
+    "codexUsesDefaultModel": "Uses the default model",
+    "blockedExplanation": "This job starts when \"{{title}}\" reaches: {{gate}}.",
+    "blockedPredecessorMissing": "Predecessor job is no longer available. You can remove the dependency to start manually.",
+    "openPredecessor": "Open predecessor",
+    "clearDependency": "Remove dependency and start",
+    "clearDependencyBusy": "Starting…",
+    "dependencyGateCompleted": "job completed",
+    "dependencyGatePlanReady": "plan ready"
   },
   "conversation": {
     "title": "Conversation",
@@ -318,8 +342,14 @@
     "codexDefaultModel": "default",
     "thinking": "Thinking",
     "effort": "Effort",
+    "expand": "Expand",
+    "expandPrompt": "Expand prompt editor",
     "createJob": "Create Job",
-    "creating": "Creating..."
+    "creating": "Creating...",
+    "runAfterJob": "Run after job",
+    "dependencyNone": "None — start immediately",
+    "dependencyGateCompleted": "When predecessor completes",
+    "dependencyGatePlanReady": "When predecessor plan is ready"
   },
   "issues": {
     "sortNewest": "Newest",
@@ -400,7 +430,11 @@
     "abortResolve": "Abort & resolve manually",
     "startingAI": "Starting...",
     "letAIResolve": "Let AI resolve",
-    "rename": "Rename"
+    "rename": "Rename",
+    "promptsTab": "Prompts",
+    "commitPromptOverride": "Commit message prompt",
+    "commitPromptOverrideDescription": "Override the global commit prompt for this project",
+    "usingGlobalPrompt": "Using global commit prompt"
   },
   "diff": {
     "loadingDiff": "Loading diff...",

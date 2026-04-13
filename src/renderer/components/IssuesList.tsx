@@ -674,9 +674,9 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
                   const prompt = `Issue #${detail.issue.number}: ${detail.issue.title}\n${issueUrl}${body}`;
                   openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title });
                 }}
-                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-interactive-focus hover:bg-interactive-hover text-white transition-colors"
+                className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-md bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors"
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>

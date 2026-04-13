@@ -9,14 +9,17 @@ import { SegmentedPicker } from './SegmentedPicker';
 import { CompactSelect } from './CompactSelect';
 import { MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
-import { ProjectSelect } from './ProjectSelect';
+import { ProjectSelect, type ProjectSelectHandle } from './ProjectSelect';
+import { CustomSelect } from './CustomSelect';
+import { AdvancedPromptEditor } from './AdvancedPromptEditor';
 import { Input } from './Input';
 import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../types/index';
-import type { ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
+import type { ModelChoice, EffortLevel, ThinkingMode, ProviderId, JobDependencyGate } from '../types/index';
 
 export function NewJobDialog() {
   const { t } = useTranslation();
   const projects = useKanbanStore((s) => s.projects);
+  const jobs = useKanbanStore((s) => s.jobs);
   const addJob = useKanbanStore((s) => s.addJob);
   const setShowNewJobDialog = useKanbanStore((s) => s.setShowNewJobDialog);
   const filteredProjectId = useKanbanStore((s) => s.selectedProjectId);
@@ -92,9 +95,12 @@ export function NewJobDialog() {
   const effortOptions = getEffortOptionsForThinking(currentModelOption, selectedThinkingMode);
   const normalizedSelectedEffort = normalizeEffortForThinking(currentModelOption, selectedThinkingMode, selectedEffort);
   const [error, setError] = useState('');
+  const [dependsOnJobId, setDependsOnJobId] = useState('');
+  const [dependencyGate, setDependencyGate] = useState<JobDependencyGate>('completed');
+  const [showExpandedPrompt, setShowExpandedPrompt] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const projectSelectRef = useRef<HTMLSelectElement>(null);
-  const branchSelectRef = useRef<HTMLSelectElement>(null);
+  const projectSelectRef = useRef<ProjectSelectHandle>(null);
+  const branchSelectRef = useRef<HTMLDivElement>(null);
 
   const togglePlan = useCallback(() => setSkipPlanning((v) => !v), []);
 
@@ -126,11 +132,25 @@ export function NewJobDialog() {
     return null;
   };
 
+  const dependencyCandidates = useMemo(() => {
+    if (!selectedProjectId) return [];
+    return jobs
+      .filter((j) => j.projectId === selectedProjectId && !j.archivedAt && j.column !== 'done'
+        && (selectedWorktreeId ? j.worktreeId === selectedWorktreeId : !j.worktreeId))
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [jobs, selectedProjectId, selectedWorktreeId]);
+
   useEffect(() => {
     if (normalizedSelectedEffort !== selectedEffort) {
       setSelectedEffort(normalizedSelectedEffort);
     }
   }, [normalizedSelectedEffort, selectedEffort]);
+
+  useEffect(() => {
+    setDependsOnJobId('');
+    setDependencyGate('completed');
+  }, [selectedProjectId]);
 
   useEffect(() => {
     if (!selectedProjectId) {
@@ -319,6 +339,8 @@ export function NewJobDialog() {
         worktreeIdToUse,
         providerToUse,
         cursorModelToUse,
+        dependsOnJobId || undefined,
+        dependsOnJobId ? dependencyGate : undefined,
       );
       addJob(job);
       setShowNewJobDialog(false);
@@ -342,8 +364,9 @@ export function NewJobDialog() {
   }, []), { ref: dialogRef, enabled: !filteredProjectId });
 
   useShortcut('focusBranch', useCallback(() => {
-    branchSelectRef.current?.focus();
-    branchSelectRef.current?.showPicker?.();
+    const btn = branchSelectRef.current?.querySelector('button');
+    btn?.focus();
+    btn?.click();
   }, []), { ref: dialogRef, enabled: branches.length > 0 });
 
   return (
@@ -355,7 +378,7 @@ export function NewJobDialog() {
       />
 
       {/* Dialog */}
-      <div ref={dialogRef} className="relative bg-surface-elevated rounded-xl shadow-2xl border border-chrome/50 w-full max-w-2xl mx-4 p-6">
+      <div ref={dialogRef} className="relative bg-surface-elevated rounded-xl shadow-2xl border border-chrome/50 w-full max-w-3xl mx-4 p-6">
         <h2 className="text-lg font-semibold mb-4">{t('newJob.title')}</h2>
 
         {/* Project selector */}
@@ -385,6 +408,33 @@ export function NewJobDialog() {
           )}
         </div>
 
+        {/* Optional: start after another job in this project */}
+        {selectedProjectId && dependencyCandidates.length > 0 && (
+          <div className="mb-4 space-y-2">
+            <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
+              {t('newJob.runAfterJob')}
+              <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent/15 text-accent normal-case tracking-normal">
+                Beta
+              </span>
+            </label>
+            <CustomSelect
+              items={[
+                { value: '', label: t('newJob.dependencyNone') },
+                ...dependencyCandidates.map((j) => ({
+                  value: j.id,
+                  label: (j.title || j.prompt).slice(0, 80) || j.id,
+                })),
+              ]}
+              value={dependsOnJobId}
+              onChange={(v) => {
+                setDependsOnJobId(v);
+                if (!v) setDependencyGate('completed');
+              }}
+            />
+            {/* Dependency gate toggle — hidden for now, defaults to 'completed' */}
+          </div>
+        )}
+
         {/* Branch selector */}
         {branches.length > 0 && (() => {
           const selectedProject = projects.find((p) => p.id === selectedProjectId);
@@ -402,19 +452,30 @@ export function NewJobDialog() {
               </label>
 
               {/* Main dropdown — includes real branches + "Create new branch…" action */}
-              <div className="relative">
-                <select
-                  ref={branchSelectRef}
+              <div ref={branchSelectRef}>
+                <CustomSelect
+                  items={[
+                    ...branches.map((b) => {
+                      const suffixes: string[] = [];
+                      if (b === currentBranch) suffixes.push('current');
+                      if (b === selectedProject?.defaultBranch) suffixes.push('default');
+                      if (worktreeBranches[b]) suffixes.push('worktree');
+                      const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
+                      return { value: b, label: `${b}${suffix}` };
+                    }),
+                    { value: CREATE_BRANCH_VALUE, label: `+ ${t('newJob.createNewBranch')}...`, isAction: true },
+                    { value: CREATE_WORKTREE_VALUE, label: `+ ${t('newJob.createWorktree')}...`, isAction: true },
+                  ]}
                   value={isCreatingBranch ? CREATE_BRANCH_VALUE : isCreatingWorktree ? CREATE_WORKTREE_VALUE : selectedBranch}
-                  onChange={(e) => {
-                    if (e.target.value === CREATE_BRANCH_VALUE) {
+                  onChange={(val) => {
+                    if (val === CREATE_BRANCH_VALUE) {
                       setIsCreatingBranch(true);
                       setIsCreatingWorktree(false);
                       setBranchError('');
                       setNewBranchName('');
                       setSelectedWorktreeId(undefined);
                       requestAnimationFrame(() => newBranchInputRef.current?.focus());
-                    } else if (e.target.value === CREATE_WORKTREE_VALUE) {
+                    } else if (val === CREATE_WORKTREE_VALUE) {
                       setIsCreatingWorktree(true);
                       setIsCreatingBranch(false);
                       setWorktreeFromExisting(false);
@@ -422,7 +483,6 @@ export function NewJobDialog() {
                       setBranchError('');
                       setNewBranchName('');
                       setSelectedWorktreeId(undefined);
-                      // Fetch remote branches for worktree creation
                       setLoadingRemoteBranches(true);
                       api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => {
                         setLoadingRemoteBranches(false);
@@ -434,34 +494,14 @@ export function NewJobDialog() {
                     } else {
                       setIsCreatingBranch(false);
                       setIsCreatingWorktree(false);
-                      setSelectedBranch(e.target.value);
+                      setSelectedBranch(val);
                       setNewBranchName('');
                       setBranchError('');
-                      // Auto-route to worktree if the branch has one
-                      setSelectedWorktreeId(worktreeBranches[e.target.value] || undefined);
+                      setSelectedWorktreeId(worktreeBranches[val] || undefined);
                     }
                   }}
                   disabled={loadingBranches}
-                  className="w-full appearance-none px-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                >
-                  {branches.map((b) => {
-                    const suffixes: string[] = [];
-                    if (b === currentBranch) suffixes.push('current');
-                    if (b === selectedProject?.defaultBranch) suffixes.push('default');
-                    if (worktreeBranches[b]) suffixes.push('worktree');
-                    const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
-                    return (
-                      <option key={b} value={b}>
-                        {b}{suffix}
-                      </option>
-                    );
-                  })}
-                  <option value={CREATE_BRANCH_VALUE}>+ {t('newJob.createNewBranch')}...</option>
-                  <option value={CREATE_WORKTREE_VALUE}>+ {t('newJob.createWorktree')}...</option>
-                </select>
-                <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 6l4 4 4-4" />
-                </svg>
+                />
               </div>
 
               {/* New branch fields — revealed when "Create new branch" is selected */}
@@ -483,29 +523,19 @@ export function NewJobDialog() {
                   )}
                   <div>
                     <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
-                    <div className="relative">
-                      <select
-                        value={selectedBranch}
-                        onChange={(e) => setSelectedBranch(e.target.value)}
-                        disabled={loadingBranches}
-                        className="w-full appearance-none px-3 pr-10 py-1.5 text-xs rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                      >
-                        {branches.map((b) => {
-                          const suffixes: string[] = [];
-                          if (b === currentBranch) suffixes.push('current');
-                          if (b === selectedProject?.defaultBranch) suffixes.push('default');
-                          const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
-                          return (
-                            <option key={b} value={b}>
-                              {b}{suffix}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 6l4 4 4-4" />
-                      </svg>
-                    </div>
+                    <CustomSelect
+                      items={branches.map((b) => {
+                        const suffixes: string[] = [];
+                        if (b === currentBranch) suffixes.push('current');
+                        if (b === selectedProject?.defaultBranch) suffixes.push('default');
+                        const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
+                        return { value: b, label: `${b}${suffix}` };
+                      })}
+                      value={selectedBranch}
+                      onChange={setSelectedBranch}
+                      disabled={loadingBranches}
+                      size="sm"
+                    />
                   </div>
                 </div>
               )}
@@ -515,23 +545,20 @@ export function NewJobDialog() {
                 <div className="mt-2 space-y-2">
                   {/* Reuse orphan worktree folder */}
                   {orphanWorktrees.length > 0 && (
-                    <div className="relative">
+                    <div>
                       <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
-                      <select
+                      <CustomSelect
+                        items={[
+                          { value: '', label: t('newJob.createNewFolder') },
+                          ...orphanWorktrees.map((o) => ({
+                            value: o.path,
+                            label: `${o.path.split('/').pop()} (${o.branch})`,
+                          })),
+                        ]}
                         value={selectedOrphanPath}
-                        onChange={(e) => setSelectedOrphanPath(e.target.value)}
-                        className="w-full appearance-none px-3 pr-10 py-1.5 text-xs rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                      >
-                        <option value="">{t('newJob.createNewFolder')}</option>
-                        {orphanWorktrees.map((o) => (
-                          <option key={o.path} value={o.path}>
-                            {o.path.split('/').pop()} ({o.branch})
-                          </option>
-                        ))}
-                      </select>
-                      <svg className="pointer-events-none absolute right-3 bottom-2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 6l4 4 4-4" />
-                      </svg>
+                        onChange={setSelectedOrphanPath}
+                        size="sm"
+                      />
                     </div>
                   )}
 
@@ -573,40 +600,32 @@ export function NewJobDialog() {
                   {worktreeFromExisting ? (
                     <>
                       {/* Existing branch picker (local + remote) */}
-                      <div className="relative">
-                        <select
-                          value={worktreeExistingBranch}
-                          onChange={(e) => {
-                            setWorktreeExistingBranch(e.target.value);
-                            if (branchError) setBranchError('');
-                          }}
-                          disabled={loadingRemoteBranches}
-                          className="w-full appearance-none px-3 pr-10 py-2 text-sm rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                        >
-                          <option value="" disabled>{t('newJob.selectBranchPlaceholder')}...</option>
-                          {branches.filter((b) => !worktreeBranches[b] && b !== currentBranch).length > 0 && (
-                            <optgroup label={t('newJob.localBranches')}>
-                              {branches
-                                .filter((b) => !worktreeBranches[b] && b !== currentBranch)
-                                .map((b) => (
-                                  <option key={`local-${b}`} value={b}>{b}</option>
-                                ))}
-                            </optgroup>
-                          )}
-                          {remoteBranches.length > 0 && (
-                            <optgroup label={t('newJob.remoteBranches')}>
-                              {remoteBranches.map((b) => (
-                                <option key={`remote-${b}`} value={`remote:${b}`}>
-                                  origin/{b}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                        <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M4 6l4 4 4-4" />
-                        </svg>
-                      </div>
+                      <CustomSelect
+                        items={(() => {
+                          const items: import('./CustomSelect').SelectItem[] = [];
+                          const localFiltered = branches.filter((b) => !worktreeBranches[b] && b !== currentBranch);
+                          if (localFiltered.length > 0) {
+                            items.push({
+                              label: t('newJob.localBranches'),
+                              options: localFiltered.map((b) => ({ value: b, label: b })),
+                            });
+                          }
+                          if (remoteBranches.length > 0) {
+                            items.push({
+                              label: t('newJob.remoteBranches'),
+                              options: remoteBranches.map((b) => ({ value: `remote:${b}`, label: `origin/${b}` })),
+                            });
+                          }
+                          return items;
+                        })()}
+                        value={worktreeExistingBranch}
+                        onChange={(v) => {
+                          setWorktreeExistingBranch(v);
+                          if (branchError) setBranchError('');
+                        }}
+                        placeholder={`${t('newJob.selectBranchPlaceholder')}...`}
+                        disabled={loadingRemoteBranches}
+                      />
                       {loadingRemoteBranches && (
                         <p className="text-[11px] text-content-tertiary">{t('newJob.loadingRemote')}</p>
                       )}
@@ -627,29 +646,19 @@ export function NewJobDialog() {
                       />
                       <div>
                         <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
-                        <div className="relative">
-                          <select
-                            value={selectedBranch}
-                            onChange={(e) => setSelectedBranch(e.target.value)}
-                            disabled={loadingBranches}
-                            className="w-full appearance-none px-3 pr-10 py-1.5 text-xs rounded-lg border border-chrome bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
-                          >
-                            {branches.map((b) => {
-                              const suffixes: string[] = [];
-                              if (b === currentBranch) suffixes.push('current');
-                              if (b === selectedProject?.defaultBranch) suffixes.push('default');
-                              const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
-                              return (
-                                <option key={b} value={b}>
-                                  {b}{suffix}
-                                </option>
-                              );
-                            })}
-                          </select>
-                          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M4 6l4 4 4-4" />
-                          </svg>
-                        </div>
+                        <CustomSelect
+                          items={branches.map((b) => {
+                            const suffixes: string[] = [];
+                            if (b === currentBranch) suffixes.push('current');
+                            if (b === selectedProject?.defaultBranch) suffixes.push('default');
+                            const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
+                            return { value: b, label: `${b}${suffix}` };
+                          })}
+                          value={selectedBranch}
+                          onChange={setSelectedBranch}
+                          disabled={loadingBranches}
+                          size="sm"
+                        />
                       </div>
                     </>
                   )}
@@ -664,8 +673,24 @@ export function NewJobDialog() {
 
         {/* Prompt */}
         <div className="mb-4">
-          <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
+          <label className="flex items-center justify-between text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
             {t('newJob.prompt')}
+            {newJobIssueInfo && (
+              <button
+                type="button"
+                onClick={() => setShowExpandedPrompt(true)}
+                className="inline-flex items-center gap-1 text-[10px] font-medium text-content-tertiary hover:text-content-primary transition-colors normal-case tracking-normal"
+                title={t('newJob.expandPrompt')}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 1 1 1 1 4" />
+                  <polyline points="12 15 15 15 15 12" />
+                  <line x1="1" y1="1" x2="6" y2="6" />
+                  <line x1="15" y1="15" x2="10" y2="10" />
+                </svg>
+                {t('newJob.expand')}
+              </button>
+            )}
           </label>
           <MentionTextarea
             value={prompt}
@@ -842,6 +867,17 @@ export function NewJobDialog() {
           </button>
         </div>
       </div>
+
+      {/* Expanded prompt editor (from issue) */}
+      {showExpandedPrompt && (
+        <AdvancedPromptEditor
+          value={prompt}
+          onSave={(newValue) => setPrompt(newValue)}
+          onClose={() => setShowExpandedPrompt(false)}
+          title={t('newJob.prompt')}
+          description={newJobIssueInfo ? `Issue #${newJobIssueInfo.number}: ${newJobIssueInfo.title}` : undefined}
+        />
+      )}
     </div>
   );
 }

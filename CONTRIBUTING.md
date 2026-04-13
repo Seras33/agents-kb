@@ -1,5 +1,7 @@
 # Contributing
 
+**Maintainers:** [SignorCrypto](https://github.com/SignorCrypto) (founder and maintainer), [Seras33](https://github.com/Seras33) (maintainer).
+
 This is my first open source project.
 
 If you like `Agents-KB` and want to help, I really appreciate the interest.

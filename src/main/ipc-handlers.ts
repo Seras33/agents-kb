@@ -13,6 +13,7 @@ import {
   reorderProjects,
   setProjectDefaultBranch,
   setProjectColor,
+  setProjectPromptConfig,
   getJobs,
   getJob,
   saveJob,
@@ -42,7 +43,7 @@ import { registerGitHistoryIpc } from './git-history/index';
 import { registerTerminalIpc, terminalManager as terminalManagerInstance } from './terminal/index';
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
-import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult } from '../shared/types';
+import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult, JobDependencyGate } from '../shared/types';
 import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import { CAVEMAN_SKILL_FILE_CONTENT } from '../shared/caveman';
 import { PROVIDER_CATALOG } from '../shared/providers';
@@ -482,6 +483,31 @@ function runAutoArchive(getWindow: WindowGetter): void {
   }
 }
 
+function runAutoDelete(getWindow: WindowGetter): void {
+  const settings = getSettings();
+  if (settings.autoDeleteDays == null) return;
+
+  const thresholdMs = settings.autoDeleteDays * 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  const deletedIds: string[] = [];
+
+  for (const job of getJobs()) {
+    if (job.status !== 'completed' && job.status !== 'rejected') continue;
+
+    const doneAt = job.completedAt || job.rejectedAt;
+    if (!doneAt) continue;
+
+    if (now - new Date(doneAt).getTime() >= thresholdMs) {
+      deleteJob(job.id);
+      deletedIds.push(job.id);
+    }
+  }
+
+  if (deletedIds.length > 0) {
+    getWindow()?.webContents.send('jobs:auto-deleted', deletedIds);
+  }
+}
+
 // --- Batched IPC sender for high-frequency events ---
 class BatchedSender {
   private outputBatches = new Map<string, OutputEntry[]>();
@@ -576,6 +602,118 @@ class BatchedSender {
     }
     this.outputBatches.clear();
     this.rawMessageBatches.clear();
+  }
+}
+
+function dependencyGateSatisfied(pred: Job, gate: JobDependencyGate): boolean {
+  switch (gate) {
+    case 'completed':
+      return pred.status === 'completed';
+    case 'plan-ready':
+      return pred.status === 'plan-ready' || pred.status === 'completed';
+    default: {
+      const _exhaustive: never = gate;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
+ * Validates `dependsOnJobId` for a new job (not yet saved) with id `newJobId`.
+ */
+function assertValidJobDependency(newJobId: string, dependsOnJobId: string, projectId: string): Job {
+  const pred = getJob(dependsOnJobId);
+  if (!pred) {
+    throw new Error('Predecessor job not found');
+  }
+  if (pred.projectId !== projectId) {
+    throw new Error('Predecessor job must belong to the same project');
+  }
+  if (pred.archivedAt) {
+    throw new Error('Cannot depend on an archived job');
+  }
+
+  const visited = new Set<string>();
+  let current: Job | undefined = pred;
+  while (current) {
+    if (visited.has(current.id)) {
+      throw new Error('Predecessor job has an invalid dependency chain');
+    }
+    visited.add(current.id);
+    const nextId = current.dependsOnJobId;
+    if (!nextId) {
+      break;
+    }
+    if (nextId === newJobId) {
+      throw new Error('Cannot create a circular job dependency');
+    }
+    current = getJob(nextId);
+  }
+
+  return pred;
+}
+
+async function unblockDependentJob(
+  jobId: string,
+  getWindow: WindowGetter,
+  batchedSender: BatchedSender,
+  options?: { manual?: boolean },
+): Promise<Job | undefined> {
+  const dep = getJob(jobId);
+  if (!dep || dep.status !== 'blocked') {
+    return undefined;
+  }
+
+  const now = new Date().toISOString();
+  const skipPlanning = !!dep.skipPlanning;
+  const updated = updateJob(jobId, {
+    status: 'running',
+    dependencySatisfiedAt: now,
+    dependsOnJobId: undefined,
+    dependencyGate: undefined,
+    ...(skipPlanning
+      ? { developmentStartedAt: now, skipPlanning: true }
+      : { planningStartedAt: now }),
+  });
+  if (!updated) {
+    return undefined;
+  }
+
+  sendToRenderer(getWindow, 'job:status-changed', updated);
+  const msg = options?.manual
+    ? '--- Dependency cleared manually. Starting job ---'
+    : '--- Dependency satisfied. Starting job ---';
+  appendOutput(jobId, {
+    timestamp: now,
+    type: 'system',
+    content: msg,
+  });
+
+  if (skipPlanning) {
+    stepHistoryTracker.startStep(jobId, getStepLabel(0), 0);
+  }
+  await startClaudeSession(updated, getWindow, batchedSender, skipPlanning ? 'dev' : 'plan');
+  return getJob(jobId);
+}
+
+async function tryUnblockDependentJobs(
+  predecessorId: string,
+  getWindow: WindowGetter,
+  batchedSender: BatchedSender,
+): Promise<void> {
+  const pred = getJob(predecessorId);
+  if (!pred) {
+    return;
+  }
+  const dependents = getJobs().filter(
+    (j) => j.dependsOnJobId === predecessorId && j.status === 'blocked',
+  );
+  for (const dep of dependents) {
+    const gate: JobDependencyGate = dep.dependencyGate ?? 'completed';
+    if (!dependencyGateSatisfied(pred, gate)) {
+      continue;
+    }
+    await unblockDependentJob(dep.id, getWindow, batchedSender);
   }
 }
 
@@ -912,6 +1050,7 @@ async function startClaudeSession(
           });
           if (updated) {
             sendToRenderer(getWindow, 'job:status-changed', updated);
+            await tryUnblockDependentJobs(job.id, getWindow, batchedSender);
           }
         }
         return;
@@ -943,6 +1082,7 @@ async function startClaudeSession(
         sendToRenderer(getWindow, 'job:status-changed', updated);
         sendToRenderer(getWindow, 'job:complete', { jobId: job.id });
         notifyJobComplete(job.id, project.name, job.title || job.prompt, getWindow);
+        await tryUnblockDependentJobs(job.id, getWindow, batchedSender);
       }
     } else {
       if (planReadyPromise) {
@@ -962,6 +1102,7 @@ async function startClaudeSession(
           sendToRenderer(getWindow, 'job:status-changed', updated);
         }
       }
+      await tryUnblockDependentJobs(job.id, getWindow, batchedSender);
     }
   });
 
@@ -984,7 +1125,12 @@ async function startClaudeSession(
   return session;
 }
 
-function getPromptConfig(promptId: string): PromptConfig {
+function getPromptConfig(promptId: string, projectId?: string): PromptConfig {
+  if (projectId) {
+    const project = getProjects().find(p => p.id === projectId);
+    const projectConfig = project?.promptConfigs?.[promptId];
+    if (projectConfig) return projectConfig;
+  }
   const settings = getSettings();
   return settings.promptConfigs[promptId] ?? DEFAULT_PROMPT_CONFIGS[promptId as keyof typeof DEFAULT_PROMPT_CONFIGS];
 }
@@ -1248,11 +1394,12 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
   // Mutation channels — all no-ops
   const noOpChannels = [
     'projects:add', 'projects:rename', 'projects:remove', 'projects:reorder',
-    'projects:set-default-branch', 'projects:set-color', 'projects:open-folder', 'projects:open-in-editor',
+    'projects:set-default-branch', 'projects:set-color', 'projects:set-prompt-config', 'projects:open-folder', 'projects:open-in-editor',
+    'prompt:import-file',
     'git:list-branches', 'git:push', 'git:delete-branch', 'git:create-branch', 'git:commit', 'git:generate-commit-message', 'git:log',
     'git:list-changed-files', 'git:diff-file', 'git:discard-file', 'git:discard-all', 'git:unpushed-commits',
     'files:list',
-    'jobs:create', 'jobs:cancel', 'jobs:delete', 'jobs:archive', 'jobs:unarchive', 'jobs:retry', 'jobs:respond', 'jobs:steer',
+    'jobs:create', 'jobs:clear-dependency', 'jobs:cancel', 'jobs:delete', 'jobs:archive', 'jobs:unarchive', 'jobs:retry', 'jobs:respond', 'jobs:steer',
     'jobs:accept-plan', 'jobs:edit-plan', 'jobs:follow-up', 'jobs:get-diff', 'jobs:reject-job',
     'jobs:rewind-preview', 'jobs:rewind-files', 'jobs:rewind-messages',
     'images:save',
@@ -1293,9 +1440,16 @@ interface PendingRollback {
 const pendingRollbacks = new Map<string, PendingRollback>();
 
 export function registerIpcHandlers(getWindow: WindowGetter): void {
-  // Auto-archive: run once on startup, then every 60 minutes
+  // Auto-archive & auto-delete: run once on startup, then every 60 minutes
   runAutoArchive(getWindow);
-  setInterval(() => runAutoArchive(getWindow), 60 * 60 * 1000);
+  runAutoDelete(getWindow);
+  setInterval(() => { runAutoArchive(getWindow); runAutoDelete(getWindow); }, 60 * 60 * 1000);
+
+  // Manual sync trigger from settings UI
+  ipcMain.handle('jobs:run-auto-cleanup', () => {
+    runAutoArchive(getWindow);
+    runAutoDelete(getWindow);
+  });
 
   // Sync caveman skill on startup based on current settings (Claude). Cursor/Codex use prompt prefix in session-factory.
   syncCavemanSkill(getSettings().cavemanMode);
@@ -1454,6 +1608,27 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
   ipcMain.handle('projects:set-color', (_event, id: string, color: string | null) => {
     return setProjectColor(id, color);
+  });
+
+  ipcMain.handle('projects:set-prompt-config', (_event, id: string, promptId: string, config: PromptConfig | null) => {
+    return setProjectPromptConfig(id, promptId, config);
+  });
+
+  ipcMain.handle('prompt:import-file', async () => {
+    const win = BrowserWindow.getFocusedWindow();
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Import Prompt File',
+      filters: [
+        { name: 'Text Files', extensions: ['md', 'txt', 'text'] },
+        { name: 'All Files', extensions: ['*'] },
+      ],
+      properties: ['openFile'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const content = fs.readFileSync(result.filePaths[0], 'utf-8');
+    if (content.length > 100 * 1024) return content.slice(0, 100 * 1024);
+    return content;
   });
 
   ipcMain.handle('projects:open-folder', async (_event, projectId: string, worktreeId?: string) => {
@@ -1768,7 +1943,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     const project = getProjects().find(p => p.id === projectId);
     if (!project) throw new Error('Project not found');
     const msgPath = resolveWorktreePath(project, worktreeId);
-    const config = getPromptConfig('commit');
+    const config = getPromptConfig('commit', projectId);
     const prompt = buildPromptText(config);
     const result = await runClaudeStructured<{ message: string }>(
       msgPath, prompt, SINGLE_LINE_SCHEMA,
@@ -2039,56 +2214,115 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return updated;
   });
 
-  ipcMain.handle('jobs:create', async (_event, projectId: string, prompt: string, skipPlanning?: boolean, images?: JobImage[], branch?: string, model?: ModelChoice, thinkingMode?: ThinkingMode, effort?: EffortLevel, worktreeId?: string, provider?: ProviderId, cursorModel?: string) => {
-    const now = new Date().toISOString();
+  ipcMain.handle(
+    'jobs:create',
+    async (
+      _event,
+      projectId: string,
+      prompt: string,
+      skipPlanning?: boolean,
+      images?: JobImage[],
+      branch?: string,
+      model?: ModelChoice,
+      thinkingMode?: ThinkingMode,
+      effort?: EffortLevel,
+      worktreeId?: string,
+      provider?: ProviderId,
+      cursorModel?: string,
+      dependsOnJobId?: string,
+      dependencyGate?: JobDependencyGate,
+    ) => {
+      const now = new Date().toISOString();
 
-    // Strip base64 data for persistence — keep only metadata
-    const persistImages = images?.length
-      ? images.map(({ name, mediaType }) => ({ name, mediaType }))
-      : undefined;
+      // Strip base64 data for persistence — keep only metadata
+      const persistImages = images?.length
+        ? images.map(({ name, mediaType }) => ({ name, mediaType }))
+        : undefined;
 
-    const job: Job = {
-      id: uuidv4(),
-      projectId,
-      prompt,
-      column: skipPlanning ? 'development' : 'planning',
-      status: 'running',
-      createdAt: now,
-      ...(skipPlanning
-        ? { developmentStartedAt: now, skipPlanning: true }
-        : { planningStartedAt: now }),
-      ...(persistImages ? { images: persistImages } : {}),
-      ...(branch ? { branch } : {}),
-      ...(provider ? { provider } : {}),
-      ...(model ? { model } : {}),
-      ...(thinkingMode ? { thinkingMode } : {}),
-      ...(effort ? { effort } : {}),
-      ...(cursorModel ? { cursorModel } : {}),
-      ...(worktreeId ? { worktreeId } : {}),
-      outputLog: [],
-      rawMessages: [],
-    };
+      const jobId = uuidv4();
+      const gate: JobDependencyGate = dependencyGate ?? 'completed';
+      const hasDependency = Boolean(dependsOnJobId?.trim());
 
-    // Cache full image data (with base64) for the session
-    if (images?.length) {
-      pendingImages.set(job.id, images);
+      if (hasDependency) {
+        assertValidJobDependency(jobId, dependsOnJobId!, projectId);
+      }
+
+      const job: Job = {
+        id: jobId,
+        projectId,
+        prompt,
+        column: skipPlanning ? 'development' : 'planning',
+        status: hasDependency ? 'blocked' : 'running',
+        createdAt: now,
+        ...(!hasDependency && skipPlanning
+          ? { developmentStartedAt: now, skipPlanning: true }
+          : !hasDependency
+            ? { planningStartedAt: now }
+            : skipPlanning
+              ? { skipPlanning: true }
+              : {}),
+        ...(hasDependency
+          ? { dependsOnJobId: dependsOnJobId!, dependencyGate: gate }
+          : {}),
+        ...(persistImages ? { images: persistImages } : {}),
+        ...(branch ? { branch } : {}),
+        ...(provider ? { provider } : {}),
+        ...(model ? { model } : {}),
+        ...(thinkingMode ? { thinkingMode } : {}),
+        ...(effort ? { effort } : {}),
+        ...(cursorModel ? { cursorModel } : {}),
+        ...(worktreeId ? { worktreeId } : {}),
+        outputLog: [],
+        rawMessages: [],
+      };
+
+      // Cache full image data (with base64) for the session
+      if (images?.length) {
+        pendingImages.set(job.id, images);
+      }
+
+      if (!hasDependency && skipPlanning) {
+        stepHistoryTracker.startStep(job.id, getStepLabel(0), 0);
+      }
+
+      saveJob(job);
+
+      // Generate title (non-blocking)
+      const titleProject = getProjects().find(p => p.id === projectId);
+      if (titleProject) {
+        enqueueTitleGeneration(job.id, prompt, getWindow);
+      }
+
+      if (hasDependency) {
+        const pred = getJob(dependsOnJobId!);
+        const predLabel = (pred?.title || pred?.prompt || dependsOnJobId!).slice(0, 120);
+        appendOutput(job.id, {
+          timestamp: now,
+          type: 'system',
+          content: `--- Waiting for predecessor job (${gate}): ${predLabel} ---`,
+        });
+        await tryUnblockDependentJobs(dependsOnJobId!, getWindow, batchedSender);
+      } else {
+        await startClaudeSession(job, getWindow, batchedSender, skipPlanning ? 'dev' : 'plan');
+      }
+
+      return getJob(job.id) || job;
+    },
+  );
+
+  ipcMain.handle('jobs:clear-dependency', async (_event, jobId: string) => {
+    const job = getJob(jobId);
+    if (!job) {
+      throw new Error('Job not found');
     }
-
-    if (skipPlanning) {
-      stepHistoryTracker.startStep(job.id, getStepLabel(0), 0);
+    if (job.status !== 'blocked' || !job.dependsOnJobId) {
+      throw new Error('Job is not waiting on a dependency');
     }
-
-    saveJob(job);
-
-    // Generate title (non-blocking)
-    const titleProject = getProjects().find(p => p.id === projectId);
-    if (titleProject) {
-      enqueueTitleGeneration(job.id, prompt, getWindow);
+    const updated = await unblockDependentJob(jobId, getWindow, batchedSender, { manual: true });
+    if (!updated) {
+      throw new Error('Failed to start job');
     }
-
-    await startClaudeSession(job, getWindow, batchedSender, skipPlanning ? 'dev' : 'plan');
-
-    return job;
+    return updated;
   });
 
 

@@ -167,7 +167,7 @@ export function RefBadge({ pRef, railColor }: { pRef: ProcessedRef; railColor?: 
 
 /* ── Row component ─────────────────────────────────────── */
 
-function GitCommitRow({ commit, graphData, onClick }: { commit: GitCommit; graphData?: RowGraphData; onClick?: (commit: GitCommit) => void }) {
+function GitCommitRow({ commit, graphData, onClick, expanded }: { commit: GitCommit; graphData?: RowGraphData; onClick?: (commit: GitCommit) => void; expanded?: boolean }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopyHash = useCallback((e: React.MouseEvent) => {
@@ -185,7 +185,7 @@ function GitCommitRow({ commit, graphData, onClick }: { commit: GitCommit; graph
 
   return (
     <div
-      className={`flex items-center gap-2.5 px-2 group/row hover:bg-surface-secondary/50 transition-colors ${onClick ? 'cursor-pointer' : ''}`}
+      className={`flex items-center gap-2.5 px-2 group/row hover:bg-surface-secondary/50 transition-colors ${onClick ? 'cursor-pointer' : ''} ${expanded ? 'bg-surface-secondary/30' : ''}`}
       style={{ height: ROW_HEIGHT }}
       onClick={onClick ? handleRowClick : undefined}
     >
@@ -239,7 +239,7 @@ function GitCommitRow({ commit, graphData, onClick }: { commit: GitCommit; graph
           stroke="currentColor"
           strokeWidth="1.5"
           strokeLinecap="round"
-          className="shrink-0 text-content-tertiary/0 group-hover/row:text-content-tertiary transition-colors"
+          className={`shrink-0 transition-all duration-150 ${expanded ? 'text-content-tertiary rotate-90' : 'text-content-tertiary/0 group-hover/row:text-content-tertiary'}`}
         >
           <path d="M3.5 2L6.5 5L3.5 8" />
         </svg>

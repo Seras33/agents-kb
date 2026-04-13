@@ -19,6 +19,7 @@ const statusKeys: Record<JobStatus, string> = {
   'completed': 'jobCard.status.done',
   'error': 'jobCard.status.error',
   'rejected': 'jobCard.status.rejected',
+  'blocked': 'jobCard.status.blocked',
 };
 
 const statusColors: Record<JobStatus, string> = {
@@ -28,12 +29,22 @@ const statusColors: Record<JobStatus, string> = {
   'completed': 'text-status-completed',
   'error': 'text-status-error',
   'rejected': 'text-status-error',
+  'blocked': 'text-content-tertiary',
 };
 
 export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   const { t } = useTranslation();
   const selectJob = useKanbanStore((s) => s.selectJob);
   const isSelected = useKanbanStore((s) => s.selectedJobId === job.id);
+  const predecessorTitle = useKanbanStore((s) => {
+    if (job.status !== 'blocked' || !job.dependsOnJobId) return null;
+    const p = s.jobs.find((j) => j.id === job.dependsOnJobId);
+    const raw = p?.title || p?.prompt;
+    return raw ? raw.slice(0, 72) : null;
+  });
+  const dependentCount = useKanbanStore((s) =>
+    s.jobs.filter((j) => j.dependsOnJobId === job.id && j.status === 'blocked').length,
+  );
   const project = useKanbanStore((s) => s.projects.find((p) => p.id === job.projectId));
   const projectColor = getProjectColor(project?.color);
   const worktreeIndex = job.worktreeId
@@ -87,7 +98,10 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
         ${job.archivedAt ? 'opacity-50' : ''}
         ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}
       `}
-      style={{ borderLeftColor: projectColor }}
+      style={{
+        borderLeftColor: projectColor,
+        ...(job.status === 'blocked' && job.dependsOnJobId ? { borderLeftStyle: 'dashed' } : {}),
+      }}
       draggable={canDrag}
       onDragStart={canDrag ? handleDragStart : undefined}
       onClick={handleClick}
@@ -184,6 +198,32 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
           >
             {expanded ? t('jobCard.less') : t('jobCard.more')}
           </button>
+        )}
+
+        {job.status === 'blocked' && predecessorTitle && (
+          <div className="flex items-center gap-1.5 mt-1.5" title={predecessorTitle}>
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+              <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
+              <circle cx="4" cy="4.5" r="1.5" />
+              <circle cx="12" cy="11.5" r="1.5" />
+            </svg>
+            <span className="text-[10px] text-content-tertiary truncate">
+              {t('jobCard.waitingOn', { title: predecessorTitle })}
+            </span>
+          </div>
+        )}
+
+        {dependentCount > 0 && (
+          <div className="flex items-center gap-1.5 mt-1.5">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+              <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
+              <circle cx="4" cy="4.5" r="1.5" />
+              <circle cx="12" cy="11.5" r="1.5" />
+            </svg>
+            <span className="text-[10px] text-content-tertiary">
+              {t('jobCard.blocksOthers', { count: dependentCount })}
+            </span>
+          </div>
         )}
 
         {/* Phase timers */}

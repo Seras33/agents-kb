@@ -4,6 +4,10 @@
   "description": "The Kanban board for terminal-based agents",
   "homepage": "https://github.com/Seras33/agents-kb",
   "author": "seras33 & signorcrypto",
+  "contributors": [
+    "SignorCrypto <https://github.com/SignorCrypto> (founder, maintainer)",
+    "Seras33 <https://github.com/Seras33> (maintainer)"
+  ],
   "main": "out/main/main.js",
   "scripts": {
     "start": "electron-vite dev",
