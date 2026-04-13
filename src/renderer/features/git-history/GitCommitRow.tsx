@@ -101,18 +101,26 @@ export function processRefs(refs: GitRef[]): ProcessedRef[] {
 
 /* ── Badge component ───────────────────────────────────── */
 
-export function RefBadge({ pRef }: { pRef: ProcessedRef }) {
+export function RefBadge({ pRef, railColor }: { pRef: ProcessedRef; railColor?: string }) {
   const base = 'inline-flex items-center gap-[3px] px-1.5 py-0 rounded text-[9px] font-medium leading-[18px] max-w-[160px]';
 
   switch (pRef.type) {
     case 'current-branch':
       return (
         <span
-          className={`${base} bg-blue-500/15 text-blue-600 dark:text-blue-400 ring-1 ring-blue-500/30 font-semibold`}
+          className={`${base} font-semibold ${!railColor ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 ring-1 ring-blue-500/30' : ''}`}
+          style={railColor ? {
+            backgroundColor: `${railColor}20`,
+            color: railColor,
+            boxShadow: `inset 0 0 0 1px ${railColor}40`,
+          } : undefined}
           title={pRef.fullName}
         >
           {/* HEAD indicator dot */}
-          <span className="shrink-0 w-[6px] h-[6px] rounded-full bg-blue-500 dark:bg-blue-400 ring-1 ring-blue-400/30" />
+          <span
+            className={`shrink-0 w-[6px] h-[6px] rounded-full ${!railColor ? 'bg-blue-500 dark:bg-blue-400 ring-1 ring-blue-400/30' : ''}`}
+            style={railColor ? { backgroundColor: railColor, boxShadow: `0 0 0 1px ${railColor}40` } : undefined}
+          />
           <BranchIcon className="shrink-0" />
           <span className="truncate">{pRef.name}</span>
         </span>
@@ -120,7 +128,12 @@ export function RefBadge({ pRef }: { pRef: ProcessedRef }) {
     case 'branch':
       return (
         <span
-          className={`${base} bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/20`}
+          className={`${base} ${!railColor ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/20' : ''}`}
+          style={railColor ? {
+            backgroundColor: `${railColor}18`,
+            color: railColor,
+            boxShadow: `inset 0 0 0 1px ${railColor}30`,
+          } : undefined}
           title={pRef.fullName}
         >
           <BranchIcon className="shrink-0" />
@@ -196,7 +209,7 @@ function GitCommitRow({ commit, graphData, onClick }: { commit: GitCommit; graph
       {processedRefs.length > 0 && (
         <div className="flex items-center gap-1 shrink-0">
           {processedRefs.map((r, i) => (
-            <RefBadge key={`${r.type}-${r.name}-${i}`} pRef={r} />
+            <RefBadge key={`${r.type}-${r.name}-${i}`} pRef={r} railColor={graphData?.nodeColor} />
           ))}
         </div>
       )}

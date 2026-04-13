@@ -46,21 +46,24 @@ export interface GraphLayout {
 }
 
 // ── RAIL COLOR PALETTES ─────────────────────────────────────────────────
-// competing with semantic app colors (blue, emerald, amber, etc.)
+// Vibrant, high-contrast palette — each branch gets a distinct identity
 
-// — Warm stone neutrals —
 const RAIL_COLORS = [
-  "#78716c", // stone-500
-  "#a8a29e", // stone-400
-  "#57534e", // stone-600
-  "#d6d3d1", // stone-300
-  "#44403c", // stone-700
-  "#c8c2bc", // ~stone-350 (custom midpoint)
-  "#6b6560", // ~stone-550 (custom midpoint)
-  "#92857a", // ~stone-450 (custom midpoint)
+  "#3b82f6", // blue-500      — main / primary
+  "#22c55e", // green-500     — feature branches
+  "#f97316", // orange-500    — secondary
+  "#a855f7", // purple-500    — third lane
+  "#ef4444", // red-500
+  "#06b6d4", // cyan-500
+  "#eab308", // yellow-500
+  "#ec4899", // pink-500
+  "#14b8a6", // teal-500
+  "#f43f5e", // rose-500
+  "#8b5cf6", // violet-500
+  "#84cc16", // lime-500
 ];
 
-function getRailColor(rail: number): string {
+export function getRailColor(rail: number): string {
   return RAIL_COLORS[rail % RAIL_COLORS.length];
 }
 

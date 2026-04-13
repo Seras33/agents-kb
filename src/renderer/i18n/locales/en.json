@@ -420,14 +420,20 @@
     "discard": "Discard"
   },
   "setup": {
-    "title": "Set Up Claude Code",
-    "description": "Agents-KB requires Claude Code CLI to manage your coding sessions.",
+    "title": "Choose a Provider",
+    "description": "Configure at least one AI coding provider to get started with Agents-KB.",
     "cliInstalled": "CLI installed",
     "loggedIn": "Logged in",
-    "installCli": "Install Claude Code",
-    "installDescription": "Follow the official documentation to install the Claude Code CLI on your system.",
-    "quickstart": "Claude Code Quickstart",
+    "ready": "Ready",
+    "backToProviders": "Back to providers",
+    "configureProvider": "Set Up {{provider}}",
+    "installProvider": "Install {{provider}}",
+    "installProviderDescription": "Follow the official documentation to install {{provider}} on your system.",
+    "quickstart": "Quickstart Guide",
     "loginTitle": "Log In to Claude Code",
+    "cursorApiKeyTitle": "Cursor API Key",
+    "cursorApiKeyDescription": "Enter your Cursor API key to authenticate. You can find it in your Cursor account settings.",
+    "saveAndContinue": "Save & Continue",
     "checking": "Checking\u2026"
   },
   "splash": {
@@ -479,7 +485,11 @@
     "refresh": "Refresh",
     "loadingCommits": "Loading commits...",
     "loadMore": "Load more commits",
-    "endOfHistory": "End of history"
+    "endOfHistory": "End of history",
+    "allBranches": "All branches",
+    "searchPlaceholder": "Search by commit, author, or branch…",
+    "noSearchResults": "No commits match your search",
+    "matchingCommits": "{{count}} matching"
   },
   "terminal": {
     "terminal": "Terminal",
