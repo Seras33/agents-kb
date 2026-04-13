@@ -168,7 +168,7 @@
       "show": "Mostra",
       "hide": "Nascondi",
       "model": "Modello",
-      "modelDescription": "Modello usato per gli agent in background di Cursor"
+      "modelDescription": "Modello usato per gli agent in background di Cursor. Auto al momento usa Composer 2 Fast"
     },
     "codex": {
       "title": "Codex",
@@ -358,7 +358,10 @@
     "on": "il",
     "assignedTo": "assegnata a",
     "comments": "Commenti",
-    "noDescriptionOrComments": "Nessuna descrizione o commento"
+    "noDescriptionOrComments": "Nessuna descrizione o commento",
+    "copyUrl": "Copia URL",
+    "copyNumber": "Copia numero issue",
+    "copyTitle": "Copia titolo"
   },
   "projectManager": {
     "failedOpenEditor": "Impossibile aprire il progetto nell'editor.",
@@ -396,7 +399,8 @@
     "aborting": "Annullamento...",
     "abortResolve": "Annulla e risolvi manualmente",
     "startingAI": "Avvio...",
-    "letAIResolve": "Risolvi con IA"
+    "letAIResolve": "Risolvi con IA",
+    "rename": "Rinomina"
   },
   "diff": {
     "loadingDiff": "Caricamento diff...",

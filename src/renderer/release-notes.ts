@@ -4,13 +4,25 @@
  */
 export const RELEASE_NOTES_VERSION = '0.20';
 
-export const RELEASE_NOTES = `## Multi-Provider Support
+export const RELEASE_NOTES = `## Linux support
 
-Run jobs with **Claude Code** or **Cursor AI** from the same board. **OpenAI Codex** support is coming soon. Configure providers, API keys, and models from Settings > Providers.
+**Agents-KB** is available on **Linux** alongside macOS and Windows. Packaged builds use a safer PATH setup so CLIs like \`claude\`, \`agent\`, and \`codex\` are easier to find when you launch the app from your desktop environment.
+
+## Multi-provider support
+
+Run jobs with **Claude Code**, **Cursor AI**, or **OpenAI Codex** (Codex is still maturing). Configure providers, API keys, and models from **Settings > Providers**.
+
+Each provider shows **install and sign-in status** at a glance, so you know what is ready before you start a job.
+
+For **Cursor** runs, **tool names** in the streamed conversation are easier to read.
+
+## Resizable layout
+
+Drag the **splitters** to resize the **project sidebar** and **job detail panel**. Your preferred widths are **remembered** across sessions.
 
 ## GitHub Issues
 
-Browse, filter, and search your repository's issues directly in the app. Create jobs pre-filled from any issue with one click.
+Browse, filter, and search your repository's issues directly in the app. Use **Create Job** in the issues view to open the new-job flow with the issue title and link filled in.
 
 ## Git Worktrees
 

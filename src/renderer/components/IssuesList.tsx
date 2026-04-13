@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -139,6 +140,10 @@ export function IssuesList() {
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [repoInfo, setRepoInfo] = useState<GitHubRepoInfo | null>(null);
   const [issues, setIssues] = useState<GitHubIssue[]>([]);
+  const [githubUsername, setGithubUsername] = useState<string | null>(null);
+  const assigneeInitialized = useRef(false);
+  const [issueCtxMenu, setIssueCtxMenu] = useState<{ issue: GitHubIssue; x: number; y: number } | null>(null);
+  const openNewJobWithPrompt = useKanbanStore((s) => s.openNewJobWithPrompt);
 
   const fetchIssues = useCallback(async (forceRefresh = false) => {
     if (!selectedProjectId) return;
@@ -183,8 +188,25 @@ export function IssuesList() {
   }, [selectedProjectId, issuesCache, setIssuesCache, t]);
 
   useEffect(() => {
+    assigneeInitialized.current = false;
     fetchIssues();
   }, [selectedProjectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch GitHub username and auto-set assignee filter to "me"
+  useEffect(() => {
+    window.electronAPI.githubGetUsername().then((username) => {
+      if (username) setGithubUsername(username);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (assigneeInitialized.current || !githubUsername || issues.length === 0) return;
+    const hasAssignedIssues = issues.some((i) => i.assignees.includes(githubUsername));
+    if (hasAssignedIssues) {
+      setAssigneeFilter(githubUsername);
+    }
+    assigneeInitialized.current = true;
+  }, [githubUsername, issues]);
 
   // Derive filter options from all issues
   const filterOptions = useMemo(() => {
@@ -404,7 +426,7 @@ export function IssuesList() {
           ) : (
             <div className="divide-y divide-chrome/20">
               {filteredIssues.map((issue) => (
-                <IssueRow key={issue.number} issue={issue} isSelected={issue.number === selectedIssueNumber} />
+                <IssueRow key={issue.number} issue={issue} isSelected={issue.number === selectedIssueNumber} onContextMenu={setIssueCtxMenu} />
               ))}
             </div>
           )}
@@ -415,13 +437,109 @@ export function IssuesList() {
           <IssueDetailPanel repoInfo={repoInfo} issueNumber={selectedIssueNumber} />
         )}
       </div>
+
+      {/* Issue context menu */}
+      {issueCtxMenu && createPortal(
+        <div className="fixed inset-0 z-[120]" onClick={() => setIssueCtxMenu(null)}>
+          <div
+            className="absolute rounded-lg border border-chrome/50 bg-surface-elevated shadow-xl py-1 min-w-[180px] animate-[dialogIn_100ms_ease-out]"
+            style={{
+              left: Math.min(issueCtxMenu.x, window.innerWidth - 200),
+              top: Math.min(issueCtxMenu.y, window.innerHeight - 250),
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Create Job */}
+            <button
+              onClick={() => {
+                const issue = issueCtxMenu.issue;
+                const body = issue.body ? `\n\n${issue.body}` : '';
+                const prompt = `Issue #${issue.number}: ${issue.title}\n${issue.htmlUrl}${body}`;
+                openNewJobWithPrompt(prompt, { number: issue.number, title: issue.title });
+                setIssueCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              {/* Terminal prompt icon */}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              {t('issues.createJob')}
+            </button>
+            {/* Open in GitHub */}
+            <button
+              onClick={() => {
+                window.electronAPI.shellOpenExternal(issueCtxMenu.issue.htmlUrl);
+                setIssueCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              {/* GitHub mark */}
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z" />
+              </svg>
+              {t('issues.github')}
+            </button>
+            <div className="my-1 border-t border-chrome/30" />
+            {/* Copy URL */}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(issueCtxMenu.issue.htmlUrl);
+                setIssueCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              {/* Link icon */}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
+              </svg>
+              {t('issues.copyUrl')}
+            </button>
+            {/* Copy issue number */}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`#${issueCtxMenu.issue.number}`);
+                setIssueCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              {/* Hash icon */}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="4" y1="9" x2="20" y2="9" />
+                <line x1="4" y1="15" x2="20" y2="15" />
+                <line x1="10" y1="3" x2="8" y2="21" />
+                <line x1="16" y1="3" x2="14" y2="21" />
+              </svg>
+              {t('issues.copyNumber')}
+            </button>
+            {/* Copy title */}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(issueCtxMenu.issue.title);
+                setIssueCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              {/* Clipboard copy icon */}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+              </svg>
+              {t('issues.copyTitle')}
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
 
 /* ── Issue row ── */
 
-function IssueRow({ issue, isSelected }: { issue: GitHubIssue; isSelected: boolean }) {
+function IssueRow({ issue, isSelected, onContextMenu }: { issue: GitHubIssue; isSelected: boolean; onContextMenu: (menu: { issue: GitHubIssue; x: number; y: number }) => void }) {
   const { t } = useTranslation();
   const selectIssue = useKanbanStore((s) => s.selectIssue);
 
@@ -433,6 +551,11 @@ function IssueRow({ issue, isSelected }: { issue: GitHubIssue; isSelected: boole
           : 'hover:bg-surface-tertiary/30'
       }`}
       onClick={() => selectIssue(issue.number)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContextMenu({ issue, x: e.clientX, y: e.clientY });
+      }}
     >
       <div className="flex items-start gap-2.5">
         <div className="mt-1 shrink-0">

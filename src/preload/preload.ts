@@ -31,6 +31,7 @@ const api: ElectronAPI = {
   gitUnpushedCommits: (projectId, branch, worktreeId) => ipcRenderer.invoke('git:unpushed-commits', projectId, branch, worktreeId),
 
   // GitHub
+  githubGetUsername: () => ipcRenderer.invoke('github:get-username'),
   githubGetRepoInfo: (projectId) => ipcRenderer.invoke('github:get-repo-info', projectId),
   githubListIssues: (owner, repo, options) => ipcRenderer.invoke('github:list-issues', owner, repo, options),
   githubGetIssue: (owner, repo, issueNumber) => ipcRenderer.invoke('github:get-issue', owner, repo, issueNumber),

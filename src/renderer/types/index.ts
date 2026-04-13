@@ -55,6 +55,7 @@ export interface ElectronAPI {
   gitUnpushedCommits: (projectId: string, branch: string, worktreeId?: string) => Promise<GitCommit[]>;
 
   // GitHub
+  githubGetUsername: () => Promise<string | null>;
   githubGetRepoInfo: (projectId: string) => Promise<GitHubRepoInfo | null>;
   githubListIssues: (owner: string, repo: string, options?: { state?: string; page?: number; perPage?: number }) => Promise<GitHubIssue[]>;
   githubGetIssue: (owner: string, repo: string, issueNumber: number) => Promise<GitHubIssueDetail>;

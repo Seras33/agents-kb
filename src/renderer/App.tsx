@@ -205,7 +205,7 @@ export default function App() {
           {/* Right: action buttons */}
           {!showAdvancedSettings && (
             <div className="flex items-center gap-2 flex-1 justify-end" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-              {archivedCount > 0 && (
+              {archivedCount > 0 && activeTab !== 'issues' && (
                 <button
                   onClick={() => setShowArchivedJobs(!showArchivedJobs)}
                   className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs

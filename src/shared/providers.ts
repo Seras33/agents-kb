@@ -64,7 +64,7 @@ export interface CursorModelOption {
 }
 
 export const CURSOR_MODEL_CATALOG: CursorModelOption[] = [
-  { value: 'auto', label: 'Auto', description: 'Balanced quality and speed, recommended for most tasks' },
+  { value: 'auto', label: 'Auto', description: 'Currently defaults to Composer 2 Fast' },
   { value: 'max', label: 'MAX Mode', description: 'Maximum quality, slower and more expensive' },
   { value: 'composer-2-fast', label: 'Composer 2 Fast', description: 'Fast' },
   { value: 'composer-2', label: 'Composer 2', description: 'Standard' },

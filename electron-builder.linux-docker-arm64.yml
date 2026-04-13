@@ -1,0 +1,35 @@
+# Standalone Linux arm64 targets for Docker (linux/arm64 container). No `extends` — merged linux.target would keep x64.
+# Keep app packaging fields in sync with electron-builder.yml when those change.
+appId: com.sealo.agents-kb
+productName: Agents-KB
+directories:
+  output: release
+  buildResources: assets
+files:
+  - out/**/*
+asar: true
+asarUnpack:
+  - "**/node_modules/node-pty/**"
+  - "**/node_modules/@anthropic-ai/claude-agent-sdk/**"
+linux:
+  maintainer: "seras33 & signorcrypto"
+  icon: assets/icon.png
+  category: Development
+  executableArgs:
+    - --no-sandbox
+  target:
+    - target: deb
+      arch:
+        - arm64
+    - target: AppImage
+      arch:
+        - arm64
+  desktop:
+    Name: Agents-KB
+    Comment: The Kanban board for terminal-based agents
+    Categories: Development;Utility;
+publish:
+  provider: github
+  owner: SignorCrypto
+  repo: agents-kb
+  releaseType: release

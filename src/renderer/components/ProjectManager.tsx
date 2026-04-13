@@ -280,11 +280,9 @@ function ProjectDetailDialog({
                   onClick={() => { void handleOpenInEditor(); }}
                   className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border border-chrome-subtle/70 bg-surface-tertiary/25 text-[11px] font-medium text-content-secondary hover:bg-surface-tertiary/60 hover:border-chrome/60 hover:text-content-primary transition-all duration-150"
                 >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 2H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1V6l-4-4z" />
-                    <path d="M9 2v4h4" />
-                    <path d="M7 9l-1.5 1.5L7 12" />
-                    <path d="M10 9l1.5 1.5L10 12" />
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5.5 4L2 8l3.5 4" />
+                    <path d="M10.5 4L14 8l-3.5 4" />
                   </svg>
                   {preferredEditor === 'cursor'
                     ? t('projectManager.openInCursor')
@@ -410,6 +408,7 @@ function ProjectDetailDialog({
             <ClaudeMdEditor projectId={project.id} />
           </div>
         )}
+
       </div>
     </div>,
     document.body,
@@ -456,6 +455,11 @@ export function ProjectManager({ width }: ProjectManagerProps) {
     isDirty: boolean;
     hasUpstream: boolean;
     worktreeId?: string;
+  } | null>(null);
+  const [projectCtxMenu, setProjectCtxMenu] = useState<{
+    projectId: string;
+    x: number;
+    y: number;
   } | null>(null);
   const [wtMenu, setWtMenu] = useState<{
     projectId: string;
@@ -810,6 +814,12 @@ export function ProjectManager({ width }: ProjectManagerProps) {
               onDragLeave={() => { if (dragOverId === project.id) { setDragOverId(null); setDragOverPosition(null); } }}
               onDrop={(e) => handleDrop(e, project.id)}
               onClick={() => selectProject(project.id)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                selectProject(project.id);
+                setProjectCtxMenu({ projectId: project.id, x: e.clientX, y: e.clientY });
+              }}
               style={isSelected ? { backgroundColor: projectColor + '0F' } : undefined}
               className={`group rounded-md cursor-grab active:cursor-grabbing transition-all duration-150 px-2 py-1.5 ${isSelected
                 ? ''
@@ -868,10 +878,9 @@ export function ProjectManager({ width }: ProjectManagerProps) {
                   title={t('projectManager.openInEditorAction')}
                   aria-label={t('projectManager.openInEditorAction')}
                 >
-                  <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 7.5V12a1 1 0 01-1 1H2a1 1 0 01-1-1V3a1 1 0 011-1h4.5" />
-                    <path d="M8 1h5v5" />
-                    <path d="M13 1L6 8" />
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5.5 4L2 8l3.5 4" />
+                    <path d="M10.5 4L14 8l-3.5 4" />
                   </svg>
                 </button>
                 <button
@@ -974,6 +983,19 @@ export function ProjectManager({ width }: ProjectManagerProps) {
                 <div
                   key={wt.id}
                   onClick={(e) => { e.stopPropagation(); selectWorktree(project.id, wt.id); }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    selectWorktree(project.id, wt.id);
+                    setWtMenu({
+                      projectId: project.id,
+                      worktree: wt,
+                      x: e.clientX,
+                      y: e.clientY,
+                      hasUpstream: wtHasUpstream,
+                      isDirty: wtDirty > 0,
+                    });
+                  }}
                   style={isWtSelected ? { backgroundColor: projectColor + '0F' } : undefined}
                   className={`group/wt rounded-md cursor-pointer transition-all duration-150 pl-6 pr-2 py-1 ml-2 ${isWtSelected ? '' : 'hover:bg-surface-tertiary/60'}`}
                 >
@@ -999,10 +1021,9 @@ export function ProjectManager({ width }: ProjectManagerProps) {
                       className="p-0.5 rounded opacity-0 group-hover/wt:opacity-100 text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50 transition-all shrink-0"
                       title="Open in editor"
                     >
-                      <svg width="10" height="10" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 7.5V12a1 1 0 01-1 1H2a1 1 0 01-1-1V3a1 1 0 011-1h4.5" />
-                        <path d="M8 1h5v5" />
-                        <path d="M13 1L6 8" />
+                      <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5.5 4L2 8l3.5 4" />
+                        <path d="M10.5 4L14 8l-3.5 4" />
                       </svg>
                     </button>
                     {/* Worktree actions menu */}
@@ -1211,14 +1232,188 @@ export function ProjectManager({ width }: ProjectManagerProps) {
         );
       })()}
 
+      {/* Project context menu */}
+      {projectCtxMenu && createPortal(
+        <div className="fixed inset-0 z-[120]" onClick={() => setProjectCtxMenu(null)}>
+          <div
+            className="absolute rounded-lg border border-chrome/50 bg-surface-elevated shadow-xl py-1 min-w-[180px] animate-[dialogIn_100ms_ease-out]"
+            style={{
+              left: Math.min(projectCtxMenu.x, window.innerWidth - 200),
+              top: Math.min(projectCtxMenu.y, window.innerHeight - 300),
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Open in Editor */}
+            {(() => {
+              const project = projects.find(p => p.id === projectCtxMenu.projectId);
+              if (!project || project.isGitRepo === false) return null;
+              return (
+                <button
+                  onClick={() => {
+                    api.projectsOpenInEditor(projectCtxMenu.projectId);
+                    setProjectCtxMenu(null);
+                  }}
+                  className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+                >
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5.5 4L2 8l3.5 4" />
+                    <path d="M10.5 4L14 8l-3.5 4" />
+                  </svg>
+                  {t('projectManager.openInEditorAction')}
+                </button>
+              );
+            })()}
+            {/* Open Folder */}
+            <button
+              onClick={() => {
+                api.projectsOpenFolder(projectCtxMenu.projectId);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 9v4a1 1 0 01-1 1H3a1 1 0 01-1-1V5a1 1 0 011-1h4" />
+                <path d="M9 2h5v5" />
+                <path d="M6 10L14 2" />
+              </svg>
+              {t('projectManager.revealInFinder')}
+            </button>
+            {/* Copy Path */}
+            <button
+              onClick={() => {
+                const project = projects.find(p => p.id === projectCtxMenu.projectId);
+                if (project) navigator.clipboard.writeText(project.path);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="5" width="9" height="9" rx="1" />
+                <path d="M11 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v7a1 1 0 001 1h2" />
+              </svg>
+              {t('projectManager.copyPath')}
+            </button>
+            <div className="my-1 border-t border-chrome/30" />
+            {/* Git History */}
+            <button
+              onClick={() => {
+                setGitHistoryProjectId(gitHistoryProjectId === projectCtxMenu.projectId ? null : projectCtxMenu.projectId);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="5" cy="4" r="2" />
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="13" cy="8" r="2" />
+                <path d="M5 6v4M7 12h4c1.1 0 2-.9 2-2" />
+              </svg>
+              {t('projectManager.gitHistory')}
+            </button>
+            {/* Project Details */}
+            <button
+              onClick={() => {
+                setDetailProjectId(projectCtxMenu.projectId);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="7" cy="7" r="5.5" />
+                <path d="M7 6.2V10" />
+                <circle cx="7" cy="4.3" r="0.01" strokeWidth="2" />
+              </svg>
+              {t('projectManager.projectDetails')}
+            </button>
+            {/* Rename */}
+            <button
+              onClick={() => {
+                setDetailProjectId(projectCtxMenu.projectId);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8.5 1.5l2 2M1 11l.7-2.8L9.2.7l2 2L3.8 10.2z" />
+              </svg>
+              {t('projectManager.rename')}
+            </button>
+            <div className="my-1 border-t border-chrome/30" />
+            {/* Delete */}
+            <button
+              onClick={() => {
+                setDetailProjectId(projectCtxMenu.projectId);
+                setProjectCtxMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-status-error hover:bg-status-error/10 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 4h12" />
+                <path d="M5.333 4V2.667a1.333 1.333 0 011.334-1.334h2.666a1.333 1.333 0 011.334 1.334V4" />
+                <path d="M12.667 4v9.333a1.333 1.333 0 01-1.334 1.334H4.667a1.333 1.333 0 01-1.334-1.334V4" />
+              </svg>
+              {t('projectManager.deleteProject')}
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+
       {/* Worktree action menu dropdown */}
       {wtMenu && createPortal(
         <div className="fixed inset-0 z-[120]" onClick={() => setWtMenu(null)}>
           <div
-            className="absolute rounded-lg border border-chrome/50 bg-surface-elevated shadow-xl py-1 min-w-[160px] animate-[dialogIn_100ms_ease-out]"
-            style={{ left: Math.min(wtMenu.x, window.innerWidth - 180), top: wtMenu.y }}
+            className="absolute rounded-lg border border-chrome/50 bg-surface-elevated shadow-xl py-1 min-w-[180px] animate-[dialogIn_100ms_ease-out]"
+            style={{
+              left: Math.min(wtMenu.x, window.innerWidth - 200),
+              top: Math.min(wtMenu.y, window.innerHeight - 300),
+            }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Open in Editor */}
+            <button
+              onClick={() => {
+                api.projectsOpenInEditor(wtMenu.projectId, undefined, wtMenu.worktree.id);
+                setWtMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5.5 4L2 8l3.5 4" />
+                <path d="M10.5 4L14 8l-3.5 4" />
+              </svg>
+              {t('projectManager.openInEditorAction')}
+            </button>
+            {/* Open Folder */}
+            <button
+              onClick={() => {
+                api.projectsOpenFolder(wtMenu.projectId, wtMenu.worktree.id);
+                setWtMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 9v4a1 1 0 01-1 1H3a1 1 0 01-1-1V5a1 1 0 011-1h4" />
+                <path d="M9 2h5v5" />
+                <path d="M6 10L14 2" />
+              </svg>
+              {t('projectManager.revealInFinder')}
+            </button>
+            {/* Copy Path */}
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(wtMenu.worktree.path);
+                setWtMenu(null);
+              }}
+              className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="5" width="9" height="9" rx="1" />
+                <path d="M11 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v7a1 1 0 001 1h2" />
+              </svg>
+              {t('projectManager.copyPath')}
+            </button>
+            <div className="my-1 border-t border-chrome/30" />
             {/* Publish */}
             {!wtMenu.hasUpstream && (
               <button

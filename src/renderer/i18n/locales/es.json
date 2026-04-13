@@ -168,7 +168,7 @@
       "show": "Mostrar",
       "hide": "Ocultar",
       "model": "Modelo",
-      "modelDescription": "Modelo usado para agentes en segundo plano de Cursor"
+      "modelDescription": "Modelo usado para agentes en segundo plano de Cursor. Auto actualmente usa Composer 2 Fast"
     },
     "codex": {
       "title": "Codex",
@@ -358,7 +358,10 @@
     "on": "el",
     "assignedTo": "asignada a",
     "comments": "Comentarios",
-    "noDescriptionOrComments": "Sin descripción ni comentarios"
+    "noDescriptionOrComments": "Sin descripción ni comentarios",
+    "copyUrl": "Copiar URL",
+    "copyNumber": "Copiar número de issue",
+    "copyTitle": "Copiar título"
   },
   "projectManager": {
     "failedOpenEditor": "Error al abrir el proyecto en el editor.",
@@ -396,7 +399,8 @@
     "aborting": "Cancelando...",
     "abortResolve": "Cancelar y resolver manualmente",
     "startingAI": "Iniciando...",
-    "letAIResolve": "Resolver con IA"
+    "letAIResolve": "Resolver con IA",
+    "rename": "Renombrar"
   },
   "diff": {
     "loadingDiff": "Cargando diff...",

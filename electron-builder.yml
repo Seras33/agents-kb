@@ -6,9 +6,10 @@ directories:
 files:
   - out/**/*
 asar: true
+# Broad globs: pnpm nests packages under .pnpm; native addons must not stay inside app.asar.
 asarUnpack:
-  - node_modules/node-pty/**
-  - node_modules/@anthropic-ai/claude-agent-sdk/**
+  - "**/node_modules/node-pty/**"
+  - "**/node_modules/@anthropic-ai/claude-agent-sdk/**"
 mac:
   category: public.app-category.developer-tools
   icon: assets/icon.icns
@@ -38,6 +39,9 @@ linux:
   maintainer: "seras33 & signorcrypto"
   icon: assets/icon.png
   category: Development
+  # Chromium sandbox helper often lacks setuid after install; without this many Ubuntu installs exit immediately.
+  executableArgs:
+    - --no-sandbox
   target:
     - target: deb
       arch:

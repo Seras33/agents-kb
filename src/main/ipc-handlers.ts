@@ -2953,6 +2953,34 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return null;
   }
 
+  let ghUsernameCache: { username: string; fetchedAt: number } | null = null;
+
+  ipcMain.handle('github:get-username', async () => {
+    if (ghUsernameCache && Date.now() - ghUsernameCache.fetchedAt < GH_TOKEN_TTL) {
+      return ghUsernameCache.username;
+    }
+    const token = await getGitHubToken();
+    if (!token) return null;
+    try {
+      const res = await fetch('https://api.github.com/user', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github.v3+json',
+          'User-Agent': 'Agents-KB',
+        },
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const username = data.login as string;
+      if (username) {
+        ghUsernameCache = { username, fetchedAt: Date.now() };
+      }
+      return username || null;
+    } catch {
+      return null;
+    }
+  });
+
   ipcMain.handle('github:get-repo-info', async (_event, projectId: string) => {
     const projects = getProjects();
     const project = projects.find((p) => p.id === projectId);

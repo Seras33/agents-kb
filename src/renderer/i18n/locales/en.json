@@ -168,7 +168,7 @@
       "show": "Show",
       "hide": "Hide",
       "model": "Model",
-      "modelDescription": "Model used for Cursor background agents"
+      "modelDescription": "Model used for Cursor background agents. Auto currently defaults to Composer 2 Fast"
     },
     "codex": {
       "title": "Codex",
@@ -358,7 +358,10 @@
     "on": "on",
     "assignedTo": "assigned to",
     "comments": "Comments",
-    "noDescriptionOrComments": "No description or comments"
+    "noDescriptionOrComments": "No description or comments",
+    "copyUrl": "Copy URL",
+    "copyNumber": "Copy issue number",
+    "copyTitle": "Copy title"
   },
   "projectManager": {
     "failedOpenEditor": "Failed to open project in editor.",
@@ -396,7 +399,8 @@
     "aborting": "Aborting...",
     "abortResolve": "Abort & resolve manually",
     "startingAI": "Starting...",
-    "letAIResolve": "Let AI resolve"
+    "letAIResolve": "Let AI resolve",
+    "rename": "Rename"
   },
   "diff": {
     "loadingDiff": "Loading diff...",

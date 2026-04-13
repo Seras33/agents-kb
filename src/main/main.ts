@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme } from 'electron';
+import { app, BrowserWindow, Menu, nativeTheme } from 'electron';
 import path from 'path';
 import { fixPath } from './fix-path';
 
@@ -117,9 +117,10 @@ const createWindow = () => {
     height: 900,
     minWidth: 1000,
     minHeight: 600,
-    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
+    // Linux: default title bar avoids frameless/titleBarOverlay issues on Ubuntu (X11/Wayland).
+    titleBarStyle: isMac ? 'hiddenInset' : isLinux ? 'default' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 16, y: 16 } } : {}),
-    ...(isWin || isLinux ? { titleBarOverlay: {
+    ...(isWin ? { titleBarOverlay: {
       color: isDark ? '#0c0a09' : '#f1f0ee',
       symbolColor: isDark ? '#e7e5e4' : '#1c1917',
       height: 40,
@@ -155,6 +156,11 @@ const createWindow = () => {
 registerIpcHandlers(() => mainWindow);
 
 app.whenReady().then(() => {
+  // Linux shows Electron's default File/Edit/View menu; we use in-app UI only.
+  if (process.platform === 'linux') {
+    Menu.setApplicationMenu(null);
+  }
+
   // Apply saved theme preference
   const settings = getSettings();
   nativeTheme.themeSource = settings.theme;

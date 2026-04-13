@@ -10,6 +10,10 @@ export default defineConfig({
         input: {
           main: resolve(__dirname, 'src/main/main.ts'),
         },
+        output: {
+          // Must run before any Chromium init / native requires (bundler may reorder imports).
+          banner: `const __ebLinuxElectron=require("electron");if(process.platform==="linux"&&__ebLinuxElectron.app.isPackaged){__ebLinuxElectron.app.commandLine.appendSwitch("no-sandbox");}`,
+        },
       },
     },
   },

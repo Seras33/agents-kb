@@ -19,10 +19,12 @@ class TerminalManager {
     // Kill existing terminal with same ID if any
     this.kill(terminalId);
 
+    // Packaged Linux apps often have no SHELL when started from a .desktop file; Ubuntu has no zsh by default.
+    const defaultUnixShell = process.platform === 'linux' ? '/bin/bash' : '/bin/zsh';
     const shell =
       process.platform === 'win32'
         ? 'powershell.exe'
-        : process.env.SHELL || '/bin/zsh';
+        : process.env.SHELL || defaultUnixShell;
 
     const pty = nodePty.spawn(shell, [], {
       name: process.platform === 'win32' ? 'windows-terminal' : 'xterm-256color',

@@ -17,6 +17,7 @@
     "make:mac:x64": "pnpm build && electron-builder --mac --x64",
     "make:win": "pnpm build && electron-builder --win --x64",
     "make:linux": "pnpm build && electron-builder --linux",
+    "make:linux:docker": "bash scripts/docker-make-linux.sh",
     "publish": "pnpm build && electron-builder --publish always"
   },
   "license": "MIT",
