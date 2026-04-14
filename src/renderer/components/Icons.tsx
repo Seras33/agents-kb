@@ -55,6 +55,16 @@ export function LightbulbIcon({ size = 16, ...props }: IconProps) {
   );
 }
 
+export function InfoCircleIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...defaults(size, props, '0 0 14 14', 1.4)}>
+      <circle cx="7" cy="7" r="5.5" />
+      <path d="M7 6.2V10" />
+      <circle cx="7" cy="4.3" r="0.01" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function SettingsIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...defaults(size, props, '0 0 24 24', 2)}>

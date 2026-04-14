@@ -1,5 +1,5 @@
-export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail } from '../../shared/types';
-export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, PERMISSION_MODE_CATALOG } from '../../shared/types';
+export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, JobSortField, IssueSortField } from '../../shared/types';
+export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, getInitials, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
 export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings, CursorModelOption } from '../../shared/providers';
 export { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
@@ -88,6 +88,7 @@ export interface ElectronAPI {
     cursorModel?: string,
     dependsOnJobId?: string,
     dependencyGate?: JobDependencyGate,
+    sourceIssue?: { owner: string; repo: string; number: number },
   ) => Promise<Job>;
   jobsClearDependency: (jobId: string) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;

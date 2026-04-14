@@ -25,6 +25,9 @@
     "light": "Chiaro",
     "dark": "Scuro",
     "nothing": "Niente",
+    "compact": "Compatto",
+    "normal": "Normale",
+    "comfortable": "Comodo",
     "archive": "Archivia",
     "merge": "Unisci",
     "stop": "Ferma",
@@ -65,8 +68,12 @@
       "editorDetected": "Rilevati: {{editors}}",
       "editorNone": "Nessun editor supportato rilevato",
       "editorDetecting": "Rilevamento editor in corso\u2026",
+      "density": "Densità UI",
+      "densityDescription": "Regola la dimensione complessiva dell'interfaccia",
       "notifications": "Notifiche",
-      "notificationsDescription": "Mostra notifiche di sistema per eventi dei job"
+      "notificationsDescription": "Mostra notifiche di sistema per eventi dei job",
+      "switchToKanbanOnIssueJob": "Vai a Kanban alla creazione job",
+      "switchToKanbanOnIssueJobDescription": "Passa automaticamente al tab Kanban quando si crea un job da una issue"
     },
     "git": {
       "title": "Git",
@@ -112,9 +119,9 @@
       "permissionSkipAllDescription": "Tutti i controlli permessi ignorati (--dangerously-skip-permissions)",
       "permissionDefault": "Predefinito",
       "permissionDefaultDescription": "Claude chiederà il permesso quando necessario",
-      "cavemanMode": "Modalità Caveman (disabilitata)",
-      "cavemanModeDescription": "Questa funzione è stata disabilitata — non funzionava come previsto.",
-      "cavemanModeShort": "Funzione disabilitata",
+      "cavemanMode": "Modalità Caveman",
+      "cavemanModeDescription": "Forza risposte ultra-concise dall'agente per risparmiare token.",
+      "cavemanModeShort": "In arrivo",
       "cavemanModeAppliesAll": ""
     },
     "shortcuts": {
@@ -204,6 +211,7 @@
     "noJobs": "Nessun job",
     "allProjects": "Tutti i progetti",
     "allWorktrees": "Tutti i worktree",
+    "mainLabel": "principale",
     "kanbanTab": "Kanban",
     "issuesTab": "Issues",
     "settingsTab": "Impostazioni",
@@ -214,7 +222,16 @@
     "newJob": "+ Nuovo Job",
     "clearProjectFilter": "Rimuovi filtro progetto",
     "searchJobs": "Cerca job...",
-    "searchIssues": "Cerca issues..."
+    "searchIssues": "Cerca issues...",
+    "sort": {
+      "label": "Ordina per",
+      "completedAt": "Terminato",
+      "createdAt": "Creato",
+      "title": "Titolo",
+      "updatedAt": "Aggiornamento",
+      "ascending": "Crescente",
+      "descending": "Decrescente"
+    }
   },
   "jobCard": {
     "status": {
@@ -354,7 +371,11 @@
     "runAfterJob": "Esegui dopo il job",
     "dependencyNone": "Nessuno — avvia subito",
     "dependencyGateCompleted": "Quando il predecessore è completato",
-    "dependencyGatePlanReady": "Quando il piano del predecessore è pronto"
+    "dependencyGatePlanReady": "Quando il piano del predecessore è pronto",
+    "editPrompt": "Modifica prompt",
+    "advanced": "Avanzate",
+    "customize": "Personalizza",
+    "worktreeNewBranch": "worktree + nuovo branch"
   },
   "issues": {
     "sortNewest": "Più recenti",
@@ -505,6 +526,7 @@
     "generatingMessage": "Generazione messaggio...",
     "commitPlaceholder": "Messaggio di commit...",
     "regenerateCommit": "Rigenera messaggio di commit",
+    "generateCommit": "Genera messaggio di commit con AI",
     "stagedCount": "{{staged}}/{{total}}",
     "committing": "Commit in corso...",
     "commit": "Commit",

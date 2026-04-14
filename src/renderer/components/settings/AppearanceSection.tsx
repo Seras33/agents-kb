@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { AppSettings } from '../../types/index';
 import { SegmentedPicker } from '../SegmentedPicker';
 import { CompactSelect } from '../CompactSelect';
-import { Toggle, THEME_OPTION_VALUES, LANGUAGE_OPTIONS, matchesFilter } from './shared';
+import { Toggle, THEME_OPTION_VALUES, UI_DENSITY_OPTION_VALUES, LANGUAGE_OPTIONS, matchesFilter } from './shared';
 import { EDITOR_OPTIONS } from '../../hooks/useSettingsEditor';
 
 interface Props {
@@ -18,14 +18,17 @@ export function AppearanceSection({ local, patchSettings, installedEditors, filt
 
   const show = {
     theme: m('Theme', t('settings.appearance.theme'), 'light dark system appearance'),
+    density: m('Density', t('settings.appearance.density'), 'compact normal comfortable density size zoom'),
     language: m('Language', t('settings.appearance.language'), 'lingua idioma language'),
     editor: m('Preferred Editor', t('settings.appearance.editor'), 'cursor vscode editor IDE'),
     notifications: m('Notifications', t('settings.appearance.notifications'), 'system notifications job events'),
+    switchToKanbanOnIssueJob: m('Switch to Kanban', t('settings.appearance.switchToKanbanOnIssueJob'), 'kanban issues tab switch job'),
   };
 
   if (filter && !Object.values(show).some(Boolean)) return null;
 
   const themeOptions = THEME_OPTION_VALUES.map((o) => ({ value: o.value, label: t(o.tKey) }));
+  const densityOptions = UI_DENSITY_OPTION_VALUES.map((o) => ({ value: o.value, label: t(o.tKey) }));
 
   return (
     <div className="space-y-6">
@@ -44,6 +47,22 @@ export function AppearanceSection({ local, patchSettings, installedEditors, filt
               options={themeOptions}
               value={local.theme}
               onChange={(theme) => patchSettings({ theme })}
+            />
+          </div>
+        )}
+
+        {show.density && (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.appearance.density')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.appearance.densityDescription')}
+              </div>
+            </div>
+            <SegmentedPicker
+              options={densityOptions}
+              value={local.uiDensity ?? 'normal'}
+              onChange={(uiDensity) => patchSettings({ uiDensity })}
             />
           </div>
         )}
@@ -101,6 +120,18 @@ export function AppearanceSection({ local, patchSettings, installedEditors, filt
               </div>
             </div>
             <Toggle checked={local.notificationsEnabled} onChange={() => patchSettings((current) => ({ ...current, notificationsEnabled: !current.notificationsEnabled }))} />
+          </div>
+        )}
+
+        {show.switchToKanbanOnIssueJob && (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] text-content-primary">{t('settings.appearance.switchToKanbanOnIssueJob')}</div>
+              <div className="text-[11px] text-content-tertiary mt-0.5">
+                {t('settings.appearance.switchToKanbanOnIssueJobDescription')}
+              </div>
+            </div>
+            <Toggle checked={local.switchToKanbanOnIssueJob ?? false} onChange={() => patchSettings((current) => ({ ...current, switchToKanbanOnIssueJob: !current.switchToKanbanOnIssueJob }))} />
           </div>
         )}
       </div>

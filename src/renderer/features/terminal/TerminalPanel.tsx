@@ -38,6 +38,7 @@ export function TerminalPanel() {
 
   const projects = useKanbanStore((s) => s.projects);
   const selectedProjectId = useKanbanStore((s) => s.selectedProjectId);
+  const selectedWorktreeId = useKanbanStore((s) => s.selectedWorktreeId);
   const selectedJobId = useKanbanStore((s) => s.selectedJobId);
   const jobs = useKanbanStore((s) => s.jobs);
 
@@ -196,7 +197,7 @@ export function TerminalPanel() {
   // Derive context from the selected job (if any) for terminal pre-population
   const selectedJob = selectedJobId ? jobs.find((j) => j.id === selectedJobId) : null;
   const defaultAddProjectId = selectedJob?.projectId ?? activeProjectId ?? selectedProjectId ?? projects[0]?.id ?? null;
-  const defaultAddWorktreeId = selectedJob?.worktreeId ?? null;
+  const defaultAddWorktreeId = selectedJob?.worktreeId ?? selectedWorktreeId ?? null;
   const showExpanded = expanded && hasTabs;
 
 

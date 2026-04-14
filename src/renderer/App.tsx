@@ -19,19 +19,24 @@ import { SetupScreen } from './components/SetupScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { Kbd } from './components/Kbd';
 import { UpdateButton } from './components/UpdateButton';
-import { XIcon, ChevronDownIcon, SettingsIcon, ArrowUpFromLineIcon } from './components/Icons';
+import { XIcon, ChevronDownIcon, InfoCircleIcon, ArrowUpFromLineIcon, BranchIcon } from './components/Icons';
 import { GitPanel } from './features/git-panel';
 import { SearchInput } from './components/SearchInput';
 import { IssuesList } from './components/IssuesList';
 import { ResizeHandle } from './components/ResizeHandle';
 import { useResizable } from './hooks/useResizable';
 import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
-import { getProjectColor, getWorktreeColor } from '../shared/types';
+import { getProjectColor, getWorktreeColor, getInitials } from '../shared/types';
 import { PROVIDER_CATALOG } from '../shared/providers';
 import type { ProviderId, ProviderHealthStatus } from '../shared/providers';
 
 function applyDarkClass(isDark: boolean) {
   document.documentElement.classList.toggle('dark', isDark);
+}
+
+function applyDensityClass(density: string) {
+  document.documentElement.classList.remove('density-compact', 'density-normal', 'density-comfortable');
+  document.documentElement.classList.add(`density-${density}`);
 }
 
 const isWindows = window.electronAPI.appGetPlatform() === 'win32';
@@ -72,10 +77,20 @@ export default function App() {
   const sidebarCollapsed = useKanbanStore((s) => s.sidebarCollapsed);
   const showArchivedJobs = useKanbanStore((s) => s.showArchivedJobs);
   const setShowArchivedJobs = useKanbanStore((s) => s.setShowArchivedJobs);
+  const jobSortField = useKanbanStore((s) => s.jobSortField);
+  const jobSortAsc = useKanbanStore((s) => s.jobSortAsc);
+  const setJobSort = useKanbanStore((s) => s.setJobSort);
+  const issueSortField = useKanbanStore((s) => s.issueSortField);
+  const issueSortAsc = useKanbanStore((s) => s.issueSortAsc);
+  const setIssueSort = useKanbanStore((s) => s.setIssueSort);
   const jobs = useKanbanStore((s) => s.jobs);
   const activeTab = useKanbanStore((s) => s.activeTab);
   const setActiveTab = useKanbanStore((s) => s.setActiveTab);
+  const selectedIssueNumber = useKanbanStore((s) => s.selectedIssueNumber);
+  const issuesCache = useKanbanStore((s) => s.issuesCache);
+  const openNewJobWithPrompt = useKanbanStore((s) => s.openNewJobWithPrompt);
   const theme = useKanbanStore((s) => s.settings.theme);
+  const uiDensity = useKanbanStore((s) => s.settings.uiDensity);
 
   const sidebar = useResizable({ initialWidth: 240, minWidth: 160, maxWidth: 480, side: 'right', storageKey: 'sidebar-width' });
   const detailPanel = useResizable({ initialWidth: 480, minWidth: 320, maxWidth: 900, side: 'left', storageKey: 'detail-panel-width' });
@@ -132,12 +147,16 @@ export default function App() {
     worktreeId?: string;
   } | null>(null);
   const [branchInfo, setBranchInfo] = useState<{ name: string; dirtyFiles: number; ahead: number } | null>(null);
+  const [mainBranchName, setMainBranchName] = useState<string | null>(null);
 
   // Refresh branch info for the header chip
   const refreshBranchInfo = useCallback(async () => {
-    if (!selectedProjectId || !selectedProject?.isGitRepo) { setBranchInfo(null); return; }
+    if (!selectedProjectId || !selectedProject?.isGitRepo) { setBranchInfo(null); setMainBranchName(null); return; }
     const branches = await window.electronAPI.gitBranchesStatus(selectedProjectId);
-    if (!branches) { setBranchInfo(null); return; }
+    if (!branches) { setBranchInfo(null); setMainBranchName(null); return; }
+    // Main repo branch (no worktreeId, isCurrent)
+    const mainCurrent = branches.find((b) => b.isCurrent && !b.worktreeId);
+    setMainBranchName(mainCurrent?.name ?? null);
     const wId = selectedWorktreeId ?? undefined;
     const current = wId ? branches.find((b) => b.worktreeId === wId) : branches.find((b) => b.isCurrent);
     if (!current) { setBranchInfo(null); return; }
@@ -221,9 +240,25 @@ export default function App() {
     return api.onThemeChanged(applyResolvedTheme);
   }, [applyResolvedTheme, theme]);
 
+  // Apply UI density class
+  useEffect(() => {
+    applyDensityClass(uiDensity ?? 'normal');
+  }, [uiDensity]);
+
   const toggleNewJob = useCallback(() => {
-    if (projects.length > 0) setShowNewJobDialog(!showNewJobDialog);
-  }, [projects.length, setShowNewJobDialog, showNewJobDialog]);
+    if (projects.length === 0) return;
+    if (activeTab === 'issues' && selectedIssueNumber && selectedProjectId) {
+      const cached = issuesCache[selectedProjectId];
+      const issue = cached?.issues.find((i) => i.number === selectedIssueNumber);
+      if (issue && cached?.repoInfo) {
+        const body = issue.body ? `\n\n${issue.body}` : '';
+        const prompt = `Issue #${issue.number}: ${issue.title}\n${issue.htmlUrl}${body}`;
+        openNewJobWithPrompt(prompt, { number: issue.number, title: issue.title, owner: cached.repoInfo.owner, repo: cached.repoInfo.repo });
+        return;
+      }
+    }
+    setShowNewJobDialog(!showNewJobDialog);
+  }, [projects.length, setShowNewJobDialog, showNewJobDialog, activeTab, selectedIssueNumber, selectedProjectId, issuesCache, openNewJobWithPrompt]);
 
   useShortcut('newJob', toggleNewJob, { enabled: projects.length > 0 });
 
@@ -317,30 +352,7 @@ export default function App() {
           {/* Right: action buttons */}
           {!showAdvancedSettings && (
             <div className="flex items-center gap-2 flex-1 justify-end" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-              {archivedCount > 0 && activeTab !== 'issues' && (
-                <button
-                  onClick={() => setShowArchivedJobs(!showArchivedJobs)}
-                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs
-                    ? 'bg-surface-tertiary text-content-secondary'
-                    : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
-                    }`}
-                  title={showArchivedJobs ? t('kanban.hideArchived') : t('kanban.showArchived')}
-                >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
-                    <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
-                    <path d="M6 8h4" />
-                  </svg>
-                  {showArchivedJobs ? t('kanban.hide') : t('kanban.show')} {t('jobCard.archived').toLowerCase()} ({archivedCount})
-                </button>
-              )}
               <UpdateButton />
-              <button
-                onClick={() => setShowNewJobDialog(true)}
-                disabled={projects.length === 0}
-                className="text-xs px-3 py-1 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                {t('kanban.newJob')}<Kbd shortcutId="newJob" />
-              </button>
             </div>
           )}
         </div>
@@ -357,9 +369,9 @@ export default function App() {
                 {selectedProject ? (
                   <>
                     <span
-                      className="w-2 h-2 rounded-full shrink-0"
+                      className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 text-[7px] font-bold leading-none text-white"
                       style={{ backgroundColor: projectColor! }}
-                    />
+                    >{getInitials(selectedProject.name)}</span>
                     <span className="text-xs font-semibold text-content-primary tracking-wide truncate max-w-[200px]">
                       {selectedProject.name}
                     </span>
@@ -392,7 +404,7 @@ export default function App() {
                           isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
                         }`}
                       >
-                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 text-[7px] font-bold leading-none text-white" style={{ backgroundColor: color }}>{getInitials(p.name)}</span>
                         <span className="truncate">{p.name}</span>
                       </button>
                     );
@@ -436,6 +448,17 @@ export default function App() {
                       >
                         {t('kanban.allWorktrees')}
                       </button>
+                      {mainBranchName && (
+                        <button
+                          onClick={() => { selectWorktree(selectedProject!.id, null); setWorktreeSwitcherOpen(false); }}
+                          className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left text-content-tertiary hover:bg-surface-tertiary/40 transition-colors"
+                        >
+                          <BranchIcon size={10} className="shrink-0 text-content-quaternary" />
+                          <span className="truncate">{mainBranchName}</span>
+                          <span className="ml-auto text-[10px] text-content-quaternary">{t('kanban.mainLabel')}</span>
+                        </button>
+                      )}
+                      <div className="my-1 border-t border-border-secondary" />
                       {selectedProject.worktrees!.map((wt, idx) => {
                         const wtColor = getWorktreeColor(idx);
                         const isActive = wt.id === selectedWorktreeId;
@@ -481,9 +504,71 @@ export default function App() {
                 </button>
               </div>
             )}
+            <div className="flex-1" />
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-content-tertiary mr-0.5">{t('kanban.sort.label')}</span>
+              {activeTab === 'issues' ? (
+                <select
+                  value={issueSortField}
+                  onChange={(e) => setIssueSort(e.target.value as 'createdAt' | 'updatedAt', issueSortAsc)}
+                  className="text-[11px] pl-1.5 pr-5 py-0.5 rounded border border-chrome/40 bg-surface-elevated text-content-secondary appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-focus-ring/40"
+                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 4px center' }}
+                >
+                  <option value="createdAt">{t('kanban.sort.createdAt')}</option>
+                  <option value="updatedAt">{t('kanban.sort.updatedAt')}</option>
+                </select>
+              ) : (
+                <select
+                  value={jobSortField}
+                  onChange={(e) => setJobSort(e.target.value as 'completedAt' | 'createdAt' | 'title', jobSortAsc)}
+                  className="text-[11px] pl-1.5 pr-5 py-0.5 rounded border border-chrome/40 bg-surface-elevated text-content-secondary appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-focus-ring/40"
+                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 4px center' }}
+                >
+                  <option value="completedAt">{t('kanban.sort.completedAt')}</option>
+                  <option value="createdAt">{t('kanban.sort.createdAt')}</option>
+                  <option value="title">{t('kanban.sort.title')}</option>
+                </select>
+              )}
+              <button
+                onClick={() => activeTab === 'issues'
+                  ? setIssueSort(issueSortField, !issueSortAsc)
+                  : setJobSort(jobSortField, !jobSortAsc)
+                }
+                className="text-content-tertiary hover:text-content-secondary p-0.5 rounded hover:bg-surface-tertiary/50 transition-colors"
+                title={(activeTab === 'issues' ? issueSortAsc : jobSortAsc) ? t('kanban.sort.ascending') : t('kanban.sort.descending')}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                  className={`transition-transform ${(activeTab === 'issues' ? issueSortAsc : jobSortAsc) ? '' : 'rotate-180'}`}
+                >
+                  <path d="M12 5v14M5 12l7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+            {archivedCount > 0 && activeTab !== 'issues' && (
+              <button
+                onClick={() => setShowArchivedJobs(!showArchivedJobs)}
+                className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${showArchivedJobs
+                  ? 'bg-surface-tertiary text-content-secondary'
+                  : 'text-content-tertiary hover:text-content-secondary hover:bg-surface-tertiary/50'
+                  }`}
+                title={showArchivedJobs ? t('kanban.hideArchived') : t('kanban.showArchived')}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="inline-block mr-1 -mt-px">
+                  <path d="M2 3h12v2H2zM3 5v8a1 1 0 001 1h8a1 1 0 001-1V5" />
+                  <path d="M6 8h4" />
+                </svg>
+                {showArchivedJobs ? t('kanban.hide') : t('kanban.show')} {t('jobCard.archived').toLowerCase()} ({archivedCount})
+              </button>
+            )}
+            <button
+              onClick={() => setShowNewJobDialog(true)}
+              disabled={projects.length === 0}
+              className="text-xs px-3 py-1 rounded-md bg-btn-primary text-content-inverted font-medium hover:bg-btn-primary-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              {t('kanban.newJob')}<Kbd shortcutId="newJob" />
+            </button>
             {selectedProjectId && (
               <>
-                <div className="flex-1" />
                 {selectedProject?.isGitRepo && branchInfo && (
                   <button
                     onClick={openGitPanel}
@@ -505,7 +590,7 @@ export default function App() {
                   className="p-1 rounded hover:bg-surface-tertiary/60 text-content-tertiary hover:text-content-secondary transition-colors"
                   title={t('projectManager.projectDetails')}
                 >
-                  <SettingsIcon size={14} />
+                  <InfoCircleIcon size={14} />
                 </button>
               </>
             )}

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { getInitials } from '../../../shared/types';
 import type { GitPanelPhase } from './useGitPanel';
 
 interface GitPanelHeaderProps {
@@ -27,9 +28,9 @@ export function GitPanelHeader({
         {/* Project identity */}
         <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+            className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 text-[7px] font-bold leading-none text-white"
             style={{ backgroundColor: projectColor }}
-          />
+          >{getInitials(projectName)}</span>
           <span className="text-xs font-medium text-content-primary truncate max-w-[120px]">
             {projectName}
           </span>

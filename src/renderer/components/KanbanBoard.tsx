@@ -1,10 +1,37 @@
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { KanbanColumn } from './KanbanColumn';
 import type { KanbanColumn as ColumnType } from '../types/index';
+import type { Job, JobSortField } from '../types/index';
 
 const columnIds: ColumnType[] = ['planning', 'development', 'done'];
+
+function getEndDate(j: Job): string {
+  return j.completedAt ?? j.erroredAt ?? j.createdAt;
+}
+
+function sortJobs(jobs: Job[], field: JobSortField, asc: boolean): Job[] {
+  const sorted = [...jobs].sort((a, b) => {
+    let cmp: number;
+    switch (field) {
+      case 'completedAt':
+        cmp = getEndDate(a).localeCompare(getEndDate(b));
+        break;
+      case 'createdAt':
+        cmp = a.createdAt.localeCompare(b.createdAt);
+        break;
+      case 'title': {
+        const tA = (a.title ?? a.prompt).toLowerCase();
+        const tB = (b.title ?? b.prompt).toLowerCase();
+        cmp = tA.localeCompare(tB);
+        break;
+      }
+    }
+    return asc ? cmp : -cmp;
+  });
+  return sorted;
+}
 
 export function KanbanBoard() {
   const { t } = useTranslation();
@@ -14,6 +41,8 @@ export function KanbanBoard() {
   const searchQuery = useKanbanStore((s) => s.searchQuery);
   const selectJob = useKanbanStore((s) => s.selectJob);
   const showArchived = useKanbanStore((s) => s.showArchivedJobs);
+  const jobSortField = useKanbanStore((s) => s.jobSortField);
+  const jobSortAsc = useKanbanStore((s) => s.jobSortAsc);
 
   const filteredJobs = useMemo(
     () => {
@@ -35,11 +64,16 @@ export function KanbanBoard() {
     [jobs, selectedProjectId, selectedWorktreeId, searchQuery],
   );
 
+  const sort = useCallback(
+    (list: Job[]) => sortJobs(list, jobSortField, jobSortAsc),
+    [jobSortField, jobSortAsc],
+  );
+
   // Archived jobs are hidden from all columns by default
-  const planningJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'planning' && !j.archivedAt), [filteredJobs]);
-  const developmentJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'development' && !j.archivedAt), [filteredJobs]);
-  const activeDoneJobs = useMemo(() => filteredJobs.filter((j) => j.column === 'done' && !j.archivedAt), [filteredJobs]);
-  const archivedJobs = useMemo(() => filteredJobs.filter((j) => !!j.archivedAt), [filteredJobs]);
+  const planningJobs = useMemo(() => sort(filteredJobs.filter((j) => j.column === 'planning' && !j.archivedAt)), [filteredJobs, sort]);
+  const developmentJobs = useMemo(() => sort(filteredJobs.filter((j) => j.column === 'development' && !j.archivedAt)), [filteredJobs, sort]);
+  const activeDoneJobs = useMemo(() => sort(filteredJobs.filter((j) => j.column === 'done' && !j.archivedAt)), [filteredJobs, sort]);
+  const archivedJobs = useMemo(() => sort(filteredJobs.filter((j) => !!j.archivedAt)), [filteredJobs, sort]);
 
   // When "Show archived" is active, archived jobs appear in the Done column
   const doneJobs = useMemo(

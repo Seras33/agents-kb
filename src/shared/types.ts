@@ -198,6 +198,9 @@ export interface ShortcutBinding {
 
 export type Language = "system" | "en" | "it" | "es";
 export type PreferredEditor = "auto" | "cursor" | "vscode";
+export type UIDensity = "compact" | "normal" | "comfortable";
+export type JobSortField = "completedAt" | "createdAt" | "title";
+export type IssueSortField = "createdAt" | "updatedAt";
 export type PermissionMode = "bypassPermissions" | "default";
 export interface PermissionModeOption {
   value: PermissionMode;
@@ -270,6 +273,8 @@ export interface AppSettings {
   permissionMode: PermissionMode;
   cavemanMode: boolean;
   lastSeenVersion: string;
+  uiDensity: UIDensity;
+  switchToKanbanOnIssueJob: boolean;
   providerSettings: import('./providers').ProviderSettings;
 }
 
@@ -333,6 +338,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoDeleteDays: null,
   permissionMode: "bypassPermissions",
   cavemanMode: false,
+  uiDensity: "normal",
+  switchToKanbanOnIssueJob: false,
   lastSeenVersion: "0.0.0",
   providerSettings: {},
 };
@@ -470,6 +477,12 @@ export const WORKTREE_COLORS = [
 
 export function getWorktreeColor(index: number): string {
   return WORKTREE_COLORS[index % WORKTREE_COLORS.length];
+}
+
+export function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
 }
 
 export interface Worktree {
@@ -638,6 +651,8 @@ export interface Job {
   dependencyGate?: JobDependencyGate;
   /** Set when the job was released from a dependency (manual clear or predecessor satisfied). */
   dependencySatisfiedAt?: string;
+  /** Populated when the job was created from a GitHub issue. */
+  sourceIssue?: { owner: string; repo: string; number: number };
 }
 
 /* --- Checkpoint Restore --- */

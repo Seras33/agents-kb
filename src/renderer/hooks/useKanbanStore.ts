@@ -15,6 +15,8 @@ import type {
   ProviderId,
   GitHubIssue,
   GitHubRepoInfo,
+  JobSortField,
+  IssueSortField,
 } from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
@@ -28,10 +30,12 @@ interface KanbanState {
   selectedJobId: string | null;
   selectedProjectId: string | null;
   selectedWorktreeId: string | null;
+  /** Remembers last selected worktree per project so it restores on project switch */
+  lastWorktreeByProject: Record<string, string>;
   expandedProjectIds: Set<string>;
   showNewJobDialog: boolean;
   newJobInitialPrompt: string | null;
-  newJobIssueInfo: { number: number; title: string } | null;
+  newJobIssueInfo: { number: number; title: string; owner: string; repo: string } | null;
   showSettings: boolean;
   showSkillsPanel: boolean;
   showAdvancedSettings: boolean;
@@ -42,6 +46,10 @@ interface KanbanState {
   sidebarCollapsed: boolean;
   searchQuery: string;
   showArchivedJobs: boolean;
+  jobSortField: JobSortField;
+  jobSortAsc: boolean;
+  issueSortField: IssueSortField;
+  issueSortAsc: boolean;
   terminalExpanded: boolean;
   terminalSplit: TerminalSplit | null;
   activeSplitPane: 'left' | 'right';
@@ -99,7 +107,7 @@ interface KanbanState {
   addWorktreeToProject: (projectId: string, worktree: Worktree) => void;
   removeWorktreeFromProject: (projectId: string, worktreeId: string) => void;
   setShowNewJobDialog: (show: boolean) => void;
-  openNewJobWithPrompt: (prompt: string, issueInfo?: { number: number; title: string }) => void;
+  openNewJobWithPrompt: (prompt: string, issueInfo?: { number: number; title: string; owner: string; repo: string }) => void;
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSearchQuery: (query: string) => void;
@@ -107,6 +115,8 @@ interface KanbanState {
   setIssuesCache: (projectId: string, issues: GitHubIssue[], repoInfo: GitHubRepoInfo) => void;
   selectIssue: (issueNumber: number | null) => void;
   setShowArchivedJobs: (show: boolean) => void;
+  setJobSort: (field: JobSortField, asc: boolean) => void;
+  setIssueSort: (field: IssueSortField, asc: boolean) => void;
   setShowSkillsPanel: (show: boolean) => void;
   setShowAdvancedSettings: (show: boolean, section?: string | null) => void;
   setShowAddTerminal: (show: boolean) => void;
@@ -248,6 +258,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectedJobId: null,
   selectedProjectId: null,
   selectedWorktreeId: null,
+  lastWorktreeByProject: (() => {
+    try { return JSON.parse(localStorage.getItem('lastWorktreeByProject') || '{}'); } catch { return {}; }
+  })(),
   expandedProjectIds: new Set<string>(),
   showNewJobDialog: false,
   newJobInitialPrompt: null,
@@ -263,6 +276,10 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   issuesCache: {},
   selectedIssueNumber: null,
   showArchivedJobs: false,
+  jobSortField: 'completedAt' as JobSortField,
+  jobSortAsc: true,
+  issueSortField: 'createdAt' as IssueSortField,
+  issueSortAsc: false,
   showAddTerminal: false,
   terminalTabs: [],
   activeTerminalId: null,
@@ -394,11 +411,35 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectProject: (id) => set((s) => {
     // If a worktree of this project is selected, clear the worktree filter but keep the project selected
     if (s.selectedProjectId === id && s.selectedWorktreeId) {
-      return { selectedWorktreeId: null, selectedJobId: null, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null };
+      const next = { ...s.lastWorktreeByProject };
+      delete next[id];
+      try { localStorage.setItem('lastWorktreeByProject', JSON.stringify(next)); } catch { /* noop */ }
+      return { selectedWorktreeId: null, selectedJobId: null, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null, lastWorktreeByProject: next };
     }
-    return { selectedProjectId: s.selectedProjectId === id ? null : id, selectedJobId: null, selectedWorktreeId: null, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null };
+    const newProjectId = s.selectedProjectId === id ? null : id;
+    // Restore last selected worktree for this project (if it still exists)
+    let restoredWorktreeId: string | null = null;
+    if (newProjectId) {
+      const lastWt = s.lastWorktreeByProject[newProjectId];
+      if (lastWt) {
+        const proj = s.projects.find(p => p.id === newProjectId);
+        if (proj?.worktrees?.some(w => w.id === lastWt)) {
+          restoredWorktreeId = lastWt;
+        }
+      }
+    }
+    return { selectedProjectId: newProjectId, selectedJobId: null, selectedWorktreeId: restoredWorktreeId, showAdvancedSettings: false, activeTab: 'kanban' as const, selectedIssueNumber: null };
   }),
-  selectWorktree: (projectId, worktreeId) => set({ selectedProjectId: projectId, selectedWorktreeId: worktreeId, selectedJobId: null }),
+  selectWorktree: (projectId, worktreeId) => set((s) => {
+    const next: Record<string, string> = { ...s.lastWorktreeByProject };
+    if (worktreeId) {
+      next[projectId] = worktreeId;
+    } else {
+      delete next[projectId];
+    }
+    try { localStorage.setItem('lastWorktreeByProject', JSON.stringify(next)); } catch { /* noop */ }
+    return { selectedProjectId: projectId, selectedWorktreeId: worktreeId, selectedJobId: null, lastWorktreeByProject: next };
+  }),
   toggleProjectExpanded: (projectId) => set((s) => {
     const next = new Set(s.expandedProjectIds);
     if (next.has(projectId)) next.delete(projectId); else next.add(projectId);
@@ -413,14 +454,22 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       return { ...p, worktrees: [...(p.worktrees || []), worktree] };
     }),
   })),
-  removeWorktreeFromProject: (projectId, worktreeId) => set((s) => ({
-    projects: s.projects.map(p => {
-      if (p.id !== projectId) return p;
-      const wts = (p.worktrees || []).filter(w => w.id !== worktreeId);
-      return { ...p, worktrees: wts.length > 0 ? wts : undefined };
-    }),
-    selectedWorktreeId: s.selectedWorktreeId === worktreeId ? null : s.selectedWorktreeId,
-  })),
+  removeWorktreeFromProject: (projectId, worktreeId) => set((s) => {
+    const next = { ...s.lastWorktreeByProject };
+    if (next[projectId] === worktreeId) {
+      delete next[projectId];
+      try { localStorage.setItem('lastWorktreeByProject', JSON.stringify(next)); } catch { /* noop */ }
+    }
+    return {
+      projects: s.projects.map(p => {
+        if (p.id !== projectId) return p;
+        const wts = (p.worktrees || []).filter(w => w.id !== worktreeId);
+        return { ...p, worktrees: wts.length > 0 ? wts : undefined };
+      }),
+      selectedWorktreeId: s.selectedWorktreeId === worktreeId ? null : s.selectedWorktreeId,
+      lastWorktreeByProject: next,
+    };
+  }),
   setShowNewJobDialog: (show) => set({ showNewJobDialog: show, ...(!show ? { newJobInitialPrompt: null, newJobIssueInfo: null } : {}) }),
   openNewJobWithPrompt: (prompt, issueInfo) => set({ showNewJobDialog: true, newJobInitialPrompt: prompt, newJobIssueInfo: issueInfo ?? null }),
   setShowSettings: (show) => set({ showSettings: show }),
@@ -433,6 +482,8 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   })),
   selectIssue: (issueNumber) => set({ selectedIssueNumber: issueNumber }),
   setShowArchivedJobs: (show) => set({ showArchivedJobs: show }),
+  setJobSort: (field, asc) => set({ jobSortField: field, jobSortAsc: asc }),
+  setIssueSort: (field, asc) => set({ issueSortField: field, issueSortAsc: asc }),
   setShowSkillsPanel: (show) => set({ showSkillsPanel: show }),
   setShowAdvancedSettings: (show, section) => set({
     showAdvancedSettings: show,

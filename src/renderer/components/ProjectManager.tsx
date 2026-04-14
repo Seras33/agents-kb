@@ -12,7 +12,7 @@ import { SegmentedPicker } from './SegmentedPicker';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
 import type { KanbanColumn, Project, Worktree } from '../types/index';
-import { PROJECT_COLORS, getProjectColor, getWorktreeColor } from '../types/index';
+import { PROJECT_COLORS, getProjectColor, getWorktreeColor, getInitials } from '../types/index';
 import { GitHistoryPanel } from '../features/git-history';
 import { GitPanel } from '../features/git-panel';
 import { NotificationBadge } from './NotificationBadge';
@@ -143,8 +143,12 @@ function ProjectPromptEditor({ project }: { project: Project }) {
 
   const hasOverride = !!project.promptConfigs?.commit;
   const globalPrompt = globalSettings.promptConfigs?.commit?.prompt ?? DEFAULT_COMMIT_PROMPT;
-  const currentPrompt = project.promptConfigs?.commit?.prompt ?? globalPrompt;
+  const savedPrompt = project.promptConfigs?.commit?.prompt ?? globalPrompt;
+  const [localPrompt, setLocalPrompt] = useState(savedPrompt);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Sync local state when the saved value changes externally (e.g. toggle, advanced editor)
+  useEffect(() => { setLocalPrompt(savedPrompt); }, [savedPrompt]);
 
   const handleToggleOverride = async () => {
     if (hasOverride) {
@@ -160,14 +164,14 @@ function ProjectPromptEditor({ project }: { project: Project }) {
     }
   };
 
-  const handlePromptChange = async (prompt: string) => {
+  const persistPrompt = useCallback(async (prompt: string) => {
     const config: PromptConfig = {
       ...(project.promptConfigs?.commit ?? DEFAULT_PROMPT_CONFIGS.commit),
       prompt,
     };
     const updated = await api.projectsSetPromptConfig(project.id, 'commit', config);
     if (updated) updateProjectInStore(updated);
-  };
+  }, [project.id, project.promptConfigs?.commit, api, updateProjectInStore]);
 
   return (
     <div className="px-5 py-4 space-y-4">
@@ -186,8 +190,9 @@ function ProjectPromptEditor({ project }: { project: Project }) {
         {hasOverride ? (
           <div className="space-y-2">
             <textarea
-              value={currentPrompt}
-              onChange={(e) => handlePromptChange(e.target.value)}
+              value={localPrompt}
+              onChange={(e) => setLocalPrompt(e.target.value)}
+              onBlur={() => { if (localPrompt !== savedPrompt) persistPrompt(localPrompt); }}
               rows={4}
               spellCheck={false}
               className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-chrome bg-surface-elevated text-content-primary focus:outline-none focus:ring-2 focus:ring-focus-ring/40 transition-colors placeholder:text-content-tertiary resize-none"
@@ -202,8 +207,8 @@ function ProjectPromptEditor({ project }: { project: Project }) {
             </div>
             {showAdvanced && (
               <AdvancedPromptEditor
-                value={currentPrompt}
-                onSave={handlePromptChange}
+                value={localPrompt}
+                onSave={persistPrompt}
                 onClose={() => setShowAdvanced(false)}
                 title={t('projectManager.commitPromptOverride')}
                 description={t('projectManager.commitPromptOverrideDescription')}
@@ -1293,15 +1298,15 @@ export function ProjectManager({ width }: ProjectManagerProps) {
               <button
                 key={project.id}
                 onClick={() => selectProject(project.id)}
-                className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors ${isSelected ? 'bg-surface-tertiary/80' : 'hover:bg-surface-tertiary/50'}`}
+                className={`relative w-7 h-7 flex items-center justify-center rounded-md transition-colors ${isSelected ? 'bg-surface-tertiary/80' : 'hover:bg-surface-tertiary/50'}`}
                 title={project.name}
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 text-[8px] font-bold leading-none text-white"
                   style={{ backgroundColor: projectColor }}
-                />
+                >{getInitials(project.name)}</span>
                 {stats?.hasNotification && (
-                  <span className="absolute top-0.5 right-0.5"><NotificationBadge size="sm" /></span>
+                  <span className="absolute -top-0.5 -right-0.5"><NotificationBadge size="sm" /></span>
                 )}
               </button>
             );

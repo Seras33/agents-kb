@@ -9,15 +9,6 @@ import type { GitHubIssue, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, Git
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 type StateFilter = 'open' | 'closed' | 'all';
-type SortOption = 'newest' | 'oldest' | 'updated' | 'updated-asc';
-
-// Sort labels are resolved via i18n at render time
-const SORT_KEYS: Record<SortOption, string> = {
-  newest: 'issues.sortNewest',
-  oldest: 'issues.sortOldest',
-  updated: 'issues.sortRecentlyUpdated',
-  'updated-asc': 'issues.sortLeastUpdated',
-};
 
 function timeAgo(dateStr: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
@@ -137,7 +128,8 @@ export function IssuesList() {
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
   const [milestoneFilter, setMilestoneFilter] = useState<string | null>(null);
   const [authorFilter, setAuthorFilter] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const issueSortField = useKanbanStore((s) => s.issueSortField);
+  const issueSortAsc = useKanbanStore((s) => s.issueSortAsc);
   const [repoInfo, setRepoInfo] = useState<GitHubRepoInfo | null>(null);
   const [issues, setIssues] = useState<GitHubIssue[]>([]);
   const [githubUsername, setGithubUsername] = useState<string | null>(null);
@@ -260,17 +252,13 @@ export function IssuesList() {
     }
 
     result = [...result].sort((a, b) => {
-      switch (sortBy) {
-        case 'newest': return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case 'oldest': return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        case 'updated': return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-        case 'updated-asc': return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-        default: return 0;
-      }
+      const dateField = issueSortField === 'updatedAt' ? 'updatedAt' : 'createdAt';
+      const diff = new Date(a[dateField]).getTime() - new Date(b[dateField]).getTime();
+      return issueSortAsc ? diff : -diff;
     });
 
     return result;
-  }, [issues, stateFilter, assigneeFilter, labelFilter, milestoneFilter, authorFilter, searchQuery, sortBy]);
+  }, [issues, stateFilter, assigneeFilter, labelFilter, milestoneFilter, authorFilter, searchQuery, issueSortField, issueSortAsc]);
 
   const openCount = useMemo(() => issues.filter((i) => i.state === 'open').length, [issues]);
   const closedCount = useMemo(() => issues.filter((i) => i.state === 'closed').length, [issues]);
@@ -348,19 +336,6 @@ export function IssuesList() {
           </button>
 
           {/* Separator */}
-          <div className="w-px h-4 bg-chrome/30 mx-1" />
-
-          {/* Sort */}
-          <FilterDropdown
-            label={t('issues.sort')}
-            value={t(SORT_KEYS[sortBy])}
-            options={Object.values(SORT_KEYS).map((k) => t(k))}
-            onChange={(v) => {
-              const entry = Object.entries(SORT_KEYS).find(([, key]) => t(key) === v);
-              if (entry) setSortBy(entry[0] as SortOption);
-            }}
-          />
-
           <div className="w-px h-4 bg-chrome/30 mx-1" />
 
           {/* Filter dropdowns */}
@@ -455,7 +430,7 @@ export function IssuesList() {
                 const issue = issueCtxMenu.issue;
                 const body = issue.body ? `\n\n${issue.body}` : '';
                 const prompt = `Issue #${issue.number}: ${issue.title}\n${issue.htmlUrl}${body}`;
-                openNewJobWithPrompt(prompt, { number: issue.number, title: issue.title });
+                openNewJobWithPrompt(prompt, { number: issue.number, title: issue.title, owner: repoInfo?.owner ?? '', repo: repoInfo?.repo ?? '' });
                 setIssueCtxMenu(null);
               }}
               className="w-full px-3 py-1.5 text-left text-xs text-content-primary hover:bg-surface-tertiary/70 transition-colors flex items-center gap-2"
@@ -672,7 +647,7 @@ function IssueDetailPanel({ repoInfo, issueNumber }: { repoInfo: GitHubRepoInfo;
                   const issueUrl = detail.issue.htmlUrl;
                   const body = detail.issue.body ? `\n\n${detail.issue.body}` : '';
                   const prompt = `Issue #${detail.issue.number}: ${detail.issue.title}\n${issueUrl}${body}`;
-                  openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title });
+                  openNewJobWithPrompt(prompt, { number: detail.issue.number, title: detail.issue.title, owner: repoInfo.owner, repo: repoInfo.repo });
                 }}
                 className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-md bg-btn-primary text-content-inverted hover:bg-btn-primary-hover transition-colors"
               >

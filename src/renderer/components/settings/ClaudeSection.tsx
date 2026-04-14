@@ -185,19 +185,16 @@ export function ClaudeSection({
         {show.caveman && (
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[13px] text-content-primary">{t('settings.claude.cavemanMode')}</div>
+              <div className="text-[13px] text-content-primary flex items-center gap-2">
+                {t('settings.claude.cavemanMode')}
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-accent-primary/20 text-accent-primary border border-accent-primary/30">
+                  {t('settings.claude.cavemanModeShort')}
+                </span>
+              </div>
               <div className="text-[11px] text-content-tertiary mt-0.5">
                 {t('settings.claude.cavemanModeDescription')}
               </div>
-              <div className="text-[11px] text-content-tertiary/90 mt-1">
-                {t('settings.claude.cavemanModeAppliesAll')}
-              </div>
             </div>
-            <Toggle
-              checked={false}
-              onChange={() => {}}
-              disabled
-            />
           </div>
         )}
       </div>

@@ -12,7 +12,7 @@ import { MentionInput, MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { formatDuration, useNow } from '../utils/duration';
 import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
-import { getProjectColor, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
+import { getProjectColor, getInitials, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
 import { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
 import { CompactSelect } from './CompactSelect';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
@@ -668,9 +668,9 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
                 title={project.isGitRepo ? t('jobDetail.openInEditor') : t('jobDetail.openFolder')}
               >
                 <span
-                  className="inline-block w-2 h-2 rounded-full shrink-0"
+                  className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 text-[7px] font-bold leading-none text-white"
                   style={{ backgroundColor: projectColor }}
-                />
+                >{getInitials(project.name)}</span>
                 <span>{project.name}</span>
               </button>
             ) : (
@@ -800,9 +800,6 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
               title={t('jobDetail.closePanel')}
             >
               <XIcon size={14} />
-              {settings.showShortcutHints && (
-                <Kbd shortcutId="closeJobDetail" />
-              )}
             </button>
           </div>
         </div>
@@ -1901,6 +1898,37 @@ const PlanView = memo(function PlanView({ content }: { content: string }) {
 
 /* ─── Prompt Timeline ─── */
 
+const CollapsiblePrompt = memo(function CollapsiblePrompt({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el) setClamped(el.scrollHeight > el.clientHeight + 1);
+  }, [text]);
+
+  return (
+    <div className="relative">
+      <div
+        ref={ref}
+        className={`text-sm font-semibold text-content-primary leading-snug ${expanded ? '' : 'line-clamp-3'}`}
+        style={!expanded ? { WebkitLineClamp: 3, display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' } : undefined}
+      >
+        {text}
+      </div>
+      {(clamped || expanded) && (
+        <button
+          onClick={() => setExpanded(e => !e)}
+          className="mt-0.5 text-[11px] text-content-tertiary hover:text-content-secondary transition-colors"
+        >
+          {expanded ? '▴ Show less' : '▾ Show more'}
+        </button>
+      )}
+    </div>
+  );
+});
+
 const PromptTimeline = memo(function PromptTimeline({
   prompt,
   jobTitle,
@@ -1925,7 +1953,7 @@ const PromptTimeline = memo(function PromptTimeline({
   if (!hasFollowUps && !hasSnapshots) {
     return (
       <div className="mt-1">
-        <div className="text-sm font-semibold text-content-primary leading-snug">{jobTitle || prompt}</div>
+        <CollapsiblePrompt text={jobTitle || prompt} />
       </div>
     );
   }
@@ -1938,7 +1966,7 @@ const PromptTimeline = memo(function PromptTimeline({
   return (
     <div className="mt-1">
       {/* Original title — prominent */}
-      <div className="text-sm font-semibold text-content-primary leading-snug">{jobTitle || prompt}</div>
+      <CollapsiblePrompt text={jobTitle || prompt} />
 
       {/* Follow-ups */}
       {hasFollowUps && (

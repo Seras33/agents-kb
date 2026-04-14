@@ -1,7 +1,7 @@
-import type { ShortcutBinding, ThemeMode, CompletedJobAction, Language } from '../../types/index';
+import type { ShortcutBinding, ThemeMode, CompletedJobAction, Language, UIDensity } from '../../types/index';
 import { DEFAULT_SHORTCUTS } from '../../types/index';
 import { KbdRaw } from '../Kbd';
-import { useState } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Textarea } from '../Input';
 import { MODIFIER_SHORTCUT_IDS } from '../../hooks/useSettingsEditor';
 import { useTranslation } from 'react-i18next';
@@ -81,6 +81,24 @@ export function CommitPromptEditor({
 }) {
   const { t } = useTranslation();
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Local state for instant typing feedback; debounce persistence
+  const [localValue, setLocalValue] = useState(value);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  // Sync external value changes (e.g. reset to default)
+  useEffect(() => { setLocalValue(value); }, [value]);
+
+  const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    setLocalValue(v);
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => onChange(v), 300);
+  }, [onChange]);
+
+  // Flush on unmount
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
   return (
     <div className="space-y-2">
       <div>
@@ -90,8 +108,8 @@ export function CommitPromptEditor({
         </div>
       </div>
       <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={localValue}
+        onChange={handleChange}
         rows={3}
         className="text-xs font-mono"
       />
@@ -288,6 +306,12 @@ export const COMPLETED_JOB_ACTION_OPTION_VALUES: { value: CompletedJobAction; tK
   { value: 'none', tKey: 'common.nothing' },
   { value: 'archive', tKey: 'common.archive' },
   { value: 'delete', tKey: 'common.delete' },
+];
+
+export const UI_DENSITY_OPTION_VALUES: { value: UIDensity; tKey: string }[] = [
+  { value: 'compact', tKey: 'common.compact' },
+  { value: 'normal', tKey: 'common.normal' },
+  { value: 'comfortable', tKey: 'common.comfortable' },
 ];
 
 export const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [

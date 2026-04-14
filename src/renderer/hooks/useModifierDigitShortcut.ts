@@ -21,8 +21,9 @@ function modifiersMatch(parsed: ParsedModifiers, e: KeyboardEvent): boolean {
     // "ctrl" = specifically ctrlKey, NOT metaKey
     if (!e.ctrlKey || e.metaKey) return false;
   } else if (parsed.mod) {
-    // "mod" = metaKey (Mac) or ctrlKey (Windows/Linux)
-    if (!(e.metaKey || e.ctrlKey)) return false;
+    // "mod" = metaKey (Mac) or ctrlKey (Windows/Linux) — but NOT both
+    const isMac = navigator.platform.startsWith('Mac') || navigator.platform === 'iPhone';
+    if (isMac ? !e.metaKey : !e.ctrlKey) return false;
   } else {
     if (e.metaKey || e.ctrlKey) return false;
   }

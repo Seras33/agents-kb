@@ -174,19 +174,11 @@ export function useGitPanel(
     }
   }, [api, projectId, branch, worktreeId]);
 
-  // Compose phase: fetch files + generate message
+  // Compose phase: fetch files (no auto-generate — user chooses to type or generate)
   useEffect(() => {
     if (phase !== 'compose') return;
-
     refreshFiles();
-
-    setGeneratingMessage(true);
-    api
-      .gitGenerateCommitMessage(projectId, branch, worktreeId)
-      .then((msg) => setCommitMessage(msg))
-      .catch(() => {})
-      .finally(() => setGeneratingMessage(false));
-  }, [api, projectId, branch, refreshFiles, phase, worktreeId]);
+  }, [refreshFiles, phase]);
 
   // Push/publish phase: load unpushed commits
   useEffect(() => {

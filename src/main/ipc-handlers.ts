@@ -1190,10 +1190,10 @@ async function runClaudeStructured<T>(
 
 // --- Structured output schemas ---
 
-const SINGLE_LINE_SCHEMA = {
+const COMMIT_MESSAGE_SCHEMA = {
   type: 'object',
   properties: {
-    message: { type: 'string', description: 'A single concise conventional-commit message line' },
+    message: { type: 'string', description: 'The generated commit message following the rules from the prompt' },
   },
   required: ['message'],
   additionalProperties: false,
@@ -1952,7 +1952,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     const config = getPromptConfig('commit', projectId);
     const prompt = buildPromptText(config);
     const result = await runClaudeStructured<{ message: string }>(
-      msgPath, prompt, SINGLE_LINE_SCHEMA,
+      msgPath, prompt, COMMIT_MESSAGE_SCHEMA,
       { model: config.model, effort: config.effort },
     );
     return result?.message?.trim() || 'chore: update project';
@@ -2237,6 +2237,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       cursorModel?: string,
       dependsOnJobId?: string,
       dependencyGate?: JobDependencyGate,
+      sourceIssue?: { owner: string; repo: string; number: number },
     ) => {
       const now = new Date().toISOString();
 
@@ -2278,6 +2279,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         ...(effort ? { effort } : {}),
         ...(cursorModel ? { cursorModel } : {}),
         ...(worktreeId ? { worktreeId } : {}),
+        ...(sourceIssue ? { sourceIssue } : {}),
         outputLog: [],
         rawMessages: [],
       };

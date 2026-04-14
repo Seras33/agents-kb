@@ -98,7 +98,7 @@ export function useFileMention({ projectId, worktreeId, text, cursorPosition }: 
       return;
     }
 
-    // Find the last "@" before cursor
+    // Find the last "@" before cursor (quick scan — no allocations)
     let atPos = -1;
     for (let i = cursorPosition - 1; i >= 0; i--) {
       if (text[i] === '@') {
@@ -107,14 +107,6 @@ export function useFileMention({ projectId, worktreeId, text, cursorPosition }: 
       }
       // Stop at whitespace or newline — the "@" must be contiguous
       if (text[i] === ' ' || text[i] === '\n' || text[i] === '\r') break;
-    }
-
-    // Also allow "@" at position with space/newline before it or at start
-    if (atPos >= 0 && atPos > 0) {
-      const charBefore = text[atPos - 1];
-      if (charBefore !== ' ' && charBefore !== '\n' && charBefore !== '\r') {
-        // "@" is mid-word — still allow it (file paths don't have spaces)
-      }
     }
 
     if (atPos < 0) {

@@ -25,6 +25,9 @@
     "light": "Light",
     "dark": "Dark",
     "nothing": "Nothing",
+    "compact": "Compact",
+    "normal": "Normal",
+    "comfortable": "Comfortable",
     "archive": "Archive",
     "merge": "Merge",
     "stop": "Stop",
@@ -65,8 +68,12 @@
       "editorDetected": "Detected: {{editors}}",
       "editorNone": "No supported editors detected",
       "editorDetecting": "Detecting installed editors\u2026",
+      "density": "UI Density",
+      "densityDescription": "Adjust the overall size of the interface",
       "notifications": "Notifications",
-      "notificationsDescription": "Show system notifications for job events"
+      "notificationsDescription": "Show system notifications for job events",
+      "switchToKanbanOnIssueJob": "Switch to Kanban on Issue Job",
+      "switchToKanbanOnIssueJobDescription": "Automatically switch to the Kanban tab when creating a job from an issue"
     },
     "git": {
       "title": "Git",
@@ -112,9 +119,9 @@
       "permissionSkipAllDescription": "All permission checks bypassed (--dangerously-skip-permissions)",
       "permissionDefault": "Default",
       "permissionDefaultDescription": "Claude will ask for permission when needed",
-      "cavemanMode": "Caveman Mode (disabled)",
-      "cavemanModeDescription": "This feature has been disabled — it did not work as intended.",
-      "cavemanModeShort": "Feature disabled",
+      "cavemanMode": "Caveman Mode",
+      "cavemanModeDescription": "Force ultra-terse, token-saving responses from the agent.",
+      "cavemanModeShort": "Coming soon",
       "cavemanModeAppliesAll": ""
     },
     "shortcuts": {
@@ -204,6 +211,7 @@
     "noJobs": "No jobs",
     "allProjects": "All Projects",
     "allWorktrees": "All Worktrees",
+    "mainLabel": "main",
     "kanbanTab": "Kanban",
     "issuesTab": "Issues",
     "settingsTab": "Settings",
@@ -214,7 +222,16 @@
     "newJob": "+ New Job",
     "clearProjectFilter": "Clear project filter",
     "searchJobs": "Search jobs...",
-    "searchIssues": "Search issues..."
+    "searchIssues": "Search issues...",
+    "sort": {
+      "label": "Sort by",
+      "completedAt": "Ended",
+      "createdAt": "Created",
+      "title": "Title",
+      "updatedAt": "Updated",
+      "ascending": "Ascending",
+      "descending": "Descending"
+    }
   },
   "jobCard": {
     "status": {
@@ -354,7 +371,11 @@
     "runAfterJob": "Run after job",
     "dependencyNone": "None — start immediately",
     "dependencyGateCompleted": "When predecessor completes",
-    "dependencyGatePlanReady": "When predecessor plan is ready"
+    "dependencyGatePlanReady": "When predecessor plan is ready",
+    "editPrompt": "Edit prompt",
+    "advanced": "Advanced",
+    "customize": "Customize",
+    "worktreeNewBranch": "worktree + new branch"
   },
   "issues": {
     "sortNewest": "Newest",
@@ -505,6 +526,7 @@
     "generatingMessage": "Generating message...",
     "commitPlaceholder": "Commit message...",
     "regenerateCommit": "Regenerate commit message",
+    "generateCommit": "Generate commit message with AI",
     "stagedCount": "{{staged}}/{{total}}",
     "committing": "Committing...",
     "commit": "Commit",
