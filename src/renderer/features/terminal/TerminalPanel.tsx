@@ -340,7 +340,7 @@ export function TerminalPanel() {
               statuses={statuses}
               pane="single"
               isActivePane={true}
-              onPaneClick={() => {}}
+              onPaneClick={() => { }}
               onTabClick={setActiveTerminal}
               onTabClose={handleCloseTab}
               onTabRename={renameTerminalTab}
@@ -354,14 +354,12 @@ export function TerminalPanel() {
           {dropZone && !terminalSplit && (
             <div className="absolute inset-0 flex pointer-events-none z-20">
               <div
-                className={`w-1/2 transition-colors duration-100 ${
-                  dropZone === 'left' ? 'bg-accent/15 border-2 border-accent/40 rounded-l-md' : ''
-                }`}
+                className={`w-1/2 transition-colors duration-100 ${dropZone === 'left' ? 'bg-accent/15 border-2 border-accent/40 rounded-l-md' : ''
+                  }`}
               />
               <div
-                className={`w-1/2 transition-colors duration-100 ${
-                  dropZone === 'right' ? 'bg-accent/15 border-2 border-accent/40 rounded-r-md' : ''
-                }`}
+                className={`w-1/2 transition-colors duration-100 ${dropZone === 'right' ? 'bg-accent/15 border-2 border-accent/40 rounded-r-md' : ''
+                  }`}
               />
             </div>
           )}

@@ -387,9 +387,8 @@ export default function App() {
                 <div className="absolute top-full left-0 mt-1 z-50 min-w-[180px] max-w-[260px] py-1 rounded-lg border border-border-primary bg-surface-primary shadow-lg">
                   <button
                     onClick={() => { selectProject(null); setProjectSwitcherOpen(false); }}
-                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
-                      !selectedProjectId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
-                    }`}
+                    className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${!selectedProjectId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                      }`}
                   >
                     {t('kanban.allProjects')}
                   </button>
@@ -400,9 +399,8 @@ export default function App() {
                       <button
                         key={p.id}
                         onClick={() => { selectProject(p.id); setProjectSwitcherOpen(false); }}
-                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
-                          isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
-                        }`}
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                          }`}
                       >
                         <span className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 text-[7px] font-bold leading-none text-white" style={{ backgroundColor: color }}>{getInitials(p.name)}</span>
                         <span className="truncate">{p.name}</span>
@@ -442,9 +440,8 @@ export default function App() {
                     <div className="absolute top-full left-0 mt-1 z-50 min-w-[180px] max-w-[260px] py-1 rounded-lg border border-border-primary bg-surface-primary shadow-lg">
                       <button
                         onClick={() => { selectWorktree(selectedProject!.id, null); setWorktreeSwitcherOpen(false); }}
-                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
-                          !selectedWorktreeId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
-                        }`}
+                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${!selectedWorktreeId ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                          }`}
                       >
                         {t('kanban.allWorktrees')}
                       </button>
@@ -466,9 +463,8 @@ export default function App() {
                           <button
                             key={wt.id}
                             onClick={() => { selectWorktree(selectedProject!.id, wt.id); setWorktreeSwitcherOpen(false); }}
-                            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
-                              isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
-                            }`}
+                            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${isActive ? 'text-content-primary bg-surface-tertiary/60 font-semibold' : 'text-content-secondary hover:bg-surface-tertiary/40'
+                              }`}
                           >
                             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: wtColor }} />
                             <span className="truncate">{wt.label || wt.branch}</span>
@@ -484,21 +480,19 @@ export default function App() {
               <div className="flex items-center gap-0.5 ml-1">
                 <button
                   onClick={() => setActiveTab('kanban')}
-                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
-                    activeTab === 'kanban'
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${activeTab === 'kanban'
                       ? 'text-content-primary bg-surface-tertiary'
                       : 'text-content-tertiary hover:text-content-secondary'
-                  }`}
+                    }`}
                 >
                   {t('kanban.kanbanTab')}
                 </button>
                 <button
                   onClick={() => setActiveTab('issues')}
-                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${
-                    activeTab === 'issues'
+                  className={`text-xs px-2 py-0.5 rounded font-medium transition-colors ${activeTab === 'issues'
                       ? 'text-content-primary bg-surface-tertiary'
                       : 'text-content-tertiary hover:text-content-secondary'
-                  }`}
+                    }`}
                 >
                   {t('kanban.issuesTab')}
                 </button>

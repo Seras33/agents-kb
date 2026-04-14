@@ -54,6 +54,8 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, dependsOnJobId, dependencyGate, sourceIssue),
   jobsClearDependency: (jobId) => ipcRenderer.invoke('jobs:clear-dependency', jobId),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
+  jobsPause: (jobId) => ipcRenderer.invoke('jobs:pause', jobId),
+  jobsResume: (jobId) => ipcRenderer.invoke('jobs:resume', jobId),
   jobsDelete: (jobId, options) => ipcRenderer.invoke('jobs:delete', jobId, options),
   jobsArchive: (jobId) => ipcRenderer.invoke('jobs:archive', jobId),
   jobsUnarchive: (jobId) => ipcRenderer.invoke('jobs:unarchive', jobId),

@@ -407,7 +407,8 @@ export type JobStatus =
   | "completed"
   | "error"
   | "rejected"
-  | "blocked";
+  | "blocked"
+  | "paused";
 
 /** When to unblock a job that `dependsOnJobId` points to. */
 export type JobDependencyGate = "completed" | "plan-ready";
@@ -653,6 +654,8 @@ export interface Job {
   dependencySatisfiedAt?: string;
   /** Populated when the job was created from a GitHub issue. */
   sourceIssue?: { owner: string; repo: string; number: number };
+  /** Set when the job is manually paused (e.g. token window exhausted). */
+  pausedAt?: string;
 }
 
 /* --- Checkpoint Restore --- */

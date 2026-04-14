@@ -241,7 +241,8 @@
       "done": "Completado",
       "error": "Error",
       "rejected": "Rechazado",
-      "blocked": "En espera"
+      "blocked": "En espera",
+      "paused": "En pausa"
     },
     "waitingOn": "Después de: {{title}}",
     "blocksOthers": "{{count}} trabajo esperando",
@@ -303,7 +304,12 @@
     "clearDependency": "Quitar dependencia e iniciar",
     "clearDependencyBusy": "Iniciando…",
     "dependencyGateCompleted": "job completado",
-    "dependencyGatePlanReady": "plan listo"
+    "dependencyGatePlanReady": "plan listo",
+    "pause": "Pausar",
+    "pausing": "Pausando…",
+    "resumeJob": "Reanudar",
+    "resuming": "Reanudando…",
+    "pausedExplanation": "Este trabajo está en pausa. No se iniciará automáticamente cuando se cumpla su dependencia. Reanúdalo cuando estés listo."
   },
   "conversation": {
     "title": "Conversación",

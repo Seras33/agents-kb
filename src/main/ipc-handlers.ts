@@ -458,9 +458,9 @@ function archiveCompletedJobsForBranch(project: Project, branch: string): string
   return completedJobs.map((job) => job.id);
 }
 
-function runAutoArchive(getWindow: WindowGetter): void {
+function runAutoArchive(getWindow: WindowGetter): number {
   const settings = getSettings();
-  if (settings.autoArchiveDays == null) return;
+  if (settings.autoArchiveDays == null) return 0;
 
   const thresholdMs = settings.autoArchiveDays * 24 * 60 * 60 * 1000;
   const now = Date.now();
@@ -482,6 +482,7 @@ function runAutoArchive(getWindow: WindowGetter): void {
   if (archivedIds.length > 0) {
     getWindow()?.webContents.send('jobs:auto-archived', archivedIds);
   }
+  return archivedIds.length;
 }
 
 function runAutoDelete(getWindow: WindowGetter): void {
@@ -1401,7 +1402,7 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
     'git:list-branches', 'git:push', 'git:delete-branch', 'git:create-branch', 'git:commit', 'git:generate-commit-message', 'git:log',
     'git:list-changed-files', 'git:diff-file', 'git:discard-file', 'git:discard-all', 'git:unpushed-commits',
     'files:list',
-    'jobs:create', 'jobs:clear-dependency', 'jobs:cancel', 'jobs:delete', 'jobs:archive', 'jobs:unarchive', 'jobs:retry', 'jobs:respond', 'jobs:steer',
+    'jobs:create', 'jobs:clear-dependency', 'jobs:cancel', 'jobs:delete', 'jobs:archive', 'jobs:unarchive', 'jobs:pause', 'jobs:resume', 'jobs:retry', 'jobs:respond', 'jobs:steer',
     'jobs:accept-plan', 'jobs:edit-plan', 'jobs:follow-up', 'jobs:get-diff', 'jobs:reject-job',
     'jobs:rewind-preview', 'jobs:rewind-files', 'jobs:rewind-messages',
     'images:save',
@@ -1449,8 +1450,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
   // Manual sync trigger from settings UI
   ipcMain.handle('jobs:run-auto-cleanup', () => {
-    runAutoArchive(getWindow);
-    runAutoDelete(getWindow);
+    const archived = runAutoArchive(getWindow);
+    const deleted = runAutoDelete(getWindow);
+    return { archived, deleted };
   });
 
   // Caveman mode disabled — always uninstall the skill on startup.
@@ -2379,6 +2381,63 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   ipcMain.handle('jobs:unarchive', (_event, jobId: string) => {
     const updated = unarchiveJob(jobId);
     if (!updated) throw new Error('Job not found');
+    return updated;
+  });
+
+  ipcMain.handle('jobs:pause', (_event, jobId: string) => {
+    const job = getJob(jobId);
+    if (!job) throw new Error('Job not found');
+    if (job.status !== 'blocked') throw new Error('Only blocked jobs can be paused');
+    const now = new Date().toISOString();
+    const updated = updateJob(jobId, { status: 'paused', pausedAt: now });
+    if (updated) {
+      sendToRenderer(getWindow, 'job:status-changed', updated);
+      appendOutput(jobId, { timestamp: now, type: 'system', content: '--- Job paused by user ---' });
+    }
+    return updated;
+  });
+
+  ipcMain.handle('jobs:resume', async (_event, jobId: string) => {
+    const job = getJob(jobId);
+    if (!job) throw new Error('Job not found');
+    if (job.status !== 'paused') throw new Error('Only paused jobs can be resumed');
+    const now = new Date().toISOString();
+
+    // Check if the dependency is already satisfied — if so, start immediately
+    if (job.dependsOnJobId) {
+      const pred = getJob(job.dependsOnJobId);
+      const gate: JobDependencyGate = job.dependencyGate ?? 'completed';
+      if (pred && dependencyGateSatisfied(pred, gate)) {
+        // Dependency met while paused — start the job
+        const skipPlanning = !!job.skipPlanning;
+        const updated = updateJob(jobId, {
+          status: 'running',
+          pausedAt: undefined,
+          dependencySatisfiedAt: now,
+          dependsOnJobId: undefined,
+          dependencyGate: undefined,
+          ...(skipPlanning
+            ? { developmentStartedAt: now, skipPlanning: true }
+            : { planningStartedAt: now }),
+        });
+        if (updated) {
+          sendToRenderer(getWindow, 'job:status-changed', updated);
+          appendOutput(jobId, { timestamp: now, type: 'system', content: '--- Job resumed — dependency already satisfied, starting ---' });
+          if (skipPlanning) {
+            stepHistoryTracker.startStep(jobId, getStepLabel(0), 0);
+          }
+          await startClaudeSession(updated, getWindow, batchedSender, skipPlanning ? 'dev' : 'plan');
+        }
+        return getJob(jobId);
+      }
+    }
+
+    // Dependency not yet met (or no dependency) — go back to blocked
+    const updated = updateJob(jobId, { status: 'blocked', pausedAt: undefined });
+    if (updated) {
+      sendToRenderer(getWindow, 'job:status-changed', updated);
+      appendOutput(jobId, { timestamp: now, type: 'system', content: '--- Job resumed — waiting for dependency ---' });
+    }
     return updated;
   });
 

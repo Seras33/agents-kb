@@ -241,7 +241,8 @@
       "done": "Done",
       "error": "Error",
       "rejected": "Rejected",
-      "blocked": "Waiting"
+      "blocked": "Waiting",
+      "paused": "Paused"
     },
     "waitingOn": "After: {{title}}",
     "blocksOthers": "{{count}} job waiting",
@@ -303,7 +304,12 @@
     "clearDependency": "Remove dependency and start",
     "clearDependencyBusy": "Starting…",
     "dependencyGateCompleted": "job completed",
-    "dependencyGatePlanReady": "plan ready"
+    "dependencyGatePlanReady": "plan ready",
+    "pause": "Pause",
+    "pausing": "Pausing…",
+    "resumeJob": "Resume",
+    "resuming": "Resuming…",
+    "pausedExplanation": "This job is paused. It won't start automatically when its dependency completes. Resume it when you're ready."
   },
   "conversation": {
     "title": "Conversation",

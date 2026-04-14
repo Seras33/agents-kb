@@ -12,7 +12,7 @@ import { MentionInput, MentionTextarea } from './MentionInput';
 import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { formatDuration, useNow } from '../utils/duration';
 import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
-import { getProjectColor, getInitials, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
+import { getProjectColor, getWorktreeColor, getInitials, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
 import { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
 import { CompactSelect } from './CompactSelect';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
@@ -635,6 +635,10 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
   if (!job) return null;
 
   const projectColor = getProjectColor(project?.color);
+  const worktreeIndex = job.worktreeId
+    ? (project?.worktrees?.findIndex((w) => w.id === job.worktreeId) ?? -1)
+    : -1;
+  const worktreeColor = worktreeIndex >= 0 ? getWorktreeColor(worktreeIndex) : null;
 
   const hasChanges = (job.userMessageUuids?.length ?? 0) > 0 || (job.stepSnapshots?.length ?? 0) > 0 || (job.editedFiles?.length ?? 0) > 0;
   const hasUncommittedChanges =
@@ -677,8 +681,25 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
               <span>Unknown</span>
             )}
             {job.branch && (
-              <span className="flex items-center gap-1 normal-case tracking-normal text-[11px] font-medium text-content-secondary bg-surface-tertiary/60 rounded px-1.5 py-0.5 max-w-[180px]">
-                <BranchIcon size={12} className="shrink-0" />
+              <span
+                className={`flex items-center gap-1 normal-case tracking-normal text-[11px] font-medium rounded px-1.5 py-0.5 max-w-[180px] ${worktreeColor ? '' : 'text-content-secondary bg-surface-tertiary/60'}`}
+                style={worktreeColor
+                  ? { backgroundColor: worktreeColor + '22', color: worktreeColor }
+                  : undefined}
+                title={job.worktreeId ? `Worktree: ${job.branch}` : job.branch}
+              >
+                {job.worktreeId ? (
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <path d="M8 2v5" />
+                    <path d="M8 7L4 12" />
+                    <path d="M8 7l4 5" />
+                    <circle cx="4" cy="13" r="1.5" />
+                    <circle cx="12" cy="13" r="1.5" />
+                    <circle cx="8" cy="1" r="1" />
+                  </svg>
+                ) : (
+                  <BranchIcon size={12} className="shrink-0" />
+                )}
                 <span className="truncate">{job.branch}</span>
               </span>
             )}
@@ -1047,6 +1068,7 @@ const ActionArea = memo(function ActionArea({
   const selectJob = useKanbanStore((s) => s.selectJob);
   const api = useElectronAPI();
   const [clearDependencyBusy, setClearDependencyBusy] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
 
   // Resolve effective provider for development phase (override > job > settings default > first available)
   const resolvedDefaultProvider = useMemo(() => {
@@ -1122,7 +1144,7 @@ const ActionArea = memo(function ActionArea({
     );
   }
 
-  if (job.status === 'blocked' && job.dependsOnJobId) {
+  if ((job.status === 'blocked' || job.status === 'paused') && job.dependsOnJobId) {
     const pred = jobs.find((j) => j.id === job.dependsOnJobId);
     const predTitle = pred?.title || pred?.prompt?.slice(0, 100) || job.dependsOnJobId;
     const gate = job.dependencyGate ?? 'completed';
@@ -1141,12 +1163,38 @@ const ActionArea = memo(function ActionArea({
       }
     };
 
+    const handlePause = async () => {
+      setPauseBusy(true);
+      try {
+        const updated = await api.jobsPause(job.id);
+        useKanbanStore.getState().updateJob(updated);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      } finally {
+        setPauseBusy(false);
+      }
+    };
+
+    const handleResume = async () => {
+      setPauseBusy(true);
+      try {
+        const updated = await api.jobsResume(job.id);
+        useKanbanStore.getState().updateJob(updated);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      } finally {
+        setPauseBusy(false);
+      }
+    };
+
     return (
       <div className="shrink-0 px-3 py-2.5 border-t border-chrome-subtle/70 space-y-2">
         <p className="text-xs text-content-secondary leading-relaxed">
-          {pred
-            ? t('jobDetail.blockedExplanation', { title: predTitle, gate: gateLabel })
-            : t('jobDetail.blockedPredecessorMissing')}
+          {job.status === 'paused'
+            ? t('jobDetail.pausedExplanation')
+            : pred
+              ? t('jobDetail.blockedExplanation', { title: predTitle, gate: gateLabel })
+              : t('jobDetail.blockedPredecessorMissing')}
         </p>
         <div className="flex flex-wrap gap-2">
           {pred && (
@@ -1158,14 +1206,36 @@ const ActionArea = memo(function ActionArea({
               {t('jobDetail.openPredecessor')}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void handleClearDependency()}
-            disabled={clearDependencyBusy}
-            className="shrink-0 px-3 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
-          >
-            {clearDependencyBusy ? t('jobDetail.clearDependencyBusy') : t('jobDetail.clearDependency')}
-          </button>
+          {job.status === 'blocked' && (
+            <button
+              type="button"
+              onClick={() => void handlePause()}
+              disabled={pauseBusy}
+              className="shrink-0 px-3 py-1.5 text-sm rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 disabled:opacity-40 transition-colors"
+            >
+              {pauseBusy ? t('jobDetail.pausing') : t('jobDetail.pause')}
+            </button>
+          )}
+          {job.status === 'paused' && (
+            <button
+              type="button"
+              onClick={() => void handleResume()}
+              disabled={pauseBusy}
+              className="shrink-0 px-3 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
+            >
+              {pauseBusy ? t('jobDetail.resuming') : t('jobDetail.resumeJob')}
+            </button>
+          )}
+          {job.status === 'blocked' && (
+            <button
+              type="button"
+              onClick={() => void handleClearDependency()}
+              disabled={clearDependencyBusy}
+              className="shrink-0 px-3 py-1.5 text-sm rounded-lg bg-btn-primary text-content-inverted hover:bg-btn-primary-hover disabled:opacity-40 transition-colors"
+            >
+              {clearDependencyBusy ? t('jobDetail.clearDependencyBusy') : t('jobDetail.clearDependency')}
+            </button>
+          )}
         </div>
       </div>
     );

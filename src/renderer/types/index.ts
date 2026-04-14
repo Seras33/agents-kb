@@ -92,6 +92,8 @@ export interface ElectronAPI {
   ) => Promise<Job>;
   jobsClearDependency: (jobId: string) => Promise<Job>;
   jobsCancel: (jobId: string) => Promise<void>;
+  jobsPause: (jobId: string) => Promise<Job>;
+  jobsResume: (jobId: string) => Promise<Job>;
   jobsDelete: (jobId: string, options?: { rollback?: boolean }) => Promise<void>;
   jobsArchive: (jobId: string) => Promise<Job>;
   jobsUnarchive: (jobId: string) => Promise<Job>;

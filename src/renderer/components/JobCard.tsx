@@ -20,6 +20,7 @@ const statusKeys: Record<JobStatus, string> = {
   'error': 'jobCard.status.error',
   'rejected': 'jobCard.status.rejected',
   'blocked': 'jobCard.status.blocked',
+  'paused': 'jobCard.status.paused',
 };
 
 const statusColors: Record<JobStatus, string> = {
@@ -30,6 +31,7 @@ const statusColors: Record<JobStatus, string> = {
   'error': 'text-status-error',
   'rejected': 'text-status-error',
   'blocked': 'text-content-tertiary',
+  'paused': 'text-amber-500',
 };
 
 export const JobCard = memo(function JobCard({ job }: JobCardProps) {
@@ -37,13 +39,13 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   const selectJob = useKanbanStore((s) => s.selectJob);
   const isSelected = useKanbanStore((s) => s.selectedJobId === job.id);
   const predecessorTitle = useKanbanStore((s) => {
-    if (job.status !== 'blocked' || !job.dependsOnJobId) return null;
+    if ((job.status !== 'blocked' && job.status !== 'paused') || !job.dependsOnJobId) return null;
     const p = s.jobs.find((j) => j.id === job.dependsOnJobId);
     const raw = p?.title || p?.prompt;
     return raw ? raw.slice(0, 72) : null;
   });
   const dependentCount = useKanbanStore((s) =>
-    s.jobs.filter((j) => j.dependsOnJobId === job.id && j.status === 'blocked').length,
+    s.jobs.filter((j) => j.dependsOnJobId === job.id && (j.status === 'blocked' || j.status === 'paused')).length,
   );
   const project = useKanbanStore((s) => s.projects.find((p) => p.id === job.projectId));
   const projectColor = getProjectColor(project?.color);
@@ -100,7 +102,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
       `}
       style={{
         borderLeftColor: projectColor,
-        ...(job.status === 'blocked' && job.dependsOnJobId ? { borderLeftStyle: 'dashed' } : {}),
+        ...((job.status === 'blocked' || job.status === 'paused') && job.dependsOnJobId ? { borderLeftStyle: 'dashed' } : {}),
       }}
       draggable={canDrag}
       onDragStart={canDrag ? handleDragStart : undefined}
@@ -200,7 +202,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
           </button>
         )}
 
-        {job.status === 'blocked' && predecessorTitle && (
+        {(job.status === 'blocked' || job.status === 'paused') && predecessorTitle && (
           <div className="flex items-center gap-1.5 mt-1.5" title={predecessorTitle}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
               <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
