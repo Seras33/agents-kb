@@ -197,7 +197,7 @@ export interface ElectronAPI {
   onJobFocus: (callback: (data: { jobId: string }) => void) => () => void;
   onJobsAutoArchived: (callback: (jobIds: string[]) => void) => () => void;
   onJobsAutoDeleted: (callback: (jobIds: string[]) => void) => () => void;
-  runAutoCleanup: () => Promise<void>;
+  runAutoCleanup: () => Promise<{ archived: number; deleted: number }>;
   onProjectUpdated: (callback: (project: Project) => void) => () => void;
 }
 

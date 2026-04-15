@@ -485,9 +485,9 @@ function runAutoArchive(getWindow: WindowGetter): number {
   return archivedIds.length;
 }
 
-function runAutoDelete(getWindow: WindowGetter): void {
+function runAutoDelete(getWindow: WindowGetter): number {
   const settings = getSettings();
-  if (settings.autoDeleteDays == null) return;
+  if (settings.autoDeleteDays == null) return 0;
 
   const thresholdMs = settings.autoDeleteDays * 24 * 60 * 60 * 1000;
   const now = Date.now();
@@ -505,6 +505,20 @@ function runAutoDelete(getWindow: WindowGetter): void {
     }
   }
 
+  if (deletedIds.length > 0) {
+    getWindow()?.webContents.send('jobs:auto-deleted', deletedIds);
+  }
+  return deletedIds.length;
+}
+
+function deleteJobsByWorktree(worktreeId: string, getWindow: WindowGetter): void {
+  const deletedIds: string[] = [];
+  for (const job of getJobs()) {
+    if (job.worktreeId === worktreeId) {
+      deleteJob(job.id);
+      deletedIds.push(job.id);
+    }
+  }
   if (deletedIds.length > 0) {
     getWindow()?.webContents.send('jobs:auto-deleted', deletedIds);
   }
@@ -2078,6 +2092,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       sendToRenderer(getWindow, 'project:updated', updated);
     }
 
+    // Delete orphan jobs associated with this worktree
+    deleteJobsByWorktree(worktreeId, getWindow);
+
     return { success: true };
   });
 
@@ -2171,6 +2188,9 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       if (updated) {
         sendToRenderer(getWindow, 'project:updated', updated);
       }
+
+      // Delete orphan jobs associated with this worktree
+      deleteJobsByWorktree(worktreeId, getWindow);
     }
 
     return { success: true };

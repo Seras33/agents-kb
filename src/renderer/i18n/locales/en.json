@@ -87,6 +87,8 @@
       "syncCleanup": "Sync cleanup",
       "syncCleanupDescription": "Immediately apply archive and delete rules",
       "syncNow": "Sync now",
+      "syncDoneNone": "Nothing to clean up",
+      "syncDoneSummary": "Archived {{archived}}, deleted {{deleted}}",
       "commitPrompt": "Commit message prompt",
       "commitPromptDescription": "Used to generate the suggested commit message for git branches",
       "openAdvancedEditor": "Advanced editor",

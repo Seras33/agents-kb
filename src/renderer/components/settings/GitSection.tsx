@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings } from '../../types/index';
 import { SegmentedPicker } from '../SegmentedPicker';
@@ -11,6 +12,7 @@ interface Props {
 
 export function GitSection({ local, patchSettings, filter }: Props) {
   const { t } = useTranslation();
+  const [syncResult, setSyncResult] = useState<string | null>(null);
   const m = (...texts: string[]) => matchesFilter(filter, ...texts);
 
   const completedJobOptions = COMPLETED_JOB_ACTION_OPTION_VALUES.map((o) => ({ value: o.value, label: t(o.tKey) }));
@@ -139,10 +141,19 @@ export function GitSection({ local, patchSettings, filter }: Props) {
             </div>
             <button
               type="button"
-              onClick={() => window.electronAPI.runAutoCleanup()}
+              onClick={async () => {
+                const result = await window.electronAPI.runAutoCleanup();
+                const { archived = 0, deleted = 0 } = result || {};
+                if (archived === 0 && deleted === 0) {
+                  setSyncResult(t('settings.git.syncDoneNone'));
+                } else {
+                  setSyncResult(t('settings.git.syncDoneSummary', { archived, deleted }));
+                }
+                setTimeout(() => setSyncResult(null), 3000);
+              }}
               className="px-3 py-1 text-xs rounded border border-chrome bg-surface-elevated text-content-primary hover:bg-chrome/50 transition-colors"
             >
-              {t('settings.git.syncNow')}
+              {syncResult ?? t('settings.git.syncNow')}
             </button>
           </div>
         )}

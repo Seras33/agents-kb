@@ -87,6 +87,8 @@
       "syncCleanup": "Sincronizar limpieza",
       "syncCleanupDescription": "Aplicar inmediatamente las reglas de archivado y eliminación",
       "syncNow": "Sincronizar ahora",
+      "syncDoneNone": "Nada que limpiar",
+      "syncDoneSummary": "Archivados {{archived}}, eliminados {{deleted}}",
       "commitPrompt": "Prompt del mensaje de commit",
       "commitPromptDescription": "Usado para generar el mensaje de commit sugerido para las ramas git",
       "openAdvancedEditor": "Editor avanzado",

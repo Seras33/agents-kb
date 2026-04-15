@@ -580,6 +580,18 @@ export default function App() {
                   </button>
                 )}
                 <button
+                  onClick={() => {
+                    window.electronAPI.projectsOpenInEditor(selectedProjectId!, undefined, selectedWorktreeId || undefined);
+                  }}
+                  className="p-1 rounded hover:bg-surface-tertiary/60 text-content-tertiary hover:text-content-secondary transition-colors"
+                  title={t('projectManager.openInEditorAction')}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5.5 4L2 8l3.5 4" />
+                    <path d="M10.5 4L14 8l-3.5 4" />
+                  </svg>
+                </button>
+                <button
                   onClick={() => setOpenProjectDetailId(selectedProjectId)}
                   className="p-1 rounded hover:bg-surface-tertiary/60 text-content-tertiary hover:text-content-secondary transition-colors"
                   title={t('projectManager.projectDetails')}
