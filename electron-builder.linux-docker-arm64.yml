@@ -25,9 +25,10 @@ linux:
       arch:
         - arm64
   desktop:
-    Name: Agents-KB
-    Comment: The Kanban board for terminal-based agents
-    Categories: Development;Utility;
+    entry:
+      Name: Agents-KB
+      Comment: The Kanban board for terminal-based agents
+      Categories: Development;Utility;
 publish:
   provider: github
   owner: SignorCrypto

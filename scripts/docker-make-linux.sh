@@ -27,7 +27,7 @@ run_linux_phase() {
   local arch_flag=$4
   local config=$5
 
-  docker run --platform "$platform" --rm -it \
+  docker run --platform "$platform" --rm \
     -e USE_SYSTEM_FPM=true \
     -v "$ROOT:/workspace" \
     -v "$vol:/workspace/node_modules" \

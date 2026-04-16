@@ -39,8 +39,20 @@ function applyDensityClass(density: string) {
   document.documentElement.classList.add(`density-${density}`);
 }
 
-const isWindows = window.electronAPI.appGetPlatform() === 'win32';
-const isLinux = window.electronAPI.appGetPlatform() === 'linux';
+/** Preload must run first; if `electronAPI` is missing, avoid crashing the whole module (blank window). */
+function getRendererPlatform(): NodeJS.Platform {
+  try {
+    const api = window.electronAPI;
+    if (api?.appGetPlatform) return api.appGetPlatform();
+  } catch {
+    /* ignore */
+  }
+  return 'darwin';
+}
+
+const rendererPlatform = getRendererPlatform();
+const isWindows = rendererPlatform === 'win32';
+const isLinux = rendererPlatform === 'linux';
 
 export default function App() {
   useLanguageSync();

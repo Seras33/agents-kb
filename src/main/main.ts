@@ -1,6 +1,33 @@
 import { app, BrowserWindow, Menu, nativeTheme } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import { fixPath } from './fix-path';
+
+/** electron-vite (Vite 8) emits `preload.mjs`; older setups used `preload.js` / `preload.cjs`. */
+function resolvePreloadScript(): string {
+  const names = ['preload.mjs', 'preload.cjs', 'preload.js'] as const;
+  const dirs: string[] = [];
+  dirs.push(path.join(__dirname, '..', 'preload'));
+  try {
+    dirs.push(path.join(app.getAppPath(), 'out', 'preload'));
+  } catch {
+    /* ignore */
+  }
+  dirs.push(path.join(process.cwd(), 'out', 'preload'));
+
+  for (const dir of dirs) {
+    for (const name of names) {
+      const full = path.join(dir, name);
+      if (fs.existsSync(full)) {
+        return full;
+      }
+    }
+  }
+
+  const fallback = path.join(dirs[0]!, 'preload.mjs');
+  console.error('[main] Preload not found on disk; tried:', dirs, '— Electron may show a blank window.');
+  return fallback;
+}
 
 // Fix PATH for packaged apps before any CLI invocations
 fixPath();
@@ -127,13 +154,22 @@ const createWindow = () => {
     } } : {}),
     backgroundColor: isDark ? '#0c0a09' : '#f1f0ee',
     webPreferences: {
-      preload: path.join(__dirname, '../preload/preload.js'),
+      preload: resolvePreloadScript(),
       contextIsolation: true,
       nodeIntegration: false,
+      // Avoid subtle preload/renderer issues with the default sandbox in newer Electron builds.
+      sandbox: false,
     },
   });
 
   registerWindowShortcuts(mainWindow);
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    console.error('[main] Renderer did-fail-load', { errorCode, errorDescription, validatedURL });
+  });
+  mainWindow.webContents.on('preload-error', (_event, preloadPath, err) => {
+    console.error('[main] preload-error', preloadPath, err);
+  });
 
   // Load the renderer
   if (process.env.ELECTRON_RENDERER_URL) {

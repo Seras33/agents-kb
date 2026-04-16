@@ -225,6 +225,7 @@ function getEffectiveSettings(): AppSettings {
  * Call this once from main.ts after the window is created.
  */
 export async function initModels(getWindow: WindowGetter): Promise<void> {
+  if (isDemoMode()) return;
   try {
     const models = await fetchSupportedModels();
     if (models?.length) {
