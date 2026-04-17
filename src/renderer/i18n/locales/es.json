@@ -182,7 +182,9 @@
       "docs": "Docs",
       "openaiApiKeyHint": "Configura la variable de entorno OPENAI_API_KEY",
       "cursorApiKeyHint": "Configura la API key en ajustes de Cursor o la variable CURSOR_API_KEY",
-      "pathPlaceholder": "p. ej. {{path}}"
+      "pathPlaceholder": "p. ej. {{path}}",
+      "configure": "Configurar",
+      "display": "Visualización"
     },
     "cursor": {
       "title": "Cursor",
@@ -249,13 +251,15 @@
     "waitingOn": "Después de: {{title}}",
     "blocksOthers": "{{count}} trabajo esperando",
     "blocksOthers_plural": "{{count}} trabajos esperando",
+    "toggleChain": "Alternar trabajos dependientes",
     "hasRevertedSteps": "Tiene pasos revertidos",
     "archived": "Archivado",
     "less": "Menos",
     "more": "Más",
     "thinking": "Thinking:",
     "planning": "Planificación",
-    "development": "Desarrollo"
+    "development": "Desarrollo",
+    "queueAfter": "Encolar tarea"
   },
   "jobDetail": {
     "openInEditor": "Abrir en editor",
@@ -354,6 +358,8 @@
     "branchExists": "La rama ya existe",
     "createNewBranch": "+ Crear nueva rama...",
     "createWorktree": "+ Crear worktree...",
+    "useWorktree": "Crear worktree",
+    "options": "Opciones",
     "branchPlaceholder": "feature/mi-rama",
     "basedOn": "Basado en",
     "existingBranch": "Rama existente",

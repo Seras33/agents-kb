@@ -28,9 +28,10 @@ export function NewJobDialog() {
   const availableModels = useKanbanStore((s) => s.availableModels);
   const newJobInitialPrompt = useKanbanStore((s) => s.newJobInitialPrompt);
   const newJobIssueInfo = useKanbanStore((s) => s.newJobIssueInfo);
+  const newJobQueueAfter = useKanbanStore((s) => s.newJobQueueAfter);
   const api = useElectronAPI();
 
-  const [selectedProjectId, setSelectedProjectId] = useState(filteredProjectId || projects[0]?.id || '');
+  const [selectedProjectId, setSelectedProjectId] = useState(newJobQueueAfter?.projectId || filteredProjectId || projects[0]?.id || '');
   const [prompt, setPrompt] = useState(newJobInitialPrompt || '');
   const [submitting, setSubmitting] = useState(false);
   const [skipPlanning, setSkipPlanning] = useState(true);
@@ -52,7 +53,7 @@ export function NewJobDialog() {
   // Map of branch name → worktreeId (branches that have an existing worktree)
   const [worktreeBranches, setWorktreeBranches] = useState<Record<string, string>>({});
   // The worktreeId to use for the job (auto-set when selecting a worktree branch)
-  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | undefined>(storeWorktreeId ?? undefined);
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string | undefined>(newJobQueueAfter?.worktreeId ?? storeWorktreeId ?? undefined);
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
   // Resolve default provider: explicit setting > first available > 'claude'
   const resolvedDefaultProvider = useMemo(() => {
@@ -95,13 +96,15 @@ export function NewJobDialog() {
   const effortOptions = getEffortOptionsForThinking(currentModelOption, selectedThinkingMode);
   const normalizedSelectedEffort = normalizeEffortForThinking(currentModelOption, selectedThinkingMode, selectedEffort);
   const [error, setError] = useState('');
-  const [dependsOnJobId, setDependsOnJobId] = useState('');
+  const [dependsOnJobId, setDependsOnJobId] = useState(newJobQueueAfter?.jobId || '');
   const [dependencyGate, setDependencyGate] = useState<JobDependencyGate>('completed');
+  const hideDependencySection = !!newJobQueueAfter && dependsOnJobId === newJobQueueAfter.jobId;
   const [showExpandedPrompt, setShowExpandedPrompt] = useState(false);
   const isFromIssue = !!newJobIssueInfo;
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const [showAIControls, setShowAIControls] = useState(false);
+  const [optionsExpanded, setOptionsExpanded] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const projectSelectRef = useRef<ProjectSelectHandle>(null);
   const branchSelectRef = useRef<HTMLDivElement>(null);
@@ -109,7 +112,6 @@ export function NewJobDialog() {
   const togglePlan = useCallback(() => setSkipPlanning((v) => !v), []);
 
   const CREATE_BRANCH_VALUE = '__create_new__';
-  const CREATE_WORKTREE_VALUE = '__create_worktree__';
 
   /** Derive a git branch name from a GitHub issue number + title */
   const issueToBranchName = (num: number, title: string): string => {
@@ -151,7 +153,12 @@ export function NewJobDialog() {
     }
   }, [normalizedSelectedEffort, selectedEffort]);
 
+  const projectResetMounted = useRef(false);
   useEffect(() => {
+    if (!projectResetMounted.current) {
+      projectResetMounted.current = true;
+      return;
+    }
     setDependsOnJobId('');
     setDependencyGate('completed');
   }, [selectedProjectId]);
@@ -212,8 +219,8 @@ export function NewJobDialog() {
     if (!newJobIssueInfo || issueAutoApplied.current || branches.length === 0) return;
     issueAutoApplied.current = true;
     const suggestedBranch = issueToBranchName(newJobIssueInfo.number, newJobIssueInfo.title);
+    setIsCreatingBranch(true);
     setIsCreatingWorktree(true);
-    setIsCreatingBranch(false);
     setWorktreeFromExisting(false);
     setNewBranchName(suggestedBranch);
     setSelectedWorktreeId(undefined);
@@ -538,6 +545,7 @@ export function NewJobDialog() {
                 {/* Branch selector */}
                 {branches.length > 0 && (() => {
                   const selectedProject = projects.find((p) => p.id === selectedProjectId);
+                  const showWorktreeCheckbox = isCreatingBranch || (selectedBranch && selectedBranch !== currentBranch && !worktreeBranches[selectedBranch]);
                   return (
                     <div>
                       <label className="flex items-center gap-1.5 text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
@@ -547,7 +555,7 @@ export function NewJobDialog() {
                           <circle cx="12" cy="5" r="2" />
                           <path d="M12 7c0 3-2 4-6 6" />
                         </svg>
-                        {isCreatingWorktree ? t('newJob.newWorktree') : isCreatingBranch ? t('newJob.newBranch') : t('newJob.branch')}
+                        {isCreatingBranch ? t('newJob.newBranch') : t('newJob.branch')}
                         <span className="ml-auto"><Kbd shortcutId="focusBranch" /></span>
                       </label>
                       <div ref={branchSelectRef}>
@@ -562,17 +570,11 @@ export function NewJobDialog() {
                               return { value: b, label: `${b}${suffix}` };
                             }),
                             { value: CREATE_BRANCH_VALUE, label: `+ ${t('newJob.createNewBranch')}...`, isAction: true },
-                            { value: CREATE_WORKTREE_VALUE, label: `+ ${t('newJob.createWorktree')}...`, isAction: true },
                           ]}
-                          value={isCreatingBranch ? CREATE_BRANCH_VALUE : isCreatingWorktree ? CREATE_WORKTREE_VALUE : selectedBranch}
+                          value={isCreatingBranch ? CREATE_BRANCH_VALUE : selectedBranch}
                           onChange={(val) => {
                             if (val === CREATE_BRANCH_VALUE) {
                               setIsCreatingBranch(true); setIsCreatingWorktree(false); setBranchError(''); setNewBranchName(''); setSelectedWorktreeId(undefined);
-                              requestAnimationFrame(() => newBranchInputRef.current?.focus());
-                            } else if (val === CREATE_WORKTREE_VALUE) {
-                              setIsCreatingWorktree(true); setIsCreatingBranch(false); setWorktreeFromExisting(false); setWorktreeExistingBranch(''); setBranchError(''); setNewBranchName(''); setSelectedWorktreeId(undefined);
-                              setLoadingRemoteBranches(true);
-                              api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => { setLoadingRemoteBranches(false); if (result?.remoteBranches) setRemoteBranches(result.remoteBranches); });
                               requestAnimationFrame(() => newBranchInputRef.current?.focus());
                             } else {
                               setIsCreatingBranch(false); setIsCreatingWorktree(false); setSelectedBranch(val); setNewBranchName(''); setBranchError(''); setSelectedWorktreeId(worktreeBranches[val] || undefined);
@@ -591,33 +593,31 @@ export function NewJobDialog() {
                           </div>
                         </div>
                       )}
-                      {isCreatingWorktree && (
-                        <div className="mt-2 space-y-2">
-                          {orphanWorktrees.length > 0 && (
-                            <div>
-                              <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
-                              <CustomSelect items={[{ value: '', label: t('newJob.createNewFolder') }, ...orphanWorktrees.map((o) => ({ value: o.path, label: `${o.path.split('/').pop()} (${o.branch})` }))]} value={selectedOrphanPath} onChange={setSelectedOrphanPath} size="sm" />
-                            </div>
-                          )}
-                          <div className="flex gap-1 p-0.5 rounded-lg bg-surface-tertiary/60 border border-chrome-subtle/30">
-                            <button type="button" onClick={() => { setWorktreeFromExisting(true); setBranchError(''); setNewBranchName(''); }} className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${worktreeFromExisting ? 'bg-surface-elevated text-content-primary shadow-sm' : 'text-content-tertiary hover:text-content-secondary'}`}>{t('newJob.existingBranch')}</button>
-                            <button type="button" onClick={() => { setWorktreeFromExisting(false); setBranchError(''); setWorktreeExistingBranch(''); requestAnimationFrame(() => newBranchInputRef.current?.focus()); }} className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${!worktreeFromExisting ? 'bg-surface-elevated text-content-primary shadow-sm' : 'text-content-tertiary hover:text-content-secondary'}`}>{t('newJob.newBranch')}</button>
-                          </div>
-                          {worktreeFromExisting ? (
-                            <>
-                              <CustomSelect items={(() => { const items: import('./CustomSelect').SelectItem[] = []; const localFiltered = branches.filter((b) => !worktreeBranches[b] && b !== currentBranch); if (localFiltered.length > 0) items.push({ label: t('newJob.localBranches'), options: localFiltered.map((b) => ({ value: b, label: b })) }); if (remoteBranches.length > 0) items.push({ label: t('newJob.remoteBranches'), options: remoteBranches.map((b) => ({ value: `remote:${b}`, label: `origin/${b}` })) }); return items; })()} value={worktreeExistingBranch} onChange={(v) => { setWorktreeExistingBranch(v); if (branchError) setBranchError(''); }} placeholder={`${t('newJob.selectBranchPlaceholder')}...`} disabled={loadingRemoteBranches} />
-                              {loadingRemoteBranches && <p className="text-[11px] text-content-tertiary">{t('newJob.loadingRemote')}</p>}
-                            </>
-                          ) : (
-                            <>
-                              <Input ref={newBranchInputRef} type="text" value={newBranchName} onChange={(e) => { setNewBranchName(e.target.value); if (branchError) setBranchError(''); }} placeholder={t('newJob.branchPlaceholder')} error={!!branchError} />
-                              <div>
-                                <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
-                                <CustomSelect items={branches.map((b) => { const suffixes: string[] = []; if (b === currentBranch) suffixes.push('current'); if (b === selectedProject?.defaultBranch) suffixes.push('default'); const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : ''; return { value: b, label: `${b}${suffix}` }; })} value={selectedBranch} onChange={setSelectedBranch} disabled={loadingBranches} size="sm" />
-                              </div>
-                            </>
-                          )}
-                          {branchError && <p className="text-[11px] text-semantic-error">{branchError}</p>}
+                      {/* Worktree checkbox */}
+                      {showWorktreeCheckbox && (
+                        <label className="mt-2 flex items-center gap-2 cursor-pointer group">
+                          <input
+                            type="checkbox"
+                            checked={isCreatingWorktree}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setIsCreatingWorktree(checked);
+                              if (checked) {
+                                if (!isCreatingBranch) { setWorktreeFromExisting(true); setWorktreeExistingBranch(selectedBranch); } else { setWorktreeFromExisting(false); }
+                                setSelectedWorktreeId(undefined);
+                                setLoadingRemoteBranches(true);
+                                api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => { setLoadingRemoteBranches(false); if (result?.remoteBranches) setRemoteBranches(result.remoteBranches); });
+                              } else { setSelectedWorktreeId(worktreeBranches[selectedBranch] || undefined); }
+                            }}
+                            className="rounded border-chrome text-btn-primary focus:ring-focus-ring/40"
+                          />
+                          <span className="text-xs text-content-secondary group-hover:text-content-primary transition-colors">{t('newJob.useWorktree')}</span>
+                        </label>
+                      )}
+                      {isCreatingWorktree && showWorktreeCheckbox && orphanWorktrees.length > 0 && (
+                        <div className="mt-2">
+                          <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
+                          <CustomSelect items={[{ value: '', label: t('newJob.createNewFolder') }, ...orphanWorktrees.map((o) => ({ value: o.path, label: `${o.path.split('/').pop()} (${o.branch})` }))]} value={selectedOrphanPath} onChange={setSelectedOrphanPath} size="sm" />
                         </div>
                       )}
                     </div>
@@ -625,7 +625,7 @@ export function NewJobDialog() {
                 })()}
 
                 {/* Dependency */}
-                {selectedProjectId && dependencyCandidates.length > 0 && (
+                {!hideDependencySection && selectedProjectId && dependencyCandidates.length > 0 && (
                   <div className="space-y-2">
                     <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
                       {t('newJob.runAfterJob')}
@@ -696,36 +696,10 @@ export function NewJobDialog() {
 
         {/* ── Generic variant: original layout ── */}
 
-        {/* Optional: start after another job in this project */}
-        {selectedProjectId && dependencyCandidates.length > 0 && (
-          <div className="mb-4 space-y-2">
-            <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
-              {t('newJob.runAfterJob')}
-              <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent/15 text-accent normal-case tracking-normal">
-                Beta
-              </span>
-            </label>
-            <CustomSelect
-              items={[
-                { value: '', label: t('newJob.dependencyNone') },
-                ...dependencyCandidates.map((j) => ({
-                  value: j.id,
-                  label: (j.title || j.prompt).slice(0, 80) || j.id,
-                })),
-              ]}
-              value={dependsOnJobId}
-              onChange={(v) => {
-                setDependsOnJobId(v);
-                if (!v) setDependencyGate('completed');
-              }}
-            />
-            {/* Dependency gate toggle — hidden for now, defaults to 'completed' */}
-          </div>
-        )}
-
         {/* Branch selector */}
         {branches.length > 0 && (() => {
           const selectedProject = projects.find((p) => p.id === selectedProjectId);
+          const showWorktreeCheckbox = isCreatingBranch || (selectedBranch && selectedBranch !== currentBranch && !worktreeBranches[selectedBranch]);
           return (
             <div className="mb-4">
               <label className="flex items-center gap-1.5 text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
@@ -735,7 +709,7 @@ export function NewJobDialog() {
                   <circle cx="12" cy="5" r="2" />
                   <path d="M12 7c0 3-2 4-6 6" />
                 </svg>
-                {isCreatingWorktree ? t('newJob.newWorktree') : isCreatingBranch ? t('newJob.newBranch') : t('newJob.branch')}
+                {isCreatingBranch ? t('newJob.newBranch') : t('newJob.branch')}
                 <span className="ml-auto"><Kbd shortcutId="focusBranch" /></span>
               </label>
 
@@ -752,9 +726,8 @@ export function NewJobDialog() {
                       return { value: b, label: `${b}${suffix}` };
                     }),
                     { value: CREATE_BRANCH_VALUE, label: `+ ${t('newJob.createNewBranch')}...`, isAction: true },
-                    { value: CREATE_WORKTREE_VALUE, label: `+ ${t('newJob.createWorktree')}...`, isAction: true },
                   ]}
-                  value={isCreatingBranch ? CREATE_BRANCH_VALUE : isCreatingWorktree ? CREATE_WORKTREE_VALUE : selectedBranch}
+                  value={isCreatingBranch ? CREATE_BRANCH_VALUE : selectedBranch}
                   onChange={(val) => {
                     if (val === CREATE_BRANCH_VALUE) {
                       setIsCreatingBranch(true);
@@ -762,22 +735,6 @@ export function NewJobDialog() {
                       setBranchError('');
                       setNewBranchName('');
                       setSelectedWorktreeId(undefined);
-                      requestAnimationFrame(() => newBranchInputRef.current?.focus());
-                    } else if (val === CREATE_WORKTREE_VALUE) {
-                      setIsCreatingWorktree(true);
-                      setIsCreatingBranch(false);
-                      setWorktreeFromExisting(false);
-                      setWorktreeExistingBranch('');
-                      setBranchError('');
-                      setNewBranchName('');
-                      setSelectedWorktreeId(undefined);
-                      setLoadingRemoteBranches(true);
-                      api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => {
-                        setLoadingRemoteBranches(false);
-                        if (result?.remoteBranches) {
-                          setRemoteBranches(result.remoteBranches);
-                        }
-                      });
                       requestAnimationFrame(() => newBranchInputRef.current?.focus());
                     } else {
                       setIsCreatingBranch(false);
@@ -828,131 +785,56 @@ export function NewJobDialog() {
                 </div>
               )}
 
-              {/* Worktree fields — revealed when "Create worktree" is selected */}
-              {isCreatingWorktree && (
-                <div className="mt-2 space-y-2">
-                  {/* Reuse orphan worktree folder */}
-                  {orphanWorktrees.length > 0 && (
-                    <div>
-                      <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
-                      <CustomSelect
-                        items={[
-                          { value: '', label: t('newJob.createNewFolder') },
-                          ...orphanWorktrees.map((o) => ({
-                            value: o.path,
-                            label: `${o.path.split('/').pop()} (${o.branch})`,
-                          })),
-                        ]}
-                        value={selectedOrphanPath}
-                        onChange={setSelectedOrphanPath}
-                        size="sm"
-                      />
-                    </div>
-                  )}
+              {/* Worktree checkbox — shown when branch differs from current */}
+              {showWorktreeCheckbox && (
+                <label className="mt-2 flex items-center gap-2 cursor-pointer group">
+                  <input
+                    type="checkbox"
+                    checked={isCreatingWorktree}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setIsCreatingWorktree(checked);
+                      if (checked) {
+                        if (!isCreatingBranch) {
+                          setWorktreeFromExisting(true);
+                          setWorktreeExistingBranch(selectedBranch);
+                        } else {
+                          setWorktreeFromExisting(false);
+                        }
+                        setSelectedWorktreeId(undefined);
+                        setLoadingRemoteBranches(true);
+                        api.gitListBranches(selectedProjectId, { includeRemote: true }).then((result) => {
+                          setLoadingRemoteBranches(false);
+                          if (result?.remoteBranches) setRemoteBranches(result.remoteBranches);
+                        });
+                      } else {
+                        setSelectedWorktreeId(worktreeBranches[selectedBranch] || undefined);
+                      }
+                    }}
+                    className="rounded border-chrome text-btn-primary focus:ring-focus-ring/40"
+                  />
+                  <span className="text-xs text-content-secondary group-hover:text-content-primary transition-colors">{t('newJob.useWorktree')}</span>
+                </label>
+              )}
 
-                  {/* Toggle: Existing branch vs New branch */}
-                  <div className="flex gap-1 p-0.5 rounded-lg bg-surface-tertiary/60 border border-chrome-subtle/30">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWorktreeFromExisting(true);
-                        setBranchError('');
-                        setNewBranchName('');
-                      }}
-                      className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${
-                        worktreeFromExisting
-                          ? 'bg-surface-elevated text-content-primary shadow-sm'
-                          : 'text-content-tertiary hover:text-content-secondary'
-                      }`}
-                    >
-                      {t('newJob.existingBranch')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWorktreeFromExisting(false);
-                        setBranchError('');
-                        setWorktreeExistingBranch('');
-                        requestAnimationFrame(() => newBranchInputRef.current?.focus());
-                      }}
-                      className={`flex-1 px-3 py-1 text-xs rounded-md transition-colors ${
-                        !worktreeFromExisting
-                          ? 'bg-surface-elevated text-content-primary shadow-sm'
-                          : 'text-content-tertiary hover:text-content-secondary'
-                      }`}
-                    >
-                      {t('newJob.newBranch')}
-                    </button>
+              {/* Worktree options — shown when checkbox is checked and orphan folders exist */}
+              {isCreatingWorktree && showWorktreeCheckbox && orphanWorktrees.length > 0 && (
+                <div className="mt-2 space-y-2 rounded-lg border border-chrome-subtle/50 bg-surface-secondary/40 px-3 py-3">
+                  <div>
+                    <label className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.reuseWorktreeFolder')}</label>
+                    <CustomSelect
+                      items={[
+                        { value: '', label: t('newJob.createNewFolder') },
+                        ...orphanWorktrees.map((o) => ({
+                          value: o.path,
+                          label: `${o.path.split('/').pop()} (${o.branch})`,
+                        })),
+                      ]}
+                      value={selectedOrphanPath}
+                      onChange={setSelectedOrphanPath}
+                      size="sm"
+                    />
                   </div>
-
-                  {worktreeFromExisting ? (
-                    <>
-                      {/* Existing branch picker (local + remote) */}
-                      <CustomSelect
-                        items={(() => {
-                          const items: import('./CustomSelect').SelectItem[] = [];
-                          const localFiltered = branches.filter((b) => !worktreeBranches[b] && b !== currentBranch);
-                          if (localFiltered.length > 0) {
-                            items.push({
-                              label: t('newJob.localBranches'),
-                              options: localFiltered.map((b) => ({ value: b, label: b })),
-                            });
-                          }
-                          if (remoteBranches.length > 0) {
-                            items.push({
-                              label: t('newJob.remoteBranches'),
-                              options: remoteBranches.map((b) => ({ value: `remote:${b}`, label: `origin/${b}` })),
-                            });
-                          }
-                          return items;
-                        })()}
-                        value={worktreeExistingBranch}
-                        onChange={(v) => {
-                          setWorktreeExistingBranch(v);
-                          if (branchError) setBranchError('');
-                        }}
-                        placeholder={`${t('newJob.selectBranchPlaceholder')}...`}
-                        disabled={loadingRemoteBranches}
-                      />
-                      {loadingRemoteBranches && (
-                        <p className="text-[11px] text-content-tertiary">{t('newJob.loadingRemote')}</p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {/* New branch name input */}
-                      <Input
-                        ref={newBranchInputRef}
-                        type="text"
-                        value={newBranchName}
-                        onChange={(e) => {
-                          setNewBranchName(e.target.value);
-                          if (branchError) setBranchError('');
-                        }}
-                        placeholder={t('newJob.branchPlaceholder')}
-                        error={!!branchError}
-                      />
-                      <div>
-                        <span className="text-[11px] text-content-tertiary mb-1 block">{t('newJob.basedOn')}</span>
-                        <CustomSelect
-                          items={branches.map((b) => {
-                            const suffixes: string[] = [];
-                            if (b === currentBranch) suffixes.push('current');
-                            if (b === selectedProject?.defaultBranch) suffixes.push('default');
-                            const suffix = suffixes.length > 0 ? ` (${suffixes.join(', ')})` : '';
-                            return { value: b, label: `${b}${suffix}` };
-                          })}
-                          value={selectedBranch}
-                          onChange={setSelectedBranch}
-                          disabled={loadingBranches}
-                          size="sm"
-                        />
-                      </div>
-                    </>
-                  )}
-                  {branchError && (
-                    <p className="text-[11px] text-semantic-error">{branchError}</p>
-                  )}
                 </div>
               )}
             </div>
@@ -1013,107 +895,147 @@ export function NewJobDialog() {
           </div>
         </div>
 
-        {/* Provider + Model row */}
-        {availableProviders.length > 1 && (
-          <div className="mb-4 space-y-1.5">
-            <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider">
-              {t('newJob.provider')}
-            </label>
-            <div className="flex flex-wrap items-center gap-3">
-              <SegmentedPicker
-                options={providerPickerOptions}
-                value={selectedProvider}
-                onChange={(v) => setSelectedProvider(v as ProviderId)}
-              />
-              <div className="ml-auto flex items-center gap-2 min-w-0">
-                <span className="text-[11px] text-content-tertiary shrink-0">{t('newJob.model')}</span>
-                {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+        {/* Collapsible Options section */}
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => setOptionsExpanded(!optionsExpanded)}
+            className="flex items-center gap-1.5 text-xs font-medium text-content-secondary hover:text-content-primary transition-colors"
+          >
+            <svg
+              width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+              className={`transition-transform ${optionsExpanded ? 'rotate-90' : ''}`}
+            >
+              <polyline points="6 4 10 8 6 12" />
+            </svg>
+            {t('newJob.options')}
+          </button>
+          {optionsExpanded && (
+            <div className="mt-3 space-y-4 rounded-lg border border-chrome-subtle/50 bg-surface-secondary/40 px-3 py-3">
+              {/* Dependency */}
+              {!hideDependencySection && selectedProjectId && dependencyCandidates.length > 0 && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider mb-1.5">
+                    {t('newJob.runAfterJob')}
+                    <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent/15 text-accent normal-case tracking-normal">
+                      Beta
+                    </span>
+                  </label>
+                  <CustomSelect
+                    items={[
+                      { value: '', label: t('newJob.dependencyNone') },
+                      ...dependencyCandidates.map((j) => ({
+                        value: j.id,
+                        label: (j.title || j.prompt).slice(0, 80) || j.id,
+                      })),
+                    ]}
+                    value={dependsOnJobId}
+                    onChange={(v) => {
+                      setDependsOnJobId(v);
+                      if (!v) setDependencyGate('completed');
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Provider + Model row */}
+              {availableProviders.length > 1 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-content-secondary uppercase tracking-wider">
+                    {t('newJob.provider')}
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SegmentedPicker
+                      options={providerPickerOptions}
+                      value={selectedProvider}
+                      onChange={(v) => setSelectedProvider(v as ProviderId)}
+                    />
+                    <div className="ml-auto flex items-center gap-2 min-w-0">
+                      <span className="text-[11px] text-content-tertiary shrink-0">{t('newJob.model')}</span>
+                      {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+                        <CompactSelect
+                          options={availableModels}
+                          value={selectedModel}
+                          onChange={(v) => setSelectedModel(v as ModelChoice)}
+                        />
+                      )}
+                      {selectedProvider === 'cursor' && (
+                        <CompactSelect
+                          options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                          value={selectedCursorModel}
+                          onChange={setSelectedCursorModel}
+                        />
+                      )}
+                      {selectedProvider === 'codex' && (
+                        <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Single-provider fallback: just model selector */}
+              {availableProviders.length <= 1 && selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                    {t('newJob.model')}
+                  </label>
                   <CompactSelect
                     options={availableModels}
                     value={selectedModel}
                     onChange={(v) => setSelectedModel(v as ModelChoice)}
                   />
-                )}
-                {selectedProvider === 'cursor' && (
+                </div>
+              )}
+              {availableProviders.length <= 1 && selectedProvider === 'cursor' && (
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                    {t('newJob.model')}
+                  </label>
                   <CompactSelect
                     options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
                     value={selectedCursorModel}
                     onChange={setSelectedCursorModel}
                   />
-                )}
-                {selectedProvider === 'codex' && (
-                  <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Single-provider fallback: just model selector */}
-        {availableProviders.length <= 1 && selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
-          <div className="mb-4">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
-                {t('newJob.model')}
-              </label>
-              <CompactSelect
-                options={availableModels}
-                value={selectedModel}
-                onChange={(v) => setSelectedModel(v as ModelChoice)}
-              />
-            </div>
-          </div>
-        )}
-        {availableProviders.length <= 1 && selectedProvider === 'cursor' && (
-          <div className="mb-4">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
-                {t('newJob.model')}
-              </label>
-              <CompactSelect
-                options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
-                value={selectedCursorModel}
-                onChange={setSelectedCursorModel}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Claude-specific: Thinking & Effort */}
-        {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
-          <div className="mb-6">
-            <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
-                  {t('newJob.thinking')}
-                </label>
-                <SegmentedPicker
-                  options={thinkingModeOptions}
-                  value={selectedThinkingMode}
-                  onChange={(v) => setSelectedThinkingMode(v as ThinkingMode)}
-                />
-              </div>
-              {effortOptions.length > 0 ? (
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-content-tertiary">
-                    {t('newJob.effort')}
-                  </span>
-                  <SegmentedPicker
-                    options={effortOptions}
-                    value={normalizedSelectedEffort ?? effortOptions[0]?.value ?? ''}
-                    onChange={(v) => setSelectedEffort(v as EffortLevel)}
-                  />
                 </div>
-              ) : (
-                <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
-                  {selectedThinkingMode === 'disabled'
-                    ? t('settings.claude.effortDisabledThinking')
-                    : t('settings.claude.effortNoSdk')}
+              )}
+
+              {/* Claude-specific: Thinking & Effort */}
+              {selectedProvider === 'claude' && settings.showModelEffortInNewJob && (
+                <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-3 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-xs font-medium text-content-secondary uppercase tracking-wider">
+                      {t('newJob.thinking')}
+                    </label>
+                    <SegmentedPicker
+                      options={thinkingModeOptions}
+                      value={selectedThinkingMode}
+                      onChange={(v) => setSelectedThinkingMode(v as ThinkingMode)}
+                    />
+                  </div>
+                  {effortOptions.length > 0 ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11px] text-content-tertiary">
+                        {t('newJob.effort')}
+                      </span>
+                      <SegmentedPicker
+                        options={effortOptions}
+                        value={normalizedSelectedEffort ?? effortOptions[0]?.value ?? ''}
+                        onChange={(v) => setSelectedEffort(v as EffortLevel)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
+                      {selectedThinkingMode === 'disabled'
+                        ? t('settings.claude.effortDisabledThinking')
+                        : t('settings.claude.effortNoSdk')}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         </>)}
 

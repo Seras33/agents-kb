@@ -36,6 +36,7 @@ interface KanbanState {
   showNewJobDialog: boolean;
   newJobInitialPrompt: string | null;
   newJobIssueInfo: { number: number; title: string; owner: string; repo: string } | null;
+  newJobQueueAfter: { jobId: string; projectId: string; worktreeId: string | null } | null;
   showSettings: boolean;
   showSkillsPanel: boolean;
   showAdvancedSettings: boolean;
@@ -108,6 +109,7 @@ interface KanbanState {
   removeWorktreeFromProject: (projectId: string, worktreeId: string) => void;
   setShowNewJobDialog: (show: boolean) => void;
   openNewJobWithPrompt: (prompt: string, issueInfo?: { number: number; title: string; owner: string; repo: string }) => void;
+  openNewJobQueuedAfter: (job: Job) => void;
   setShowSettings: (show: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setSearchQuery: (query: string) => void;
@@ -265,6 +267,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   showNewJobDialog: false,
   newJobInitialPrompt: null,
   newJobIssueInfo: null,
+  newJobQueueAfter: null,
   showSettings: false,
   showSkillsPanel: false,
   openProjectDetailId: null,
@@ -470,8 +473,14 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       lastWorktreeByProject: next,
     };
   }),
-  setShowNewJobDialog: (show) => set({ showNewJobDialog: show, ...(!show ? { newJobInitialPrompt: null, newJobIssueInfo: null } : {}) }),
-  openNewJobWithPrompt: (prompt, issueInfo) => set({ showNewJobDialog: true, newJobInitialPrompt: prompt, newJobIssueInfo: issueInfo ?? null }),
+  setShowNewJobDialog: (show) => set({ showNewJobDialog: show, ...(!show ? { newJobInitialPrompt: null, newJobIssueInfo: null, newJobQueueAfter: null } : {}) }),
+  openNewJobWithPrompt: (prompt, issueInfo) => set({ showNewJobDialog: true, newJobInitialPrompt: prompt, newJobIssueInfo: issueInfo ?? null, newJobQueueAfter: null }),
+  openNewJobQueuedAfter: (job) => set({
+    showNewJobDialog: true,
+    newJobInitialPrompt: null,
+    newJobIssueInfo: null,
+    newJobQueueAfter: { jobId: job.id, projectId: job.projectId, worktreeId: job.worktreeId ?? null },
+  }),
   setShowSettings: (show) => set({ showSettings: show }),
   setOpenProjectDetailId: (id) => set({ openProjectDetailId: id }),
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),

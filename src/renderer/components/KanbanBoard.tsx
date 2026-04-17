@@ -33,6 +33,35 @@ function sortJobs(jobs: Job[], field: JobSortField, asc: boolean): Job[] {
   return sorted;
 }
 
+/**
+ * Reorder jobs so every dependent immediately follows its predecessor when
+ * both live in the same column. Chains recurse depth-first so A←B←C renders as
+ * A, B, C. Jobs whose predecessor is in another column (or has no predecessor)
+ * remain as roots in their current sorted order.
+ */
+function groupChains(sorted: Job[]): Job[] {
+  const inColumn = new Set(sorted.map((j) => j.id));
+  const byPred = new Map<string, Job[]>();
+  const roots: Job[] = [];
+  for (const j of sorted) {
+    if (j.dependsOnJobId && inColumn.has(j.dependsOnJobId)) {
+      const list = byPred.get(j.dependsOnJobId);
+      if (list) list.push(j);
+      else byPred.set(j.dependsOnJobId, [j]);
+    } else {
+      roots.push(j);
+    }
+  }
+  const out: Job[] = [];
+  const walk = (j: Job) => {
+    out.push(j);
+    const children = byPred.get(j.id);
+    if (children) children.forEach(walk);
+  };
+  roots.forEach(walk);
+  return out;
+}
+
 export function KanbanBoard() {
   const { t } = useTranslation();
   const jobs = useKanbanStore((s) => s.jobs);
@@ -65,7 +94,7 @@ export function KanbanBoard() {
   );
 
   const sort = useCallback(
-    (list: Job[]) => sortJobs(list, jobSortField, jobSortAsc),
+    (list: Job[]) => groupChains(sortJobs(list, jobSortField, jobSortAsc)),
     [jobSortField, jobSortAsc],
   );
 

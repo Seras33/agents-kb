@@ -1069,6 +1069,7 @@ const ActionArea = memo(function ActionArea({
   const api = useElectronAPI();
   const [clearDependencyBusy, setClearDependencyBusy] = useState(false);
   const [pauseBusy, setPauseBusy] = useState(false);
+  const [showDevSettings, setShowDevSettings] = useState(false);
 
   // Resolve effective provider for development phase (override > job > settings default > first available)
   const resolvedDefaultProvider = useMemo(() => {
@@ -1284,92 +1285,141 @@ const ActionArea = memo(function ActionArea({
             onDragOver={planImages.handleDragOver}
             projectId={job.projectId}
             placeholder={t('jobDetail.revisionNotes')}
-            rows={3}
+            rows={2}
             className="w-full resize-none rounded-lg border border-chrome bg-surface-elevated px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:outline-none focus:ring-2 focus:ring-focus-ring/40"
           />
-          {/* Provider / Model overrides for development phase */}
-          <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70 px-3 py-2.5 space-y-2.5">
-            {/* Provider picker (only if multiple available) */}
-            {availableProviders.length > 1 && (
-              <div className="flex items-center justify-between gap-3">
-                <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                  Provider
-                </label>
-                <SegmentedPicker
-                  options={providerPickerOptions}
-                  value={effectiveProvider}
-                  onChange={(v) => setDevProvider(v as ProviderId)}
-                />
-              </div>
-            )}
-            {/* Claude-specific: Model / Thinking / Effort */}
-            {effectiveProvider === 'claude' && availableModels.length > 0 && (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                    Model
-                  </label>
-                  <SegmentedPicker
-                    options={availableModels}
-                    value={effectiveModel}
-                    onChange={(v) => setDevModel(v as ModelChoice)}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                    Thinking
-                  </label>
-                  <SegmentedPicker
-                    options={thinkingModeOptions}
-                    value={effectiveThinkingMode}
-                    onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
-                  />
-                </div>
-                {effortOptions.length > 0 && (
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                      {t('newJob.effort')}
-                    </span>
-                    <SegmentedPicker
-                      options={effortOptions}
-                      value={normalizedEffort ?? effortOptions[0]?.value ?? ''}
-                      onChange={(v) => setDevEffort(v as EffortLevel)}
-                    />
+          {/* Provider / Model overrides for development phase — collapsible */}
+          {(() => {
+            // Build compact summary of current settings
+            const summaryParts: string[] = [];
+            if (availableProviders.length > 1) {
+              const providerLabel = availableProviders.find((p) => p.id === effectiveProvider)?.name;
+              if (providerLabel) summaryParts.push(providerLabel);
+            }
+            if (effectiveProvider === 'claude' && availableModels.length > 0) {
+              const modelLabel = availableModels.find((m) => m.value === effectiveModel)?.label;
+              if (modelLabel) summaryParts.push(modelLabel);
+              if (normalizedEffort) {
+                const effortLabel = effortOptions.find((e) => e.value === normalizedEffort)?.label;
+                if (effortLabel) summaryParts.push(effortLabel);
+              }
+            } else if (effectiveProvider === 'cursor') {
+              const cursorLabel = CURSOR_MODEL_CATALOG.find((m) => m.value === effectiveCursorModel)?.label || effectiveCursorModel;
+              if (cursorLabel) summaryParts.push(cursorLabel);
+            } else if (effectiveProvider === 'codex') {
+              summaryParts.push('Codex');
+            }
+            const summaryText = summaryParts.join(' · ');
+
+            return (
+              <div className="rounded-lg border border-chrome-subtle/50 bg-surface-secondary/70">
+                {/* Collapsed: clickable summary row */}
+                <button
+                  type="button"
+                  onClick={() => setShowDevSettings((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-surface-tertiary/40 transition-colors rounded-lg"
+                >
+                  <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                    {t('jobDetail.model')}
+                  </span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] text-content-secondary truncate">{summaryText}</span>
+                    <svg
+                      width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                      className={`shrink-0 text-content-tertiary transition-transform duration-150 ${showDevSettings ? 'rotate-180' : ''}`}
+                    >
+                      <polyline points="4 6 8 10 12 6" />
+                    </svg>
+                  </span>
+                </button>
+                {/* Expanded: full settings */}
+                {showDevSettings && (
+                  <div className="px-3 pb-2.5 pt-1 space-y-2.5 border-t border-chrome-subtle/30">
+                    {/* Provider picker (only if multiple available) */}
+                    {availableProviders.length > 1 && (
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                          Provider
+                        </label>
+                        <SegmentedPicker
+                          options={providerPickerOptions}
+                          value={effectiveProvider}
+                          onChange={(v) => setDevProvider(v as ProviderId)}
+                        />
+                      </div>
+                    )}
+                    {/* Claude-specific: Model / Thinking / Effort */}
+                    {effectiveProvider === 'claude' && availableModels.length > 0 && (
+                      <>
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                            Model
+                          </label>
+                          <SegmentedPicker
+                            options={availableModels}
+                            value={effectiveModel}
+                            onChange={(v) => setDevModel(v as ModelChoice)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                            Thinking
+                          </label>
+                          <SegmentedPicker
+                            options={thinkingModeOptions}
+                            value={effectiveThinkingMode}
+                            onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
+                          />
+                        </div>
+                        {effortOptions.length > 0 && (
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                              {t('newJob.effort')}
+                            </span>
+                            <SegmentedPicker
+                              options={effortOptions}
+                              value={normalizedEffort ?? effortOptions[0]?.value ?? ''}
+                              onChange={(v) => setDevEffort(v as EffortLevel)}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {/* Cursor-specific: Model */}
+                    {effectiveProvider === 'cursor' && (
+                      <>
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                            {t('jobDetail.model')}
+                          </label>
+                          <CompactSelect
+                            options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                            value={effectiveCursorModel}
+                            onChange={(v) => setDevCursorModel(v)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                            {t('jobDetail.thinking')}
+                          </label>
+                          <SegmentedPicker
+                            options={thinkingModeOptions}
+                            value={effectiveThinkingMode}
+                            onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
+                          />
+                        </div>
+                      </>
+                    )}
+                    {effectiveProvider === 'codex' && (
+                      <div className="text-[11px] text-content-tertiary italic px-0.5">
+                        {t('jobDetail.codexUsesDefaultModel')}
+                      </div>
+                    )}
                   </div>
                 )}
-              </>
-            )}
-            {/* Cursor-specific: Model */}
-            {effectiveProvider === 'cursor' && (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                    {t('jobDetail.model')}
-                  </label>
-                  <CompactSelect
-                    options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
-                    value={effectiveCursorModel}
-                    onChange={(v) => setDevCursorModel(v)}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
-                    {t('jobDetail.thinking')}
-                  </label>
-                  <SegmentedPicker
-                    options={thinkingModeOptions}
-                    value={effectiveThinkingMode}
-                    onChange={(v) => setDevThinkingMode(v as ThinkingMode)}
-                  />
-                </div>
-              </>
-            )}
-            {effectiveProvider === 'codex' && (
-              <div className="text-[11px] text-content-tertiary italic px-0.5">
-                {t('jobDetail.codexUsesDefaultModel')}
               </div>
-            )}
-          </div>
+            );
+          })()}
           <div className="flex items-center gap-2">
             <ImageAttachmentBar images={planImages.images} onRemove={planImages.removeImage} onAddFiles={planImages.addFiles} compact />
             <button

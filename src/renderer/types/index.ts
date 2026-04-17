@@ -199,6 +199,16 @@ export interface ElectronAPI {
   onJobsAutoDeleted: (callback: (jobIds: string[]) => void) => () => void;
   runAutoCleanup: () => Promise<{ archived: number; deleted: number }>;
   onProjectUpdated: (callback: (project: Project) => void) => () => void;
+
+  // Menu actions (main → renderer)
+  onMenuNewJob: (callback: () => void) => () => void;
+  onMenuOpenSettings: (callback: () => void) => () => void;
+  onMenuOpenAdvancedSettings: (callback: () => void) => () => void;
+  onMenuToggleSidebar: (callback: () => void) => () => void;
+  onMenuToggleTerminal: (callback: () => void) => () => void;
+  onMenuOpenGitPanel: (callback: () => void) => () => void;
+  onMenuSearch: (callback: () => void) => () => void;
+  onMenuCheckForUpdates: (callback: () => void) => () => void;
 }
 
 declare global {

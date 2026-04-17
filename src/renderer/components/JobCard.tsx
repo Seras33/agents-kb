@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { NotificationBadge } from './NotificationBadge';
@@ -10,6 +11,18 @@ import { StageIcon, getStageShortLabel } from './StageIcon';
 
 interface JobCardProps {
   job: Job;
+  /** Indent depth in the same-column dependency chain (0 = root). */
+  depth?: number;
+  /** True when this job's predecessor is also in the same column (so we draw a connector). */
+  hasSameColumnPredecessor?: boolean;
+  /** True when this job is the last dependent of its predecessor (connector bottom stub only). */
+  isLastChild?: boolean;
+  /** Count of direct dependents living in the same column. */
+  sameColumnDependentCount?: number;
+  /** Whether this predecessor's sub-chain is collapsed. */
+  collapsed?: boolean;
+  /** Toggle collapse on the predecessor. Undefined when there are no same-column dependents. */
+  onToggleCollapse?: () => void;
 }
 
 const statusKeys: Record<JobStatus, string> = {
@@ -34,10 +47,21 @@ const statusColors: Record<JobStatus, string> = {
   'paused': 'text-amber-500',
 };
 
-export const JobCard = memo(function JobCard({ job }: JobCardProps) {
+export const JobCard = memo(function JobCard({
+  job,
+  depth = 0,
+  hasSameColumnPredecessor = false,
+  isLastChild = false,
+  sameColumnDependentCount = 0,
+  collapsed = false,
+  onToggleCollapse,
+}: JobCardProps) {
   const { t } = useTranslation();
   const selectJob = useKanbanStore((s) => s.selectJob);
+  const openNewJobQueuedAfter = useKanbanStore((s) => s.openNewJobQueuedAfter);
   const isSelected = useKanbanStore((s) => s.selectedJobId === job.id);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  const canQueueAfter = job.column !== 'done' && !job.archivedAt;
   const predecessorTitle = useKanbanStore((s) => {
     if ((job.status !== 'blocked' && job.status !== 'paused') || !job.dependsOnJobId) return null;
     const p = s.jobs.find((j) => j.id === job.dependsOnJobId);
@@ -47,6 +71,14 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
   const dependentCount = useKanbanStore((s) =>
     s.jobs.filter((j) => j.dependsOnJobId === job.id && (j.status === 'blocked' || j.status === 'paused')).length,
   );
+  const firstDependentId = useKanbanStore((s) => {
+    if (dependentCount === 0) return null;
+    const d = s.jobs.find((j) => j.dependsOnJobId === job.id && (j.status === 'blocked' || j.status === 'paused'));
+    return d?.id ?? null;
+  });
+  const hasCrossColumnPredecessor =
+    !!job.dependsOnJobId && !hasSameColumnPredecessor && !!predecessorTitle;
+  const hasCrossColumnDependents = dependentCount > sameColumnDependentCount;
   const project = useKanbanStore((s) => s.projects.find((p) => p.id === job.projectId));
   const projectColor = getProjectColor(project?.color);
   const worktreeIndex = job.worktreeId
@@ -89,7 +121,16 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
     e.dataTransfer.effectAllowed = 'move';
   }, [job.id]);
 
-  return (
+  const handleContextMenu = useCallback((e: React.MouseEvent) => {
+    if (!canQueueAfter) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setCtxMenu({ x: e.clientX, y: e.clientY });
+  }, [canQueueAfter]);
+
+  const indentPx = depth > 0 ? 16 + (depth - 1) * 12 : 0;
+
+  const card = (
     <div
       className={`
         w-full text-left rounded-lg border-l-[3px] transition-all cursor-pointer
@@ -107,6 +148,7 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
       draggable={canDrag}
       onDragStart={canDrag ? handleDragStart : undefined}
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
     >
       <div className="px-3 py-2.5">
         {/* Top row: project + branch + status */}
@@ -203,26 +245,69 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
         )}
 
         {(job.status === 'blocked' || job.status === 'paused') && predecessorTitle && (
-          <div className="flex items-center gap-1.5 mt-1.5" title={predecessorTitle}>
+          <div
+            className={`flex items-center gap-1.5 mt-1.5 ${hasCrossColumnPredecessor ? 'cursor-pointer hover:text-content-secondary' : ''}`}
+            title={predecessorTitle}
+            onClick={
+              hasCrossColumnPredecessor
+                ? (e) => {
+                    e.stopPropagation();
+                    if (job.dependsOnJobId) selectJob(job.dependsOnJobId);
+                  }
+                : undefined
+            }
+          >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
               <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
               <circle cx="4" cy="4.5" r="1.5" />
               <circle cx="12" cy="11.5" r="1.5" />
             </svg>
-            <span className="text-[10px] text-content-tertiary truncate">
+            <span className={`text-[10px] truncate ${hasCrossColumnPredecessor ? 'text-interactive-link' : 'text-content-tertiary'}`}>
               {t('jobCard.waitingOn', { title: predecessorTitle })}
             </span>
           </div>
         )}
 
         {dependentCount > 0 && (
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
-              <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
-              <circle cx="4" cy="4.5" r="1.5" />
-              <circle cx="12" cy="11.5" r="1.5" />
-            </svg>
-            <span className="text-[10px] text-content-tertiary">
+          <div
+            className={`flex items-center gap-1.5 mt-1.5 ${onToggleCollapse || (hasCrossColumnDependents && firstDependentId) ? 'cursor-pointer hover:text-content-secondary' : ''}`}
+            onClick={
+              onToggleCollapse
+                ? (e) => {
+                    e.stopPropagation();
+                    onToggleCollapse();
+                  }
+                : hasCrossColumnDependents && firstDependentId
+                ? (e) => {
+                    e.stopPropagation();
+                    selectJob(firstDependentId);
+                  }
+                : undefined
+            }
+            title={onToggleCollapse ? t('jobCard.toggleChain') : undefined}
+          >
+            {onToggleCollapse ? (
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`shrink-0 text-content-tertiary transition-transform ${collapsed ? '' : 'rotate-90'}`}
+              >
+                <path d="M6 4l4 4-4 4" />
+              </svg>
+            ) : (
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+                <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
+                <circle cx="4" cy="4.5" r="1.5" />
+                <circle cx="12" cy="11.5" r="1.5" />
+              </svg>
+            )}
+            <span className={`text-[10px] ${hasCrossColumnDependents && !onToggleCollapse ? 'text-interactive-link' : 'text-content-tertiary'}`}>
               {t('jobCard.blocksOthers', { count: dependentCount })}
             </span>
           </div>
@@ -231,6 +316,64 @@ export const JobCard = memo(function JobCard({ job }: JobCardProps) {
         {/* Phase timers */}
         <PhaseDurations job={job} now={now} />
       </div>
+    </div>
+  );
+
+  const contextMenu = ctxMenu && createPortal(
+    <div className="fixed inset-0 z-[120]" onClick={() => setCtxMenu(null)} onContextMenu={(e) => { e.preventDefault(); setCtxMenu(null); }}>
+      <div
+        className="absolute min-w-[180px] rounded-lg border border-chrome/60 bg-surface-elevated shadow-2xl py-1"
+        style={{ left: ctxMenu.x, top: ctxMenu.y }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="w-full text-left px-3 py-1.5 text-xs text-content-primary hover:bg-surface-tertiary/60 transition-colors flex items-center gap-2"
+          onClick={() => {
+            setCtxMenu(null);
+            openNewJobQueuedAfter(job);
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-content-tertiary">
+            <path d="M10 2a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h4" />
+            <circle cx="4" cy="4.5" r="1.5" />
+            <circle cx="12" cy="11.5" r="1.5" />
+          </svg>
+          {t('jobCard.queueAfter')}
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+
+  if (depth === 0) return <>{card}{contextMenu}</>;
+
+  return (
+    <div className="relative" style={{ paddingLeft: indentPx }}>
+      {hasSameColumnPredecessor && (
+        <>
+          <span
+            aria-hidden
+            className="absolute border-l border-surface-tertiary"
+            style={{
+              left: indentPx - 8,
+              top: -8,
+              bottom: isLastChild ? '50%' : -8,
+            }}
+          />
+          <span
+            aria-hidden
+            className="absolute border-t border-surface-tertiary"
+            style={{
+              left: indentPx - 8,
+              width: 8,
+              top: '50%',
+            }}
+          />
+        </>
+      )}
+      {card}
+      {contextMenu}
     </div>
   );
 });

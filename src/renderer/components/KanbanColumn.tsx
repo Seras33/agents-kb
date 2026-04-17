@@ -1,10 +1,50 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { JobCard } from './JobCard';
 import { StageIcon } from './StageIcon';
 import type { Job, KanbanColumn as ColumnType } from '../types/index';
+
+interface ChainInfo {
+  job: Job;
+  depth: number;
+  hasSameColumnPredecessor: boolean;
+  sameColumnDependentIds: string[];
+  isLastChild: boolean;
+}
+
+function buildChainInfo(jobs: Job[]): ChainInfo[] {
+  const idToIndex = new Map(jobs.map((j, i) => [j.id, i]));
+  const depthById = new Map<string, number>();
+  const childrenById = new Map<string, string[]>();
+
+  for (const j of jobs) {
+    const hasPred = j.dependsOnJobId != null && idToIndex.has(j.dependsOnJobId);
+    if (hasPred) {
+      const parentDepth = depthById.get(j.dependsOnJobId!) ?? 0;
+      depthById.set(j.id, parentDepth + 1);
+      const list = childrenById.get(j.dependsOnJobId!);
+      if (list) list.push(j.id);
+      else childrenById.set(j.dependsOnJobId!, [j.id]);
+    } else {
+      depthById.set(j.id, 0);
+    }
+  }
+
+  return jobs.map((j) => {
+    const hasPred = j.dependsOnJobId != null && idToIndex.has(j.dependsOnJobId);
+    const siblings = hasPred ? childrenById.get(j.dependsOnJobId!) ?? [] : [];
+    const isLastChild = hasPred && siblings[siblings.length - 1] === j.id;
+    return {
+      job: j,
+      depth: depthById.get(j.id) ?? 0,
+      hasSameColumnPredecessor: hasPred,
+      sameColumnDependentIds: childrenById.get(j.id) ?? [],
+      isLastChild,
+    };
+  });
+}
 
 interface KanbanColumnProps {
   column: ColumnType;
@@ -20,7 +60,42 @@ export function KanbanColumn({ column, label, jobs, archivableJobs }: KanbanColu
   const selectJob = useKanbanStore((s) => s.selectJob);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const isDevelopmentColumn = column === 'development';
+
+  const chainInfo = useMemo(() => buildChainInfo(jobs), [jobs]);
+
+  const toggleCollapse = useCallback((id: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const visibleChain = useMemo(() => {
+    if (collapsed.size === 0) return chainInfo;
+    const hidden = new Set<string>();
+    const childrenById = new Map<string, string[]>();
+    for (const info of chainInfo) {
+      for (const childId of info.sameColumnDependentIds) {
+        const list = childrenById.get(info.job.id);
+        if (list) list.push(childId);
+        else childrenById.set(info.job.id, [childId]);
+      }
+    }
+    const hideDescendants = (id: string) => {
+      const kids = childrenById.get(id) ?? [];
+      for (const k of kids) {
+        if (hidden.has(k)) continue;
+        hidden.add(k);
+        hideDescendants(k);
+      }
+    };
+    for (const id of collapsed) hideDescendants(id);
+    return chainInfo.filter((info) => !hidden.has(info.job.id));
+  }, [chainInfo, collapsed]);
 
   const handleArchiveAll = useCallback(async () => {
     if (!archivableJobs?.length || isArchiving) return;
@@ -107,8 +182,21 @@ export function KanbanColumn({ column, label, jobs, archivableJobs }: KanbanColu
         onDragLeave={isDevelopmentColumn ? handleDragLeave : undefined}
         onDrop={isDevelopmentColumn ? handleDrop : undefined}
       >
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={job} />
+        {visibleChain.map((info) => (
+          <JobCard
+            key={info.job.id}
+            job={info.job}
+            depth={info.depth}
+            hasSameColumnPredecessor={info.hasSameColumnPredecessor}
+            isLastChild={info.isLastChild}
+            sameColumnDependentCount={info.sameColumnDependentIds.length}
+            collapsed={collapsed.has(info.job.id)}
+            onToggleCollapse={
+              info.sameColumnDependentIds.length > 0
+                ? () => toggleCollapse(info.job.id)
+                : undefined
+            }
+          />
         ))}
         {jobs.length === 0 && (
           <div className="text-xs text-content-tertiary text-center py-8">

@@ -263,6 +263,49 @@ const api: ElectronAPI = {
     return () => ipcRenderer.removeListener('jobs:auto-deleted', handler);
   },
   runAutoCleanup: () => ipcRenderer.invoke('jobs:run-auto-cleanup'),
+
+  // Menu actions (main → renderer)
+  onMenuNewJob: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:new-job', handler);
+    return () => ipcRenderer.removeListener('menu:new-job', handler);
+  },
+  onMenuOpenSettings: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:open-settings', handler);
+    return () => ipcRenderer.removeListener('menu:open-settings', handler);
+  },
+  onMenuOpenAdvancedSettings: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:open-advanced-settings', handler);
+    return () => ipcRenderer.removeListener('menu:open-advanced-settings', handler);
+  },
+  onMenuToggleSidebar: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:toggle-sidebar', handler);
+    return () => ipcRenderer.removeListener('menu:toggle-sidebar', handler);
+  },
+  onMenuToggleTerminal: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:toggle-terminal', handler);
+    return () => ipcRenderer.removeListener('menu:toggle-terminal', handler);
+  },
+  onMenuOpenGitPanel: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:open-git-panel', handler);
+    return () => ipcRenderer.removeListener('menu:open-git-panel', handler);
+  },
+  onMenuSearch: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:search', handler);
+    return () => ipcRenderer.removeListener('menu:search', handler);
+  },
+  onMenuCheckForUpdates: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('menu:check-for-updates', handler);
+    return () => ipcRenderer.removeListener('menu:check-for-updates', handler);
+  },
+
   onProjectUpdated: (callback) => {
     const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]) => callback(data);
     ipcRenderer.on('project:updated', handler);

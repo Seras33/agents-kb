@@ -194,10 +194,15 @@ export function TerminalPanel() {
     [projects],
   );
 
-  // Derive context from the selected job (if any) for terminal pre-population
+  // Derive context from the current view: open job detail > sidebar selection > active terminal > first project
   const selectedJob = selectedJobId ? jobs.find((j) => j.id === selectedJobId) : null;
-  const defaultAddProjectId = selectedJob?.projectId ?? activeProjectId ?? selectedProjectId ?? projects[0]?.id ?? null;
-  const defaultAddWorktreeId = selectedJob?.worktreeId ?? selectedWorktreeId ?? null;
+  const defaultAddProjectId = selectedJob?.projectId ?? selectedProjectId ?? activeProjectId ?? projects[0]?.id ?? null;
+  const contextWorktreeId = selectedJob?.worktreeId ?? selectedWorktreeId ?? null;
+  const defaultAddWorktreeId =
+    contextWorktreeId &&
+    projects.find((p) => p.id === defaultAddProjectId)?.worktrees?.some((w) => w.id === contextWorktreeId)
+      ? contextWorktreeId
+      : null;
   const showExpanded = expanded && hasTabs;
 
 

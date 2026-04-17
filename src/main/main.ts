@@ -39,6 +39,7 @@ import { sessionManager } from './session-manager';
 import { terminalManager } from './terminal/index';
 import { flushNow, getSettings } from './store';
 import { setupAutoUpdater } from './auto-updater';
+import { buildAppMenu } from './menu';
 
 import { ipcMain } from 'electron';
 
@@ -192,10 +193,9 @@ const createWindow = () => {
 registerIpcHandlers(() => mainWindow);
 
 app.whenReady().then(() => {
-  // Linux shows Electron's default File/Edit/View menu; we use in-app UI only.
-  if (process.platform === 'linux') {
-    Menu.setApplicationMenu(null);
-  }
+  // Build and apply the native application menu for all platforms.
+  const appMenu = buildAppMenu(() => mainWindow);
+  Menu.setApplicationMenu(appMenu);
 
   // Apply saved theme preference
   const settings = getSettings();

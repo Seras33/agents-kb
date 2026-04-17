@@ -182,7 +182,9 @@
       "docs": "Documentazione",
       "openaiApiKeyHint": "Imposta la variabile d'ambiente OPENAI_API_KEY",
       "cursorApiKeyHint": "Configura l'API key nelle impostazioni Cursor o imposta CURSOR_API_KEY",
-      "pathPlaceholder": "es. {{path}}"
+      "pathPlaceholder": "es. {{path}}",
+      "configure": "Configura",
+      "display": "Visualizzazione"
     },
     "cursor": {
       "title": "Cursor",
@@ -249,13 +251,15 @@
     "waitingOn": "Dopo: {{title}}",
     "blocksOthers": "{{count}} job in attesa",
     "blocksOthers_plural": "{{count}} job in attesa",
+    "toggleChain": "Mostra/nascondi job dipendenti",
     "hasRevertedSteps": "Ha passi annullati",
     "archived": "Archiviato",
     "less": "Meno",
     "more": "Altro",
     "thinking": "Thinking:",
     "planning": "Pianificazione",
-    "development": "Sviluppo"
+    "development": "Sviluppo",
+    "queueAfter": "Accoda job"
   },
   "jobDetail": {
     "openInEditor": "Apri nell'editor",
@@ -354,6 +358,8 @@
     "branchExists": "Il branch esiste già",
     "createNewBranch": "+ Crea nuovo branch...",
     "createWorktree": "+ Crea worktree...",
+    "useWorktree": "Crea worktree",
+    "options": "Opzioni",
     "branchPlaceholder": "feature/mio-branch",
     "basedOn": "Basato su",
     "existingBranch": "Branch esistente",

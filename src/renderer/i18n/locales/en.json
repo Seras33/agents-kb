@@ -182,7 +182,9 @@
       "docs": "Docs",
       "openaiApiKeyHint": "Set OPENAI_API_KEY environment variable",
       "cursorApiKeyHint": "Configure API key in Cursor settings or set CURSOR_API_KEY env var",
-      "pathPlaceholder": "e.g. {{path}}"
+      "pathPlaceholder": "e.g. {{path}}",
+      "configure": "Configure",
+      "display": "Display"
     },
     "cursor": {
       "title": "Cursor",
@@ -249,13 +251,15 @@
     "waitingOn": "After: {{title}}",
     "blocksOthers": "{{count}} job waiting",
     "blocksOthers_plural": "{{count}} jobs waiting",
+    "toggleChain": "Toggle dependent jobs",
     "hasRevertedSteps": "Has reverted steps",
     "archived": "Archived",
     "less": "Less",
     "more": "More",
     "thinking": "Thinking:",
     "planning": "Planning",
-    "development": "Development"
+    "development": "Development",
+    "queueAfter": "Add queued job"
   },
   "jobDetail": {
     "openInEditor": "Open in editor",
@@ -354,6 +358,8 @@
     "branchExists": "Branch already exists",
     "createNewBranch": "+ Create new branch...",
     "createWorktree": "+ Create worktree...",
+    "useWorktree": "Create worktree",
+    "options": "Options",
     "branchPlaceholder": "feature/my-branch",
     "basedOn": "Based on",
     "existingBranch": "Existing branch",

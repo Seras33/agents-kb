@@ -323,6 +323,26 @@ export default function App() {
   );
   useShortcut('cycleViewTab', cycleViewTab, { enabled: !!selectedProject?.isGitRepo });
 
+  // Wire native menu actions to renderer-side handlers
+  useEffect(() => {
+    const api = window.electronAPI;
+    const cleanups = [
+      api.onMenuNewJob(() => toggleNewJob()),
+      api.onMenuOpenSettings(() => toggleSettings()),
+      api.onMenuOpenAdvancedSettings(() => toggleAdvancedSettings()),
+      api.onMenuToggleSidebar(() => toggleSidebar()),
+      api.onMenuToggleTerminal(() => toggleTerminalShortcut()),
+      api.onMenuOpenGitPanel(() => void openGitPanel()),
+      api.onMenuSearch(() => {
+        // Focus the search input via DOM query — SearchInput owns the ref
+        const input = document.querySelector<HTMLInputElement>('input[type="text"][placeholder]');
+        if (input) requestAnimationFrame(() => input.focus());
+      }),
+      api.onMenuCheckForUpdates(() => void api.updaterCheck()),
+    ];
+    return () => cleanups.forEach((fn) => fn());
+  }, [toggleNewJob, toggleSettings, toggleAdvancedSettings, toggleSidebar, toggleTerminalShortcut, openGitPanel]);
+
   // Show splash screen during initial health check
   if (providerStatuses === null && cliHealthLoading) {
     return <SplashScreen />;
