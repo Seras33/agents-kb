@@ -117,6 +117,8 @@
       "showModelInNewJobDescription": "Mostrar selectores de modelo y thinking al crear un job",
       "permissionMode": "Modo de permisos",
       "permissionModeDescription": "Cómo Claude gestiona los permisos durante las sesiones",
+      "permissionAuto": "Auto",
+      "permissionAutoDescription": "Un clasificador aprueba las acciones seguras y solicita confirmación para las riesgosas",
       "permissionSkipAll": "Omitir todos",
       "permissionSkipAllDescription": "Todas las verificaciones de permisos omitidas (--dangerously-skip-permissions)",
       "permissionDefault": "Predeterminado",

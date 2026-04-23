@@ -13,7 +13,7 @@ import { ProjectSelect, type ProjectSelectHandle } from './ProjectSelect';
 import { CustomSelect } from './CustomSelect';
 import { AdvancedPromptEditor } from './AdvancedPromptEditor';
 import { Input } from './Input';
-import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../types/index';
+import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, toCursorModelOptions } from '../types/index';
 import type { ModelChoice, EffortLevel, ThinkingMode, ProviderId, JobDependencyGate } from '../types/index';
 
 export function NewJobDialog() {
@@ -69,6 +69,12 @@ export function NewJobDialog() {
   const defaultProvider = resolvedDefaultProvider;
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>(defaultProvider);
   const [selectedCursorModel, setSelectedCursorModel] = useState(settings.providerSettings?.cursorModel || 'auto');
+  const cursorModels = useKanbanStore((s) => s.cursorModels);
+  const showAllCursorModels = settings.providerSettings?.showAllCursorModels === true;
+  const cursorModelOptions = useMemo(
+    () => toCursorModelOptions(cursorModels, selectedCursorModel, { featuredOnly: !showAllCursorModels }),
+    [cursorModels, selectedCursorModel, showAllCursorModels],
+  );
   const [selectedModel, setSelectedModel] = useState<ModelChoice>(settings.defaultModel);
   const [selectedThinkingMode, setSelectedThinkingMode] = useState<ThinkingMode>(settings.defaultThinkingMode);
   const [selectedEffort, setSelectedEffort] = useState<EffortLevel | undefined>(settings.defaultEffort);
@@ -659,7 +665,7 @@ export function NewJobDialog() {
                   <div className="ml-auto flex items-center gap-2 min-w-0">
                     <span className="text-[11px] text-content-tertiary shrink-0">{t('newJob.model')}</span>
                     {selectedProvider === 'claude' && <CompactSelect options={availableModels} value={selectedModel} onChange={(v) => setSelectedModel(v as ModelChoice)} />}
-                    {selectedProvider === 'cursor' && <CompactSelect options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))} value={selectedCursorModel} onChange={setSelectedCursorModel} />}
+                    {selectedProvider === 'cursor' && <CompactSelect options={cursorModelOptions} value={selectedCursorModel} onChange={setSelectedCursorModel} />}
                     {selectedProvider === 'codex' && <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>}
                   </div>
                 </div>
@@ -669,7 +675,7 @@ export function NewJobDialog() {
               <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={availableModels} value={selectedModel} onChange={(v) => setSelectedModel(v as ModelChoice)} /></div></div>
             )}
             {availableProviders.length <= 1 && selectedProvider === 'cursor' && (
-              <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))} value={selectedCursorModel} onChange={setSelectedCursorModel} /></div></div>
+              <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={cursorModelOptions} value={selectedCursorModel} onChange={setSelectedCursorModel} /></div></div>
             )}
             {selectedProvider === 'claude' && (
               <div className="mb-4">
@@ -961,7 +967,7 @@ export function NewJobDialog() {
                       )}
                       {selectedProvider === 'cursor' && (
                         <CompactSelect
-                          options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                          options={cursorModelOptions}
                           value={selectedCursorModel}
                           onChange={setSelectedCursorModel}
                         />
@@ -993,7 +999,7 @@ export function NewJobDialog() {
                     {t('newJob.model')}
                   </label>
                   <CompactSelect
-                    options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                    options={cursorModelOptions}
                     value={selectedCursorModel}
                     onChange={setSelectedCursorModel}
                   />

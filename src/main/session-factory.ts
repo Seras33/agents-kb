@@ -85,7 +85,7 @@ export function createSession(params: CreateSessionParams): BaseSession {
         prompt,
         phase: params.phase,
         cliCommand: resolveCliCommand('codex', params.providerSettings),
-        fullAuto: params.permissionMode === 'bypassPermissions',
+        fullAuto: params.permissionMode === 'bypassPermissions' || params.permissionMode === 'auto',
       } satisfies CodexSessionOptions);
 
     default:

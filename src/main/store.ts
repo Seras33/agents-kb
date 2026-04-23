@@ -468,10 +468,12 @@ export function getSettings(): AppSettings {
     }
   }
 
-  // Migrate legacy permission mode values
+  // Migrate legacy permission mode values.
+  // Historical "skip" and the previous "bypassPermissions" default both migrate
+  // to the new "auto" mode. Users who actually want skip can re-select it.
   const storedPermMode = stored.permissionMode as string;
-  if (storedPermMode === 'skip') {
-    merged.permissionMode = 'bypassPermissions';
+  if (storedPermMode === 'skip' || storedPermMode === 'bypassPermissions') {
+    merged.permissionMode = 'auto';
   } else if (storedPermMode === 'manual') {
     merged.permissionMode = 'default';
   }
@@ -486,6 +488,21 @@ export function getSettings(): AppSettings {
   if (!stored.providerSettings) {
     merged.providerSettings = {};
   }
+
+  // Migrate per-project permission overrides: bypassPermissions/skip -> auto
+  const projects = store.get('projects');
+  let projectsChanged = false;
+  for (const p of projects) {
+    const pm = p.permissionMode as string | undefined;
+    if (pm === 'bypassPermissions' || pm === 'skip') {
+      p.permissionMode = 'auto';
+      projectsChanged = true;
+    } else if (pm === 'manual') {
+      p.permissionMode = 'default';
+      projectsChanged = true;
+    }
+  }
+  if (projectsChanged) store.set('projects', projects);
 
   return merged;
 }

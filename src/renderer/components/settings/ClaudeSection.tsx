@@ -28,10 +28,20 @@ export function ClaudeSection({
   const { t } = useTranslation();
   const m = (...texts: string[]) => matchesFilter(filter, ...texts);
 
+  const permissionLabelKey: Record<string, string> = {
+    auto: 'settings.claude.permissionAuto',
+    bypassPermissions: 'settings.claude.permissionSkipAll',
+    default: 'settings.claude.permissionDefault',
+  };
+  const permissionDescriptionKey: Record<string, string> = {
+    auto: 'settings.claude.permissionAutoDescription',
+    bypassPermissions: 'settings.claude.permissionSkipAllDescription',
+    default: 'settings.claude.permissionDefaultDescription',
+  };
   const permissionOptions = PERMISSION_MODE_CATALOG.map((o) => ({
     ...o,
-    label: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault'),
-    description: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription'),
+    label: t(permissionLabelKey[o.value] ?? 'settings.claude.permissionDefault'),
+    description: t(permissionDescriptionKey[o.value] ?? 'settings.claude.permissionDefaultDescription'),
   }));
 
   const show = {

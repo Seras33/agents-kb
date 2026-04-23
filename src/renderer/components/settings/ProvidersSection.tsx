@@ -6,7 +6,7 @@ import { CompactSelect } from '../CompactSelect';
 import { SegmentedPicker } from '../SegmentedPicker';
 import { Toggle, SectionHeader, matchesFilter } from './shared';
 import type { ProviderDefinition, ProviderHealthStatus, AppSettings, ModelOption, EffortOption, ThinkingModeOption } from '../../types/index';
-import { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG, PERMISSION_MODE_CATALOG } from '../../types/index';
+import { PROVIDER_CATALOG, PERMISSION_MODE_CATALOG, toCursorModelOptions } from '../../types/index';
 import type { ProviderId } from '../../types/index';
 
 /* ─── Icons ─── */
@@ -344,10 +344,20 @@ function ClaudeSettings({
 }) {
   const { t } = useTranslation();
 
+  const permissionLabelKey: Record<string, string> = {
+    auto: 'settings.claude.permissionAuto',
+    bypassPermissions: 'settings.claude.permissionSkipAll',
+    default: 'settings.claude.permissionDefault',
+  };
+  const permissionDescriptionKey: Record<string, string> = {
+    auto: 'settings.claude.permissionAutoDescription',
+    bypassPermissions: 'settings.claude.permissionSkipAllDescription',
+    default: 'settings.claude.permissionDefaultDescription',
+  };
   const permissionOptions = PERMISSION_MODE_CATALOG.map((o) => ({
     ...o,
-    label: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault'),
-    description: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription'),
+    label: t(permissionLabelKey[o.value] ?? 'settings.claude.permissionDefault'),
+    description: t(permissionDescriptionKey[o.value] ?? 'settings.claude.permissionDefaultDescription'),
   }));
 
   return (
@@ -462,6 +472,12 @@ function CursorSettings({
   const cursorModel = local.providerSettings?.cursorModel || 'auto';
   const cursorApiKey = local.providerSettings?.cursorApiKey || '';
   const [showKey, setShowKey] = useState(false);
+  const cursorModels = useKanbanStore((s) => s.cursorModels);
+  const showAllCursorModels = local.providerSettings?.showAllCursorModels === true;
+  const modelOptions = useMemo(
+    () => toCursorModelOptions(cursorModels, cursorModel, { featuredOnly: !showAllCursorModels }),
+    [cursorModels, cursorModel, showAllCursorModels],
+  );
 
   return (
     <div className="space-y-5">
@@ -518,7 +534,7 @@ function CursorSettings({
           </div>
         </div>
         <CompactSelect
-          options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+          options={modelOptions}
           value={cursorModel}
           onChange={(value) => {
             patchSettings((current) => ({
@@ -529,6 +545,26 @@ function CursorSettings({
               },
             }));
           }}
+        />
+      </div>
+
+      {/* Show all variants toggle */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[13px] text-content-primary">Show all model variants</div>
+          <div className="text-[11px] text-content-tertiary mt-0.5">
+            Expose every effort tier and older generations. Off by default.
+          </div>
+        </div>
+        <Toggle
+          checked={showAllCursorModels}
+          onChange={() => patchSettings((current) => ({
+            ...current,
+            providerSettings: {
+              ...current.providerSettings,
+              showAllCursorModels: !(current.providerSettings?.showAllCursorModels === true),
+            },
+          }))}
         />
       </div>
     </div>

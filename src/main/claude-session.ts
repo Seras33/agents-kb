@@ -120,8 +120,13 @@ export class ClaudeSession extends BaseSession {
     const prompt = this.options.prompt;
     const images = this.options.images;
 
-    const permissionMode: PermissionMode = this.options.permissionMode ?? "bypassPermissions";
-    const sdkPermissionMode = this.options.phase === "plan" ? "plan" : "default";
+    const permissionMode: PermissionMode = this.options.permissionMode ?? "auto";
+    const sdkPermissionMode =
+      this.options.phase === "plan"
+        ? "plan"
+        : permissionMode === "auto"
+          ? "auto"
+          : "default";
 
     // Build allowed tools list for auto-approval (SDK won't call canUseTool for these)
     // Never include AskUserQuestion — we always handle it via canUseTool
@@ -317,7 +322,7 @@ export class ClaudeSession extends BaseSession {
     }
 
     // Bypass mode (dev phase): auto-allow all standard tools
-    const permissionMode = this.options.permissionMode ?? "bypassPermissions";
+    const permissionMode = this.options.permissionMode ?? "auto";
     if (this.options.phase !== "plan" && permissionMode === "bypassPermissions") {
       return { behavior: "allow", updatedInput: input };
     }

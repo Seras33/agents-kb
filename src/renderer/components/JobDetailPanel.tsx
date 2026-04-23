@@ -13,7 +13,8 @@ import { ImageAttachmentBar } from './ImageAttachmentBar';
 import { formatDuration, useNow } from '../utils/duration';
 import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, FollowUp, AppSettings, PhaseTokenUsage, SubQuestion, ModelChoice, EffortLevel, ThinkingMode, ProviderId } from '../types/index';
 import { getProjectColor, getWorktreeColor, getInitials, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
-import { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
+import { PROVIDER_CATALOG } from '../../shared/providers';
+import { toCursorModelOptions } from '../../shared/cursor-models';
 import { CompactSelect } from './CompactSelect';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
 import { CopyButton } from './CopyButton';
@@ -1064,6 +1065,7 @@ const ActionArea = memo(function ActionArea({
   const settings = useKanbanStore((s) => s.settings);
   const availableModels = useKanbanStore((s) => s.availableModels);
   const providerStatuses = useKanbanStore((s) => s.providerStatuses);
+  const cursorModels = useKanbanStore((s) => s.cursorModels);
   const jobs = useKanbanStore((s) => s.jobs);
   const selectJob = useKanbanStore((s) => s.selectJob);
   const api = useElectronAPI();
@@ -1304,7 +1306,11 @@ const ActionArea = memo(function ActionArea({
                 if (effortLabel) summaryParts.push(effortLabel);
               }
             } else if (effectiveProvider === 'cursor') {
-              const cursorLabel = CURSOR_MODEL_CATALOG.find((m) => m.value === effectiveCursorModel)?.label || effectiveCursorModel;
+              const cursorLabel =
+                toCursorModelOptions(cursorModels, effectiveCursorModel, {
+                  featuredOnly: settings.providerSettings?.showAllCursorModels !== true,
+                }).find((m) => m.value === effectiveCursorModel)?.label ||
+                effectiveCursorModel;
               if (cursorLabel) summaryParts.push(cursorLabel);
             } else if (effectiveProvider === 'codex') {
               summaryParts.push('Codex');
@@ -1393,7 +1399,9 @@ const ActionArea = memo(function ActionArea({
                             {t('jobDetail.model')}
                           </label>
                           <CompactSelect
-                            options={CURSOR_MODEL_CATALOG.map((m) => ({ value: m.value, label: m.label, description: m.description }))}
+                            options={toCursorModelOptions(cursorModels, effectiveCursorModel, {
+                              featuredOnly: settings.providerSettings?.showAllCursorModels !== true,
+                            })}
                             value={effectiveCursorModel}
                             onChange={(v) => setDevCursorModel(v)}
                           />

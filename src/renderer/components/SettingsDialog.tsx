@@ -11,6 +11,21 @@ import { PERMISSION_MODE_CATALOG } from '../types/index';
 import { XIcon } from './Icons';
 import { Toggle, THEME_OPTIONS } from './settings/shared';
 
+function permissionLabelKeyFor(value: string): string {
+  switch (value) {
+    case 'auto': return 'settings.claude.permissionAuto';
+    case 'bypassPermissions': return 'settings.claude.permissionSkipAll';
+    default: return 'settings.claude.permissionDefault';
+  }
+}
+function permissionDescriptionKeyFor(value: string): string {
+  switch (value) {
+    case 'auto': return 'settings.claude.permissionAutoDescription';
+    case 'bypassPermissions': return 'settings.claude.permissionSkipAllDescription';
+    default: return 'settings.claude.permissionDefaultDescription';
+  }
+}
+
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const setShowAdvancedSettings = useKanbanStore((s) => s.setShowAdvancedSettings);
@@ -150,8 +165,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
               <SegmentedPicker
                 options={PERMISSION_MODE_CATALOG.map((o) => ({
                   ...o,
-                  label: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault'),
-                  description: o.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription'),
+                  label: t(permissionLabelKeyFor(o.value)),
+                  description: t(permissionDescriptionKeyFor(o.value)),
                 }))}
                 value={local.permissionMode}
                 onChange={(permissionMode) => patchSettings({ permissionMode })}
@@ -160,8 +175,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             {(() => {
               const selected = PERMISSION_MODE_CATALOG.find((m) => m.value === local.permissionMode);
               if (!selected) return null;
-              const label = selected.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault');
-              const description = selected.value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription');
+              const label = t(permissionLabelKeyFor(selected.value));
+              const description = t(permissionDescriptionKeyFor(selected.value));
               return (
                 <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
                   <span className="text-content-secondary font-medium">{label}</span> — {description}

@@ -55,24 +55,31 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
   },
 ];
 
-/* ─── Cursor Model Catalog ─── */
+/* ─── Cursor Model Resolution ─── */
 
-export interface CursorModelOption {
-  value: string;
-  label: string;
-  description?: string;
+/**
+ * Maps legacy UI model values (persisted in older installs) to current CLI slugs.
+ * The authoritative model list is discovered dynamically via `agent --list-models`
+ * (see `src/main/cursor-models.ts`); this map only exists to migrate stale settings.
+ */
+const LEGACY_CURSOR_MODEL_SLUGS: Record<string, string> = {
+  'composer-2-fast': 'composer-2-fast',
+  'codex-5.3': 'gpt-5.3-codex',
+  'gpt-5.4': 'gpt-5.4-medium',
+  'sonnet-4.6': 'claude-4.6-sonnet-medium',
+  'opus-4.7': 'claude-opus-4-7-high',
+};
+
+/**
+ * Resolve a stored `cursorModel` value to the slug passed to `agent --model`.
+ * Returns `undefined` to mean "omit the flag" (lets the CLI pick its default).
+ */
+export function resolveCursorCliModel(value: string | undefined): string | undefined {
+  if (!value || value === 'auto') return undefined;
+  // Legacy `max` from pre-dynamic-catalog installs: map to the strongest Opus tier.
+  if (value === 'max') return 'claude-opus-4-7-max';
+  return LEGACY_CURSOR_MODEL_SLUGS[value] ?? value;
 }
-
-export const CURSOR_MODEL_CATALOG: CursorModelOption[] = [
-  { value: 'auto', label: 'Auto', description: 'Currently defaults to Composer 2 Fast' },
-  { value: 'max', label: 'MAX Mode', description: 'Maximum quality, slower and more expensive' },
-  { value: 'composer-2-fast', label: 'Composer 2 Fast', description: 'Fast' },
-  { value: 'composer-2', label: 'Composer 2', description: 'Standard' },
-  { value: 'codex-5.3', label: 'Codex 5.3', description: 'Medium' },
-  { value: 'gpt-5.4', label: 'GPT-5.4', description: 'Medium' },
-  { value: 'sonnet-4.6', label: 'Sonnet 4.6', description: 'Medium' },
-  { value: 'opus-4.6', label: 'Opus 4.6', description: 'High' },
-];
 
 /* ─── Provider Settings (persisted) ─── */
 
@@ -85,4 +92,8 @@ export interface ProviderSettings {
   cursorModel?: string;
   /** API key for Cursor CLI (CURSOR_API_KEY) */
   cursorApiKey?: string;
+  /** How often to re-fetch the Cursor model list (minutes). Default: 20. */
+  cursorModelsRefreshMinutes?: number;
+  /** When true, show all Cursor model variants (including effort tiers & older generations). Default: false. */
+  showAllCursorModels?: boolean;
 }

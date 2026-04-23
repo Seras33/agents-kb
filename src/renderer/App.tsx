@@ -29,6 +29,19 @@ import { refreshAllTerminalThemes } from './features/terminal/terminalRegistry';
 import { getProjectColor, getWorktreeColor, getInitials } from '../shared/types';
 import { PROVIDER_CATALOG } from '../shared/providers';
 import type { ProviderId, ProviderHealthStatus } from '../shared/providers';
+import {
+  CURSOR_MODELS_REFRESH_DEFAULT_MINUTES,
+  CURSOR_MODELS_REFRESH_MIN_MINUTES,
+  CURSOR_MODELS_REFRESH_MAX_MINUTES,
+} from '../shared/cursor-models';
+
+function clampCursorModelsInterval(value: number | undefined): number {
+  if (!value || !Number.isFinite(value)) return CURSOR_MODELS_REFRESH_DEFAULT_MINUTES;
+  return Math.min(
+    CURSOR_MODELS_REFRESH_MAX_MINUTES,
+    Math.max(CURSOR_MODELS_REFRESH_MIN_MINUTES, Math.round(value)),
+  );
+}
 
 function applyDarkClass(isDark: boolean) {
   document.documentElement.classList.toggle('dark', isDark);
@@ -227,6 +240,19 @@ export default function App() {
   useEffect(() => {
     checkProviderHealth();
   }, [checkProviderHealth]);
+
+  // Periodically re-fetch the Cursor model list. Interval is driven by user settings.
+  const refreshCursorModels = useKanbanStore((s) => s.refreshCursorModels);
+  const cursorModelsRefreshMinutes = useKanbanStore(
+    (s) => s.settings?.providerSettings?.cursorModelsRefreshMinutes,
+  );
+  useEffect(() => {
+    const minutes = clampCursorModelsInterval(cursorModelsRefreshMinutes);
+    const id = window.setInterval(() => {
+      void refreshCursorModels({ force: true });
+    }, minutes * 60_000);
+    return () => window.clearInterval(id);
+  }, [cursorModelsRefreshMinutes, refreshCursorModels]);
 
   // App is ready if at least one non-comingSoon provider is installed + authenticated
   const anyProviderReady = useMemo(() => {

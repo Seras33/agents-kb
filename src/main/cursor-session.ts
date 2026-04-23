@@ -1,5 +1,5 @@
 import { CliSession } from './cli-session';
-import type { ProviderId } from '../shared/providers';
+import { resolveCursorCliModel, type ProviderId } from '../shared/providers';
 import type { SessionPhase } from './base-session';
 
 /** Maps canonical display tool names to names used by JobStepHistoryTracker's FILE_TOOLS set. */
@@ -30,9 +30,10 @@ function buildCursorArgs(opts: CursorSessionOptions): string[] {
     args.push('--mode', 'plan');
   }
 
-  // Model
-  if (opts.cursorModel && opts.cursorModel !== 'auto') {
-    args.push('--model', opts.cursorModel);
+  // Model — map user-friendly values to CLI slugs (auto/max are not passed)
+  const cliModel = resolveCursorCliModel(opts.cursorModel);
+  if (cliModel) {
+    args.push('--model', cliModel);
   }
 
   // Prompt goes last

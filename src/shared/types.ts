@@ -201,7 +201,7 @@ export type PreferredEditor = "auto" | "cursor" | "vscode";
 export type UIDensity = "compact" | "normal" | "comfortable";
 export type JobSortField = "completedAt" | "createdAt" | "title";
 export type IssueSortField = "createdAt" | "updatedAt";
-export type PermissionMode = "bypassPermissions" | "default";
+export type PermissionMode = "auto" | "bypassPermissions" | "default";
 export interface PermissionModeOption {
   value: PermissionMode;
   label: string;
@@ -209,6 +209,11 @@ export interface PermissionModeOption {
 }
 
 export const PERMISSION_MODE_CATALOG: PermissionModeOption[] = [
+  {
+    value: "auto",
+    label: "Auto",
+    description: "A model classifier approves safe actions and prompts for risky ones",
+  },
   {
     value: "bypassPermissions",
     label: "Skip All",
@@ -336,7 +341,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   completedJobAction: "none",
   autoArchiveDays: null,
   autoDeleteDays: null,
-  permissionMode: "bypassPermissions",
+  permissionMode: "auto",
   cavemanMode: false,
   uiDensity: "normal",
   switchToKanbanOnIssueJob: false,

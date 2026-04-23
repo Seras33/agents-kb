@@ -117,6 +117,8 @@
       "showModelInNewJobDescription": "Display model and thinking pickers when creating a job",
       "permissionMode": "Permission Mode",
       "permissionModeDescription": "How Claude handles permissions during sessions",
+      "permissionAuto": "Auto",
+      "permissionAutoDescription": "A model classifier approves safe actions and prompts for risky ones",
       "permissionSkipAll": "Skip All",
       "permissionSkipAllDescription": "All permission checks bypassed (--dangerously-skip-permissions)",
       "permissionDefault": "Default",

@@ -20,6 +20,13 @@ import type {
 } from '../types/index';
 import { DEFAULT_SETTINGS } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
+import {
+  CURSOR_MODELS_FALLBACK,
+  CURSOR_MODELS_REFRESH_DEFAULT_MINUTES,
+  CURSOR_MODELS_REFRESH_MIN_MINUTES,
+  CURSOR_MODELS_REFRESH_MAX_MINUTES,
+  type CursorModelInfo,
+} from '../../shared/cursor-models';
 import { RELEASE_NOTES, RELEASE_NOTES_VERSION } from '../release-notes';
 
 interface KanbanState {
@@ -67,6 +74,12 @@ interface KanbanState {
   installedEditors: Record<string, boolean> | null;
   /** Provider health statuses detected at startup */
   providerStatuses: Record<ProviderId, ProviderHealthStatus> | null;
+  /** Cursor model list fetched from `agent --list-models` (null = not yet loaded). */
+  cursorModels: CursorModelInfo[] | null;
+  /** ISO timestamp of the last successful cursor-model fetch, or null if fallback is in use. */
+  cursorModelsFetchedAt: string | null;
+  /** Last error reported by the cursor-models fetch, if any. */
+  cursorModelsError: string | null;
 
   // Project detail dialog (opened from header gear icon)
   openProjectDetailId: string | null;
@@ -146,6 +159,7 @@ interface KanbanState {
   setInstalledEditors: (editors: Record<string, boolean>) => void;
   setProviderStatuses: (statuses: Record<ProviderId, ProviderHealthStatus>) => void;
   refreshProviderStatuses: () => Promise<void>;
+  refreshCursorModels: (opts?: { force?: boolean }) => Promise<void>;
 
   // Provider Health (replaces CLI-only check)
   checkProviderHealth: () => Promise<void>;
@@ -299,6 +313,9 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   availableModels: [],
   installedEditors: null,
   providerStatuses: null,
+  cursorModels: null,
+  cursorModelsFetchedAt: null,
+  cursorModelsError: null,
   outputLogs: {},
   rawMessages: {},
 
@@ -748,6 +765,25 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     } catch { /* provider health check failed, leave current state */ }
   },
 
+  refreshCursorModels: async (opts) => {
+    try {
+      const result = await window.electronAPI.cursorListModels(opts);
+      if (result.ok && result.models.length > 0) {
+        set({
+          cursorModels: result.models,
+          cursorModelsFetchedAt: result.fetchedAt,
+          cursorModelsError: null,
+        });
+      } else {
+        set({
+          cursorModelsError: result.error || 'Failed to list Cursor models',
+        });
+      }
+    } catch (err) {
+      set({ cursorModelsError: err instanceof Error ? err.message : String(err) });
+    }
+  },
+
   checkProviderHealth: async () => {
     set({ cliHealthLoading: true });
     try {
@@ -817,6 +853,10 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     api.providersCheckHealth().then((statuses) => {
       if (statuses) set({ providerStatuses: statuses });
     }).catch(() => { /* provider health check failed, leave as null */ });
+
+    // Eagerly fetch the Cursor model list (dynamic, driven by `agent --list-models`).
+    // The renderer re-runs this on a user-configurable interval (see App.tsx).
+    get().refreshCursorModels();
 
     // Listen for model updates from the SDK (pushed at startup or when sessions discover new models)
     api.onModelsUpdated((models) => {

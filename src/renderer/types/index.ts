@@ -1,8 +1,16 @@
 export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, JobSortField, IssueSortField } from '../../shared/types';
 export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, getInitials, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
-export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings, CursorModelOption } from '../../shared/providers';
-export { PROVIDER_CATALOG, CURSOR_MODEL_CATALOG } from '../../shared/providers';
+export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings } from '../../shared/providers';
+export { PROVIDER_CATALOG } from '../../shared/providers';
+export type { CursorModelInfo, CursorModelSelectOption, CursorModelListResult } from '../../shared/cursor-models';
+export {
+  CURSOR_MODELS_FALLBACK,
+  CURSOR_MODELS_REFRESH_DEFAULT_MINUTES,
+  CURSOR_MODELS_REFRESH_MIN_MINUTES,
+  CURSOR_MODELS_REFRESH_MAX_MINUTES,
+  toCursorModelOptions,
+} from '../../shared/cursor-models';
 
 import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile, GitHubIssue, GitHubRepoInfo, GitHubIssueDetail, JobDependencyGate } from '../../shared/types';
 import type { ProviderId, ProviderHealthStatus } from '../../shared/providers';
@@ -123,6 +131,7 @@ export interface ElectronAPI {
 
   // Providers
   providersCheckHealth: () => Promise<Record<ProviderId, ProviderHealthStatus>>;
+  cursorListModels: (opts?: { force?: boolean }) => Promise<import('../../shared/cursor-models').CursorModelListResult>;
 
   // Settings
   settingsGet: () => Promise<AppSettings>;

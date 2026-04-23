@@ -104,6 +104,7 @@ const api: ElectronAPI = {
 
   // Providers
   providersCheckHealth: () => ipcRenderer.invoke('providers:check-health'),
+  cursorListModels: (opts) => ipcRenderer.invoke('cursor:list-models', opts),
 
   // Settings
   settingsGet: () => ipcRenderer.invoke('settings:get'),

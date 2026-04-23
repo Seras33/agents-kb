@@ -34,6 +34,7 @@ import { createSession } from './session-factory';
 import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady } from './notifications';
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
 import { checkAllProviderHealth } from './provider-health';
+import { listCursorModels, invalidateCursorModelsCache } from './cursor-models';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
 import { getDemoTerminalWelcome } from '../shared/demo-terminals';
 import { isGitRepoRoot, listBranches, checkoutBranch, createBranch, gitStageAll, gitStageFiles, gitCommit, getBranchesStatus, gitPush, gitDeleteBranch, gitMergeBranch, getUnpushedCommits, listChangedFilesDetailed, getFileDiff, gitDiscardFile, gitDiscardAllChanges, listWorktrees, addWorktree, removeWorktree, pruneWorktrees, checkoutBranchInWorktree, getRemoteUrl } from './git-snapshot';
@@ -781,7 +782,7 @@ async function startClaudeSession(
   let prompt: string;
   if (promptOverride) {
     prompt = promptOverride;
-  } else if (latestFollowUp && phase === 'dev' && sessionId) {
+  } else if (latestFollowUp && phase === 'dev') {
     prompt = latestFollowUp;
   } else if (phase === 'dev') {
     if (job.skipPlanning) {
@@ -1227,13 +1228,15 @@ async function runClaudeEditTask(
   const env = { ...process.env };
   delete env.CLAUDECODE;
 
-  const bypassPermissions = (options?.permissionMode ?? 'bypassPermissions') === 'bypassPermissions';
+  const mode: PermissionMode = options?.permissionMode ?? 'auto';
+  const bypassPermissions = mode === 'bypassPermissions';
+  const sdkMode = bypassPermissions ? 'bypassPermissions' : mode === 'auto' ? 'auto' : 'default';
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sdkOptions: Record<string, any> = withProjectScopedClaudeCodeOptions({
     cwd: projectPath,
     env,
-    permissionMode: bypassPermissions ? 'bypassPermissions' : 'default',
+    permissionMode: sdkMode,
     allowDangerouslySkipPermissions: bypassPermissions,
     settingSources: ['user', 'project'],
   });
@@ -2912,6 +2915,11 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     return checkAllProviderHealth(settings.providerSettings);
   });
 
+  ipcMain.handle('cursor:list-models', async (_event, opts?: { force?: boolean }) => {
+    const settings = getSettings();
+    return listCursorModels(settings.providerSettings, { force: opts?.force });
+  });
+
   ipcMain.handle('shell:open-external', (_event, url: string) => {
     return shell.openExternal(url);
   });
@@ -2921,6 +2929,10 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
   });
 
   ipcMain.handle('settings:update', (_event, partial: Partial<AppSettings>) => {
+    if (partial.providerSettings) {
+      // Invalidate cursor model cache when cursor CLI path or anything provider-related changes.
+      invalidateCursorModelsCache();
+    }
     updateSettings(partial);
     if (partial.theme) {
       nativeTheme.themeSource = partial.theme;

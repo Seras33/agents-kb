@@ -90,10 +90,16 @@ function ProjectPermissionMode({ project }: { project: Project }) {
     if (updated) updateProjectInStore(updated);
   };
 
-  const modeLabel = (value: string) =>
-    value === 'bypassPermissions' ? t('settings.claude.permissionSkipAll') : t('settings.claude.permissionDefault');
-  const modeDescription = (value: string) =>
-    value === 'bypassPermissions' ? t('settings.claude.permissionSkipAllDescription') : t('settings.claude.permissionDefaultDescription');
+  const modeLabel = (value: string) => {
+    if (value === 'auto') return t('settings.claude.permissionAuto');
+    if (value === 'bypassPermissions') return t('settings.claude.permissionSkipAll');
+    return t('settings.claude.permissionDefault');
+  };
+  const modeDescription = (value: string) => {
+    if (value === 'auto') return t('settings.claude.permissionAutoDescription');
+    if (value === 'bypassPermissions') return t('settings.claude.permissionSkipAllDescription');
+    return t('settings.claude.permissionDefaultDescription');
+  };
 
   return (
     <div className="px-5 py-4 space-y-4 border-b border-chrome-subtle/40">
