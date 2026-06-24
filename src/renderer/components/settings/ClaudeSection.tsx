@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { AppSettings, ModelOption, EffortOption, ThinkingModeOption } from '../../types/index';
-import { PERMISSION_MODE_CATALOG } from '../../types/index';
-import { SegmentedPicker } from '../SegmentedPicker';
 import { CompactSelect } from '../CompactSelect';
 import { Toggle, matchesFilter } from './shared';
+import { toPermissionModeOptions } from '../../utils/permission-mode-options';
 
 interface Props {
   local: AppSettings;
@@ -28,21 +27,7 @@ export function ClaudeSection({
   const { t } = useTranslation();
   const m = (...texts: string[]) => matchesFilter(filter, ...texts);
 
-  const permissionLabelKey: Record<string, string> = {
-    auto: 'settings.claude.permissionAuto',
-    bypassPermissions: 'settings.claude.permissionSkipAll',
-    default: 'settings.claude.permissionDefault',
-  };
-  const permissionDescriptionKey: Record<string, string> = {
-    auto: 'settings.claude.permissionAutoDescription',
-    bypassPermissions: 'settings.claude.permissionSkipAllDescription',
-    default: 'settings.claude.permissionDefaultDescription',
-  };
-  const permissionOptions = PERMISSION_MODE_CATALOG.map((o) => ({
-    ...o,
-    label: t(permissionLabelKey[o.value] ?? 'settings.claude.permissionDefault'),
-    description: t(permissionDescriptionKey[o.value] ?? 'settings.claude.permissionDefaultDescription'),
-  }));
+  const permissionOptions = toPermissionModeOptions(t);
 
   const show = {
     model: m('Default Model', t('settings.claude.defaultModel'), 'model opus sonnet haiku'),
@@ -168,14 +153,14 @@ export function ClaudeSection({
 
         {show.permission && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-[13px] text-content-primary">{t('settings.claude.permissionMode')}</div>
                 <div className="text-[11px] text-content-tertiary mt-0.5">
                   {t('settings.claude.permissionModeDescription')}
                 </div>
               </div>
-              <SegmentedPicker
+              <CompactSelect
                 options={permissionOptions}
                 value={local.permissionMode}
                 onChange={(permissionMode) => patchSettings({ permissionMode })}

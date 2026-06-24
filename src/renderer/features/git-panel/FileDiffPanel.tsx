@@ -24,7 +24,7 @@ export function FileDiffPanel({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const isScrollingToRef = useRef(false);
-  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Callback ref for file sections
   const setSectionRef = useCallback((path: string, el: HTMLDivElement | null) => {

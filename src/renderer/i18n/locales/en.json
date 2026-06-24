@@ -55,6 +55,7 @@
       "claude": "Claude",
       "cursor": "Cursor",
       "codex": "Codex",
+      "antigravity": "Antigravity",
       "shortcuts": "Shortcuts",
       "about": "About"
     },
@@ -119,8 +120,12 @@
       "permissionModeDescription": "How Claude handles permissions during sessions",
       "permissionAuto": "Auto",
       "permissionAutoDescription": "A model classifier approves safe actions and prompts for risky ones",
+      "permissionAcceptEdits": "Accept Edits",
+      "permissionAcceptEditsDescription": "Auto-approve file edits; prompt for other tools",
       "permissionSkipAll": "Skip All",
       "permissionSkipAllDescription": "All permission checks bypassed (--dangerously-skip-permissions)",
+      "permissionDontAsk": "Don't Ask",
+      "permissionDontAskDescription": "Deny tools that are not pre-approved (no prompts)",
       "permissionDefault": "Default",
       "permissionDefaultDescription": "Claude will ask for permission when needed",
       "cavemanMode": "Caveman Mode",
@@ -203,7 +208,14 @@
     "codex": {
       "title": "Codex",
       "heading": "OpenAI Codex",
-      "placeholder": "OpenAI Codex settings will be available as integration progresses. Model selection and API configuration will appear here."
+      "model": "Model",
+      "modelDescription": "Model used for Codex background agents. Requires OPENAI_API_KEY in the environment."
+    },
+    "antigravity": {
+      "title": "Antigravity",
+      "heading": "Google Antigravity",
+      "model": "Model",
+      "modelDescription": "Preferred Gemini model (synced via Antigravity CLI settings). Install with: curl -fsSL https://antigravity.google/cli/install.sh | bash"
     }
   },
   "kanban": {

@@ -17,13 +17,15 @@ export interface CursorModelListResult {
 }
 
 /**
- * Hardcoded fallback when `agent --list-models` fails (e.g., CLI not installed).
+ * Hardcoded fallback when `cursor-agent models` fails (e.g., CLI not installed).
  * Intentionally tiny — just enough for the user to pick something sane.
  */
 export const CURSOR_MODELS_FALLBACK: CursorModelInfo[] = [
   { id: 'auto', label: 'Auto' },
+  { id: 'composer-2.5', label: 'Composer 2.5' },
   { id: 'composer-2-fast', label: 'Composer 2 Fast', isDefault: true },
-  { id: 'composer-2', label: 'Composer 2' },
+  { id: 'gpt-5.3-codex', label: 'Codex 5.3' },
+  { id: 'claude-opus-4-7-high', label: 'Opus 4.7' },
 ];
 
 export const CURSOR_MODELS_REFRESH_MIN_MINUTES = 5;
@@ -38,17 +40,17 @@ export interface CursorModelSelectOption {
 
 /**
  * Id-prefix blocklist: older generations kept out of the featured view.
- * Cursor's `agent --list-models` returns everything the account can use (~90 entries),
+ * Cursor's `cursor-agent models` returns everything the account can use (~90 entries),
  * including older families. This trims down to the current-gen models that matter day-to-day.
  * Users can still reach the hidden ones via the "Show all variants" toggle.
  */
 const OLD_MODEL_ID_PREFIXES = [
-  'claude-4.6-opus',
   'claude-4.5-opus',
   'claude-4.5-sonnet',
   'claude-4-sonnet',
-  'gpt-5.2',
+  'claude-4.6-opus',
   'gpt-5.1',
+  'gpt-5.2',
   'gpt-5-mini',
   'composer-1.5',
 ];

@@ -50,8 +50,8 @@ const api: ElectronAPI = {
 
   // Jobs
   jobsList: () => ipcRenderer.invoke('jobs:list'),
-  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, dependsOnJobId, dependencyGate, sourceIssue) =>
-    ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, dependsOnJobId, dependencyGate, sourceIssue),
+  jobsCreate: (projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, codexModel, antigravityModel, dependsOnJobId, dependencyGate, sourceIssue) =>
+    ipcRenderer.invoke('jobs:create', projectId, prompt, skipPlanning, images, branch, model, thinkingMode, effort, worktreeId, provider, cursorModel, codexModel, antigravityModel, dependsOnJobId, dependencyGate, sourceIssue),
   jobsClearDependency: (jobId) => ipcRenderer.invoke('jobs:clear-dependency', jobId),
   jobsCancel: (jobId) => ipcRenderer.invoke('jobs:cancel', jobId),
   jobsPause: (jobId) => ipcRenderer.invoke('jobs:pause', jobId),
@@ -94,6 +94,19 @@ const api: ElectronAPI = {
     const handler = (_event: Electron.IpcRendererEvent, exitCode: number) => callback(exitCode);
     ipcRenderer.on('cli:login-exit', handler);
     return () => ipcRenderer.removeListener('cli:login-exit', handler);
+  },
+  antigravityStartLogin: () => ipcRenderer.invoke('antigravity:start-login'),
+  antigravityLoginWrite: (data) => ipcRenderer.invoke('antigravity:login-write', data),
+  antigravityLoginKill: () => ipcRenderer.invoke('antigravity:login-kill'),
+  onAntigravityLoginData: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: string) => callback(data);
+    ipcRenderer.on('antigravity:login-data', handler);
+    return () => ipcRenderer.removeListener('antigravity:login-data', handler);
+  },
+  onAntigravityLoginExit: (callback) => {
+    const handler = (_event: Electron.IpcRendererEvent, exitCode: number) => callback(exitCode);
+    ipcRenderer.on('antigravity:login-exit', handler);
+    return () => ipcRenderer.removeListener('antigravity:login-exit', handler);
   },
 
   // Shell

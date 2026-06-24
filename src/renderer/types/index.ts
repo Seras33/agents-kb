@@ -1,5 +1,5 @@
-export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, JobSortField, IssueSortField } from '../../shared/types';
-export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, getInitials, PERMISSION_MODE_CATALOG } from '../../shared/types';
+export type { KanbanColumn, JobStatus, JobDependencyGate, CompletedJobAction, Project, Worktree, OutputEntry, RawMessage, PendingQuestion, SubQuestion, FollowUp, Job, JobImage, DraftImage, JobComposerDraft, PendingQuestionDraft, JobDetailDrafts, JobStepSnapshot, JobFileSnapshot, ShortcutBinding, AppSettings, ThemeMode, Language, UIDensity, ModelChoice, EffortLevel, ThinkingMode, ModelOption, EffortOption, ThinkingModeOption, PromptConfig, PromptId, PreferredEditor, PermissionMode, PermissionModeOption, ProjectColorId, CliHealthStatus, PhaseTokenUsage, Skill, DynamicModelInfo, RewindFilesResult, AccountInfo, GitCommit, GitRef, GitLogResult, ChangedFile, TerminalTab, TerminalSplit, CheckpointRestoreResult, GitHubIssue, GitHubLabel, GitHubRepoInfo, GitHubComment, GitHubIssueDetail, JobSortField, IssueSortField } from '../../shared/types';
+export { DEFAULT_SETTINGS, DEFAULT_SHORTCUTS, DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PROMPT_IDS, EFFORT_LABELS, CLAUDE_MODELS_FALLBACK, getEffortOptionsForModel, getEffortOptionsForThinking, getPreferredDefaultModel, getThinkingDisplay, getThinkingModeOptionsForModel, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS, getProjectColor, WORKTREE_COLORS, getWorktreeColor, getInitials, PERMISSION_MODE_CATALOG } from '../../shared/types';
 
 export type { ProviderId, ProviderHealthStatus, ProviderDefinition, ProviderSettings } from '../../shared/providers';
 export { PROVIDER_CATALOG } from '../../shared/providers';
@@ -11,6 +11,8 @@ export {
   CURSOR_MODELS_REFRESH_MAX_MINUTES,
   toCursorModelOptions,
 } from '../../shared/cursor-models';
+export { CODEX_MODELS, toCodexModelOptions, resolveCodexCliModel } from '../../shared/codex-models';
+export { ANTIGRAVITY_MODELS, toAntigravityModelOptions, resolveAntigravityCliModel } from '../../shared/antigravity-models';
 
 import type { Project, Worktree, Job, JobImage, JobDetailDrafts, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, ModelChoice, EffortLevel, ThinkingMode, CliHealthStatus, Skill, AccountInfo, RewindFilesResult, CheckpointRestoreResult, ModelOption, GitCommit, GitLogResult, ChangedFile, GitHubIssue, GitHubRepoInfo, GitHubIssueDetail, JobDependencyGate } from '../../shared/types';
 import type { ProviderId, ProviderHealthStatus } from '../../shared/providers';
@@ -24,6 +26,11 @@ export interface ElectronAPI {
   cliLoginKill: () => Promise<void>;
   onCliLoginData: (callback: (data: string) => void) => () => void;
   onCliLoginExit: (callback: (exitCode: number) => void) => () => void;
+  antigravityStartLogin: () => Promise<void>;
+  antigravityLoginWrite: (data: string) => Promise<void>;
+  antigravityLoginKill: () => Promise<void>;
+  onAntigravityLoginData: (callback: (data: string) => void) => () => void;
+  onAntigravityLoginExit: (callback: (exitCode: number) => void) => () => void;
 
   // Shell
   shellOpenExternal: (url: string) => Promise<void>;
@@ -37,8 +44,8 @@ export interface ElectronAPI {
   projectsReorder: (orderedIds: string[]) => Promise<Project[]>;
   projectsSetDefaultBranch: (id: string, branch: string | null) => Promise<Project | undefined>;
   projectsSetColor: (id: string, color: string | null) => Promise<Project | undefined>;
-  projectsSetPromptConfig: (id: string, promptId: string, config: import('../shared/types').PromptConfig | null) => Promise<Project | undefined>;
-  projectsSetPermissionMode: (id: string, mode: import('../shared/types').PermissionMode | null) => Promise<Project | undefined>;
+  projectsSetPromptConfig: (id: string, promptId: string, config: import('../../shared/types').PromptConfig | null) => Promise<Project | undefined>;
+  projectsSetPermissionMode: (id: string, mode: import('../../shared/types').PermissionMode | null) => Promise<Project | undefined>;
   promptImportFile: () => Promise<string | null>;
   projectsOpenInEditor: (id: string, branch?: string, worktreeId?: string) => Promise<{ success: boolean; editor?: string; error?: string }>;
   projectsOpenFolder: (id: string, worktreeId?: string) => Promise<{ success: boolean; error?: string }>;
@@ -94,6 +101,8 @@ export interface ElectronAPI {
     worktreeId?: string,
     provider?: ProviderId,
     cursorModel?: string,
+    codexModel?: string,
+    antigravityModel?: string,
     dependsOnJobId?: string,
     dependencyGate?: JobDependencyGate,
     sourceIssue?: { owner: string; repo: string; number: number },
@@ -109,7 +118,7 @@ export interface ElectronAPI {
   jobsRespond: (jobId: string, answers: Record<string, string>) => Promise<void>;
   jobsSteer: (jobId: string, message: string, images?: JobImage[]) => Promise<void>;
   jobsUpdateDrafts: (jobId: string, patch: Partial<JobDetailDrafts>, version: number) => Promise<Job | undefined>;
-  jobsAcceptPlan: (jobId: string, overrides?: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string }) => Promise<Job>;
+  jobsAcceptPlan: (jobId: string, overrides?: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string; codexModel?: string; antigravityModel?: string }) => Promise<Job>;
   jobsEditPlan: (jobId: string, feedback: string, images?: JobImage[]) => Promise<Job>;
   jobsGetDiff: (jobId: string) => Promise<string | null>;
   jobsRejectJob: (jobId: string, snapshotIndex?: number) => Promise<void>;

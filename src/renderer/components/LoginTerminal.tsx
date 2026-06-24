@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ProviderId } from '../../shared/providers';
 
 interface LoginTerminalProps {
   onComplete: () => void;
+  /** Which provider login flow to run (default: claude). */
+  provider?: Extract<ProviderId, 'claude' | 'antigravity'>;
   /** Whether to auto-start login on mount (default: true) */
   autoStart?: boolean;
 }
 
-export function LoginTerminal({ onComplete, autoStart = true }: LoginTerminalProps) {
+export function LoginTerminal({ onComplete, provider = 'claude', autoStart = true }: LoginTerminalProps) {
   const { t } = useTranslation();
   const [running, setRunning] = useState(false);
   const [exited, setExited] = useState(false);
@@ -25,24 +28,46 @@ export function LoginTerminal({ onComplete, autoStart = true }: LoginTerminalPro
 
     term?.clear();
 
-    const unsubData = api.onCliLoginData((data) => {
-      term?.write(data);
-    });
+    const unsubData =
+      provider === 'antigravity'
+        ? api.onAntigravityLoginData((data) => {
+            term?.write(data);
+          })
+        : api.onCliLoginData((data) => {
+            term?.write(data);
+          });
 
-    const unsubExit = api.onCliLoginExit((exitCode) => {
-      setRunning(false);
-      setExited(true);
-      if (exitCode === 0) {
-        term?.writeln(`\r\n${t('loginTerminal.loginSuccessful')}`);
-        setTimeout(onComplete, 800);
-      } else {
-        term?.writeln(`\r\n${t('loginTerminal.loginExited', { code: exitCode })}`);
-      }
-    });
+    const unsubExit =
+      provider === 'antigravity'
+        ? api.onAntigravityLoginExit((exitCode) => {
+            setRunning(false);
+            setExited(true);
+            if (exitCode === 0) {
+              term?.writeln(`\r\n${t('loginTerminal.loginSuccessful')}`);
+              setTimeout(onComplete, 800);
+            } else {
+              term?.writeln(`\r\n${t('loginTerminal.loginExited', { code: exitCode })}`);
+            }
+          })
+        : api.onCliLoginExit((exitCode) => {
+            setRunning(false);
+            setExited(true);
+            if (exitCode === 0) {
+              term?.writeln(`\r\n${t('loginTerminal.loginSuccessful')}`);
+              setTimeout(onComplete, 800);
+            } else {
+              term?.writeln(`\r\n${t('loginTerminal.loginExited', { code: exitCode })}`);
+            }
+          });
 
     cleanupRef.current = [unsubData, unsubExit];
-    api.cliStartLogin();
-  }, [onComplete, t]);
+
+    if (provider === 'antigravity') {
+      void api.antigravityStartLogin();
+    } else {
+      void api.cliStartLogin();
+    }
+  }, [onComplete, provider, t]);
 
   // Initialize xterm.js
   useEffect(() => {
@@ -73,62 +98,74 @@ export function LoginTerminal({ onComplete, autoStart = true }: LoginTerminalPro
       term.open(containerRef.current);
       fitAddon.fit();
 
-      // Forward user keyboard input to the PTY
       term.onData((data) => {
-        window.electronAPI.cliLoginWrite(data);
+        if (provider === 'antigravity') {
+          void window.electronAPI.antigravityLoginWrite(data);
+        } else {
+          void window.electronAPI.cliLoginWrite(data);
+        }
       });
 
       terminalRef.current = term;
       fitAddonRef.current = fitAddon;
 
-      // Start login after terminal is ready (if autoStart)
       if (autoStart) {
         startLogin();
       }
     }
 
-    init();
-
-    // Resize observer to keep terminal fitted
-    const resizeObserver = new ResizeObserver(() => {
-      fitAddonRef.current?.fit();
-    });
-    if (containerRef.current) {
-      resizeObserver.observe(containerRef.current);
-    }
+    void init();
 
     return () => {
       mounted = false;
       cleanupRef.current.forEach((fn) => fn());
-      window.electronAPI.cliLoginKill();
-      resizeObserver.disconnect();
+      cleanupRef.current = [];
+      if (provider === 'antigravity') {
+        void window.electronAPI.antigravityLoginKill();
+      } else {
+        void window.electronAPI.cliLoginKill();
+      }
       terminalRef.current?.dispose();
       terminalRef.current = null;
       fitAddonRef.current = null;
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoStart, provider, startLogin]);
+
+  useEffect(() => {
+    const fitAddon = fitAddonRef.current;
+    if (!fitAddon) return;
+
+    const observer = new ResizeObserver(() => {
+      try {
+        fitAddon.fit();
+      } catch {
+        /* terminal not ready */
+      }
+    });
+
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <div className="w-full rounded-lg border border-chrome-subtle overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 bg-surface-tertiary border-b border-chrome-subtle">
-        <span className="text-xs font-medium text-content-secondary">{t('loginTerminal.title')}</span>
-        {running && (
-          <span className="flex items-center gap-1.5 text-xs text-content-tertiary">
-            <span className="w-1.5 h-1.5 rounded-full bg-semantic-success animate-pulse" />
-            {t('loginTerminal.running')}
-          </span>
-        )}
-        {exited && !running && (
-          <button
-            type="button"
-            onClick={startLogin}
-            className="text-xs text-content-tertiary hover:text-content-primary transition-colors"
-          >
-            {t('loginTerminal.retry')}
-          </button>
-        )}
-      </div>
-      <div ref={containerRef} className="h-52" />
+    <div className="space-y-2">
+      <div
+        ref={containerRef}
+        className="rounded-md border border-chrome/40 bg-[#1a1a1a] overflow-hidden"
+        style={{ height: 200 }}
+      />
+      {!running && !exited && (
+        <button
+          type="button"
+          onClick={startLogin}
+          className="w-full px-3 py-1.5 rounded-md bg-btn-primary text-content-inverted text-[11px] font-medium hover:bg-btn-primary-hover transition-colors"
+        >
+          {t('settings.providers.logIn')}
+        </button>
+      )}
     </div>
   );
 }

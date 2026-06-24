@@ -247,6 +247,9 @@ export default function App() {
     (s) => s.settings?.providerSettings?.cursorModelsRefreshMinutes,
   );
   useEffect(() => {
+    void refreshCursorModels();
+  }, [refreshCursorModels]);
+  useEffect(() => {
     const minutes = clampCursorModelsInterval(cursorModelsRefreshMinutes);
     const id = window.setInterval(() => {
       void refreshCursorModels({ force: true });

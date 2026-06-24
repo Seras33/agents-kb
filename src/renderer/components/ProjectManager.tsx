@@ -5,10 +5,11 @@ import { useKanbanStore } from '../hooks/useKanbanStore';
 import { useElectronAPI } from '../hooks/useElectronAPI';
 import { ClaudeMdEditor } from './ClaudeMdEditor';
 import { AdvancedPromptEditor } from './AdvancedPromptEditor';
-import { DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS, PERMISSION_MODE_CATALOG } from '../../shared/types';
+import { DEFAULT_COMMIT_PROMPT, DEFAULT_PROMPT_CONFIGS } from '../../shared/types';
 import type { PromptConfig, PermissionMode } from '../../shared/types';
 import { Toggle } from './settings/shared';
-import { SegmentedPicker } from './SegmentedPicker';
+import { CompactSelect } from './CompactSelect';
+import { toPermissionModeOptions, permissionModeLabel, permissionModeDescription } from '../utils/permission-mode-options';
 import { Kbd } from './Kbd';
 import { LightbulbIcon, SettingsIcon, XIcon } from './Icons';
 import type { KanbanColumn, Project, Worktree } from '../types/index';
@@ -90,16 +91,7 @@ function ProjectPermissionMode({ project }: { project: Project }) {
     if (updated) updateProjectInStore(updated);
   };
 
-  const modeLabel = (value: string) => {
-    if (value === 'auto') return t('settings.claude.permissionAuto');
-    if (value === 'bypassPermissions') return t('settings.claude.permissionSkipAll');
-    return t('settings.claude.permissionDefault');
-  };
-  const modeDescription = (value: string) => {
-    if (value === 'auto') return t('settings.claude.permissionAutoDescription');
-    if (value === 'bypassPermissions') return t('settings.claude.permissionSkipAllDescription');
-    return t('settings.claude.permissionDefaultDescription');
-  };
+  const permissionOptions = toPermissionModeOptions(t);
 
   return (
     <div className="px-5 py-4 space-y-4 border-b border-chrome-subtle/40">
@@ -116,23 +108,19 @@ function ProjectPermissionMode({ project }: { project: Project }) {
 
         {hasOverride ? (
           <div className="space-y-2">
-            <SegmentedPicker
-              options={PERMISSION_MODE_CATALOG.map((o) => ({
-                ...o,
-                label: modeLabel(o.value),
-                description: modeDescription(o.value),
-              }))}
+            <CompactSelect
+              options={permissionOptions}
               value={effectiveMode}
               onChange={handleChange}
             />
             <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
-              <span className="text-content-secondary font-medium">{modeLabel(effectiveMode)}</span> — {modeDescription(effectiveMode)}
+              <span className="text-content-secondary font-medium">{permissionModeLabel(t, effectiveMode)}</span> — {permissionModeDescription(t, effectiveMode)}
             </div>
           </div>
         ) : (
           <div className="px-3 py-2 rounded-lg border border-chrome/40 bg-surface-tertiary/20">
             <p className="text-[11px] text-content-tertiary italic">
-              {t('projectManager.usingGlobalPermissionMode', { mode: modeLabel(globalSettings.permissionMode) })}
+              {t('projectManager.usingGlobalPermissionMode', { mode: permissionModeLabel(t, globalSettings.permissionMode) })}
             </p>
           </div>
         )}

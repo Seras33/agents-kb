@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 import { query, withProjectScopedClaudeCodeOptions } from "./sdk";
 import { BaseSession } from "./base-session";
 import type { SessionPhase } from "./base-session";
-import type { PermissionResult, CanUseTool } from "@anthropic-ai/claude-agent-sdk";
+import type { PermissionResult, CanUseTool, PermissionUpdate } from "@anthropic-ai/claude-agent-sdk";
 import type { OutputEntry, PendingQuestion, QuestionOption, SubQuestion, PermissionMode, Skill, JobImage, ThinkingMode } from "../shared/types";
 import type { ProviderId } from "../shared/providers";
 
@@ -45,6 +45,7 @@ interface PendingInputContext {
   type: "question" | "permission";
   toolInput: Record<string, unknown>;
   toolName?: string;
+  permissionSuggestions?: PermissionUpdate[];
 }
 
 /** Options passed to the canUseTool callback by the SDK */
@@ -124,9 +125,15 @@ export class ClaudeSession extends BaseSession {
     const sdkPermissionMode =
       this.options.phase === "plan"
         ? "plan"
-        : permissionMode === "auto"
-          ? "auto"
-          : "default";
+        : permissionMode === "bypassPermissions"
+          ? "bypassPermissions"
+          : permissionMode === "acceptEdits"
+            ? "acceptEdits"
+            : permissionMode === "dontAsk"
+              ? "dontAsk"
+              : permissionMode === "auto"
+                ? "auto"
+                : "default";
 
     // Build allowed tools list for auto-approval (SDK won't call canUseTool for these)
     // Never include AskUserQuestion — we always handle it via canUseTool
@@ -155,10 +162,17 @@ export class ClaudeSession extends BaseSession {
       sdkOptions.allowedTools = allowedTools;
     }
 
+    if (this.options.phase !== "plan" && permissionMode === "bypassPermissions") {
+      sdkOptions.allowDangerouslySkipPermissions = true;
+    }
+
     if (this.options.thinkingMode === "disabled") {
       sdkOptions.thinking = { type: "disabled" };
-    } else if (this.options.effort) {
-      sdkOptions.effort = this.options.effort;
+    } else {
+      sdkOptions.thinking = { type: "adaptive" };
+      if (this.options.effort) {
+        sdkOptions.effort = this.options.effort;
+      }
     }
 
     if (this.options.model) {
@@ -371,10 +385,17 @@ export class ClaudeSession extends BaseSession {
     options: CanUseToolOptions,
   ): Promise<PermissionResult> {
     const reasonText = options.decisionReason ? `\n\nReason: ${options.decisionReason}` : "";
+    const blockedPathText = options.blockedPath ? `\n\nPath: ${options.blockedPath}` : "";
+    const promptText =
+      options.title?.trim() ||
+      (options.displayName
+        ? `${options.displayName}${options.description ? `\n\n${options.description}` : ""}${reasonText}${blockedPathText}`
+        : `Claude needs permission to use: ${toolName}${reasonText}${blockedPathText}`);
+
     const question: PendingQuestion = {
       questionId: `perm-${Date.now()}`,
-      text: `Claude needs permission to use: ${toolName}${reasonText}`,
-      header: "Permission Required",
+      text: promptText,
+      header: options.displayName || "Permission Required",
       options: [
         { label: "Allow", description: `Grant ${toolName} for this session` },
         { label: "Deny", description: "Deny this operation" },
@@ -389,7 +410,12 @@ export class ClaudeSession extends BaseSession {
     // Block until user responds (resolved by sendResponse) or abort signal fires
     return new Promise((resolve) => {
       this.pendingInputResolve = resolve;
-      this.pendingInputContext = { type: "permission", toolInput: input, toolName };
+      this.pendingInputContext = {
+        type: "permission",
+        toolInput: input,
+        toolName,
+        permissionSuggestions: options.suggestions,
+      };
 
       if (options.signal.aborted) {
         this.pendingInputResolve = null;
@@ -441,7 +467,13 @@ export class ClaudeSession extends BaseSession {
       if (isAllowed && context.toolName) {
         // Grant this tool for the rest of the session
         this.grantedTools.add(context.toolName);
-        resolve({ behavior: "allow" as const, updatedInput: context.toolInput });
+        resolve({
+          behavior: "allow" as const,
+          updatedInput: context.toolInput,
+          ...(context.permissionSuggestions?.length
+            ? { updatedPermissions: context.permissionSuggestions }
+            : {}),
+        });
       } else {
         resolve({ behavior: "deny" as const, message: "Permission denied by user" });
       }
@@ -647,6 +679,44 @@ export class ClaudeSession extends BaseSession {
         type: isError ? "error" : "system",
         content: parts.join(" "),
       } satisfies OutputEntry);
+      return;
+    }
+
+    if (msg.subtype === "permission_denied") {
+      const toolName = (msg.tool_name as string) || "tool";
+      const reason = (msg.decision_reason as string) || (msg.message as string) || "Permission denied";
+      this.emit("output", {
+        timestamp: new Date().toISOString(),
+        type: "error",
+        content: `Permission denied for ${toolName}: ${reason}`,
+        toolName,
+      } satisfies OutputEntry);
+      return;
+    }
+
+    if (msg.subtype === "model_refusal_fallback") {
+      const original = (msg.original_model as string) || "primary model";
+      const fallback = (msg.fallback_model as string) || "fallback model";
+      const explanation = (msg.api_refusal_explanation as string) || (msg.content as string) || "";
+      const parts = [`Model refusal on ${original}; retrying with ${fallback}.`];
+      if (explanation) parts.push(explanation);
+      this.emit("output", {
+        timestamp: new Date().toISOString(),
+        type: "system",
+        content: parts.join(" "),
+      } satisfies OutputEntry);
+      return;
+    }
+
+    if (msg.subtype === "notification") {
+      const text = (msg.text as string) || "";
+      if (text) {
+        this.emit("output", {
+          timestamp: new Date().toISOString(),
+          type: "system",
+          content: text,
+        } satisfies OutputEntry);
+      }
       return;
     }
 

@@ -69,7 +69,50 @@ export interface DynamicModelInfo {
   supportsAdaptiveThinking?: boolean;
 }
 
-export const STATIC_DEFAULT_MODEL: ModelChoice = "opus";
+export const STATIC_DEFAULT_MODEL: ModelChoice = "default";
+
+/** Static fallback used until the SDK model catalog is fetched (or if fetch fails). */
+export const CLAUDE_MODELS_FALLBACK: ModelOption[] = [
+  {
+    value: "default",
+    label: "Default (recommended)",
+    badge: "DEFAULT",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+    supportsAdaptiveThinking: true,
+  },
+  {
+    value: "opus[1m]",
+    label: "Opus",
+    badge: "OPUS",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+    supportsAdaptiveThinking: true,
+  },
+  {
+    value: "sonnet",
+    label: "Sonnet",
+    badge: "SONNET",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high", "max"],
+    supportsAdaptiveThinking: true,
+  },
+  {
+    value: "haiku",
+    label: "Haiku",
+    badge: "HAIKU",
+  },
+];
+
+/** Maps legacy persisted model aliases to current CLI slugs. */
+const LEGACY_CLAUDE_MODEL_ALIASES: Record<string, string> = {
+  opus: "default",
+};
+
+function resolveClaudeModelAlias(model: string | undefined): string | undefined {
+  if (!model) return model;
+  return LEGACY_CLAUDE_MODEL_ALIASES[model] ?? model;
+}
 
 export function getPreferredDefaultModel<T extends { value: string }>(
   models: readonly T[] | null | undefined,
@@ -83,11 +126,12 @@ export function normalizeModelChoice<T extends { value: string }>(
   models: readonly T[] | null | undefined,
   fallback: ModelChoice = STATIC_DEFAULT_MODEL,
 ): ModelChoice {
+  const resolved = resolveClaudeModelAlias(model);
   if (!models?.length) {
-    return model ?? fallback;
+    return resolved ?? fallback;
   }
-  if (model && models.some((entry) => entry.value === model)) {
-    return model;
+  if (resolved && models.some((entry) => entry.value === resolved)) {
+    return resolved;
   }
   return getPreferredDefaultModel(models, fallback);
 }
@@ -97,6 +141,7 @@ export const EFFORT_LABELS: Record<string, EffortOption> = {
   low: { value: "low", label: "Low", badge: "LOW" },
   medium: { value: "medium", label: "Medium", badge: "MED" },
   high: { value: "high", label: "High", badge: "HIGH" },
+  xhigh: { value: "xhigh", label: "Extra High", badge: "XHIGH" },
   max: { value: "max", label: "Max", badge: "MAX" },
 };
 
@@ -113,7 +158,7 @@ export function getThinkingModeOptionsForModel(model: ModelOption | undefined): 
       value: "sdkDefault",
       label: adaptive ? "Adaptive" : "Default",
       badge: adaptive ? "ADAPT" : "DEFAULT",
-      description: adaptive ? "Claude decides when and how much to think" : "Use the model's default thinking behavior",
+      description: adaptive ? "Adaptive thinking enabled — Claude decides when and how much to think" : "Adaptive thinking enabled with model defaults",
     },
     {
       value: "disabled",
@@ -201,7 +246,7 @@ export type PreferredEditor = "auto" | "cursor" | "vscode";
 export type UIDensity = "compact" | "normal" | "comfortable";
 export type JobSortField = "completedAt" | "createdAt" | "title";
 export type IssueSortField = "createdAt" | "updatedAt";
-export type PermissionMode = "auto" | "bypassPermissions" | "default";
+export type PermissionMode = "auto" | "bypassPermissions" | "acceptEdits" | "dontAsk" | "default";
 export interface PermissionModeOption {
   value: PermissionMode;
   label: string;
@@ -215,9 +260,19 @@ export const PERMISSION_MODE_CATALOG: PermissionModeOption[] = [
     description: "A model classifier approves safe actions and prompts for risky ones",
   },
   {
+    value: "acceptEdits",
+    label: "Accept Edits",
+    description: "Auto-approve file edit operations; prompt for other tools",
+  },
+  {
     value: "bypassPermissions",
     label: "Skip All",
     description: "All permission checks bypassed (--dangerously-skip-permissions)",
+  },
+  {
+    value: "dontAsk",
+    label: "Don't Ask",
+    description: "Deny tools that are not pre-approved (no interactive prompts)",
   },
   { value: "default", label: "Default", description: "Claude will ask for permission when needed" },
 ];
@@ -648,6 +703,10 @@ export interface Job {
   effort?: EffortLevel;
   /** Cursor model override (only when provider is 'cursor') */
   cursorModel?: string;
+  /** Codex model slug (e.g. gpt-5.4). Omit or 'auto' for CLI default. */
+  codexModel?: string;
+  /** Antigravity model preference. Omit or 'auto' for CLI default. */
+  antigravityModel?: string;
   jobDetailDrafts?: JobDetailDrafts;
   jobDetailDraftVersion?: number;
   archivedAt?: string;

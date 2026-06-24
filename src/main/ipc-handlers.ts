@@ -33,6 +33,8 @@ import { sessionManager } from './session-manager';
 import { createSession } from './session-factory';
 import { notifyInputNeeded, notifyJobComplete, notifyJobError, notifyPlanReady } from './notifications';
 import { checkCliHealth, spawnLogin, fetchAccountInfo } from './cli-health';
+import { spawnAntigravityLogin } from './antigravity-health';
+import { getDiscoveredCliPath, resolveProviderCliPath, invalidateCursorCliDiscovery } from './discover-cli-path';
 import { checkAllProviderHealth } from './provider-health';
 import { listCursorModels, invalidateCursorModelsCache } from './cursor-models';
 import { isDemoMode, getDemoProjects, getDemoJobs, getDemoSettings, getDemoBranchStatuses } from './demo-loader';
@@ -46,7 +48,7 @@ import { registerTerminalIpc, terminalManager as terminalManagerInstance } from 
 import { listProjectFiles } from './file-list';
 import { TitleGenerationQueue } from './title-generation';
 import type { Job, JobImage, JobDetailDrafts, JobComposerDraft, PendingQuestionDraft, OutputEntry, RawMessage, PendingQuestion, AppSettings, ShortcutBinding, Project, Worktree, ModelChoice, EffortLevel, PromptConfig, PermissionMode, DynamicModelInfo, ModelOption, Skill, AccountInfo, ThinkingMode, FollowUp, JobStepSnapshot, CheckpointRestoreResult, JobDependencyGate } from '../shared/types';
-import { DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
+import { CLAUDE_MODELS_FALLBACK, DEFAULT_PROMPT_CONFIGS, normalizeEffortForThinking, normalizeModelChoice, PROJECT_COLORS } from '../shared/types';
 import { CAVEMAN_SKILL_FILE_CONTENT } from '../shared/caveman';
 import { PROVIDER_CATALOG } from '../shared/providers';
 import type { ProviderId } from '../shared/providers';
@@ -123,6 +125,7 @@ const titleGenerationQueue = new TitleGenerationQueue();
 
 // --- Dynamic model catalog from SDK ---
 let cachedDynamicModels: DynamicModelInfo[] | null = null;
+let modelsLoadPromise: Promise<ModelOption[]> | null = null;
 
 // --- Account info from SDK ---
 let cachedAccountInfo: AccountInfo | null = null;
@@ -221,21 +224,73 @@ function getEffectiveSettings(): AppSettings {
     : { ...settings, defaultModel };
 }
 
+function modelOptionToDynamicInfo(model: ModelOption): DynamicModelInfo {
+  return {
+    value: model.value,
+    displayName: model.label,
+    description: model.description ?? '',
+    ...(model.supportsEffort != null ? { supportsEffort: model.supportsEffort } : {}),
+    ...(model.supportedEffortLevels?.length ? { supportedEffortLevels: model.supportedEffortLevels } : {}),
+    ...(model.supportsAdaptiveThinking != null ? { supportsAdaptiveThinking: model.supportsAdaptiveThinking } : {}),
+  };
+}
+
+function applyModelCatalog(models: DynamicModelInfo[], getWindow: WindowGetter): ModelOption[] {
+  cachedDynamicModels = models;
+  const catalog = buildModelCatalog(models);
+  sendToRenderer(getWindow, 'models:updated', catalog);
+  return catalog;
+}
+
+function applyFallbackCatalog(getWindow: WindowGetter): ModelOption[] {
+  return applyModelCatalog(CLAUDE_MODELS_FALLBACK.map(modelOptionToDynamicInfo), getWindow);
+}
+
+function loadModelCatalog(getWindow: WindowGetter): Promise<ModelOption[]> {
+  if (cachedDynamicModels) {
+    return Promise.resolve(buildModelCatalog(cachedDynamicModels));
+  }
+  if (!modelsLoadPromise) {
+    modelsLoadPromise = (async () => {
+      if (isDemoMode()) {
+        return applyFallbackCatalog(getWindow);
+      }
+      try {
+        const models = await fetchSupportedModels();
+        if (models?.length) {
+          return applyModelCatalog(models as DynamicModelInfo[], getWindow);
+        }
+      } catch (err) {
+        console.warn('[init-models] Failed to fetch models from SDK:', err);
+      }
+      console.warn('[init-models] Using static Claude model fallback catalog');
+      return applyFallbackCatalog(getWindow);
+    })().finally(() => {
+      // Allow retry after a failed load without wedging every future models:list call.
+      if (!cachedDynamicModels) {
+        modelsLoadPromise = null;
+      }
+    });
+  }
+  return modelsLoadPromise;
+}
+
+/** Non-blocking catalog for IPC — returns fallback immediately while SDK fetch runs. */
+function getModelCatalogSnapshot(): ModelOption[] {
+  if (cachedDynamicModels) {
+    return buildModelCatalog(cachedDynamicModels);
+  }
+  return CLAUDE_MODELS_FALLBACK;
+}
+
 /**
  * Fetch models from the SDK at app startup and populate the cache.
  * Call this once from main.ts after the window is created.
  */
 export async function initModels(getWindow: WindowGetter): Promise<void> {
-  if (isDemoMode()) return;
-  try {
-    const models = await fetchSupportedModels();
-    if (models?.length) {
-      cachedDynamicModels = models as DynamicModelInfo[];
-      sendToRenderer(getWindow, 'models:updated', buildModelCatalog(cachedDynamicModels));
-    }
-  } catch (err) {
-    console.warn('[init-models] Failed to fetch models from SDK:', err);
-  }
+  // Defer so the BrowserWindow can paint before the SDK spawn.
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  await loadModelCatalog(getWindow);
 }
 
 /** Extract file paths touched by Write/Edit tools from the output log */
@@ -824,7 +879,11 @@ async function startClaudeSession(
     effort: isClaudeProvider ? (overrides?.effort || effectiveThinking.effort) : undefined,
     permissionMode: project.permissionMode ?? settings.permissionMode,
     // Cursor-specific
-    cursorModel: provider === 'cursor' ? job.cursorModel : undefined,
+    cursorModel: provider === 'cursor' ? (job.cursorModel ?? settings.providerSettings?.cursorModel) : undefined,
+    // Codex-specific
+    codexModel: provider === 'codex' ? (job.codexModel ?? settings.providerSettings?.codexModel) : undefined,
+    // Antigravity-specific
+    antigravityModel: provider === 'antigravity' ? (job.antigravityModel ?? settings.providerSettings?.antigravityModel) : undefined,
   });
   sessionManager.register(session);
 
@@ -1230,7 +1289,16 @@ async function runClaudeEditTask(
 
   const mode: PermissionMode = options?.permissionMode ?? 'auto';
   const bypassPermissions = mode === 'bypassPermissions';
-  const sdkMode = bypassPermissions ? 'bypassPermissions' : mode === 'auto' ? 'auto' : 'default';
+  const sdkMode =
+    bypassPermissions
+      ? 'bypassPermissions'
+      : mode === 'acceptEdits'
+        ? 'acceptEdits'
+        : mode === 'dontAsk'
+          ? 'dontAsk'
+          : mode === 'auto'
+            ? 'auto'
+            : 'default';
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sdkOptions: Record<string, any> = withProjectScopedClaudeCodeOptions({
@@ -1385,6 +1453,7 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
     claude: { installed: true, authenticated: true, version: '1.0.0 (demo)' },
     cursor: { installed: true, authenticated: null, version: '0.50.0' },
     codex: { installed: false, authenticated: false },
+    antigravity: { installed: true, authenticated: true, version: '1.0.0 (demo)' },
   }));
   ipcMain.handle('projects:list', () => getDemoProjects());
   ipcMain.handle('jobs:list', () => getDemoJobs());
@@ -1412,6 +1481,8 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
   ipcMain.handle('terminal:kill', () => null);
   ipcMain.handle('terminal:kill-project', () => null);
 
+  ipcMain.handle('models:list', () => CLAUDE_MODELS_FALLBACK);
+
   // Mutation channels — all no-ops
   const noOpChannels = [
     'projects:add', 'projects:rename', 'projects:remove', 'projects:reorder',
@@ -1429,7 +1500,6 @@ function registerDemoHandlers(getWindow: WindowGetter): void {
     'shell:open-external',
     'settings:update',
     'skills:list',
-    'models:list',
     'account:info',
   ];
   for (const channel of noOpChannels) {
@@ -2261,6 +2331,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
       worktreeId?: string,
       provider?: ProviderId,
       cursorModel?: string,
+      codexModel?: string,
+      antigravityModel?: string,
       dependsOnJobId?: string,
       dependencyGate?: JobDependencyGate,
       sourceIssue?: { owner: string; repo: string; number: number },
@@ -2304,6 +2376,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
         ...(thinkingMode ? { thinkingMode } : {}),
         ...(effort ? { effort } : {}),
         ...(cursorModel ? { cursorModel } : {}),
+        ...(codexModel ? { codexModel } : {}),
+        ...(antigravityModel ? { antigravityModel } : {}),
         ...(worktreeId ? { worktreeId } : {}),
         ...(sourceIssue ? { sourceIssue } : {}),
         outputLog: [],
@@ -2614,7 +2688,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     );
   });
 
-  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string; provider?: string; cursorModel?: string }) => {
+  ipcMain.handle('jobs:accept-plan', async (_event, jobId: string, overrides?: { model?: string; thinkingMode?: string; effort?: string; provider?: string; cursorModel?: string; codexModel?: string; antigravityModel?: string }) => {
     const job = getJob(jobId);
     if (!job) throw new Error('Job not found');
     if (job.column !== 'planning' || job.status !== 'plan-ready') {
@@ -2632,6 +2706,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     if (overrides?.effort) modelOverrides.effort = overrides.effort;
     if (overrides?.provider) modelOverrides.provider = overrides.provider as Job['provider'];
     if (overrides?.cursorModel) modelOverrides.cursorModel = overrides.cursorModel;
+    if (overrides?.codexModel) modelOverrides.codexModel = overrides.codexModel;
+    if (overrides?.antigravityModel) modelOverrides.antigravityModel = overrides.antigravityModel;
 
     const updated = await startDevelopmentPhase(jobId, getWindow, batchedSender, job.sessionId, {
       ...modelOverrides,
@@ -2909,10 +2985,61 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     loginCleanup = null;
   });
 
+  let antigravityLoginCleanup: { write: (data: string) => void; kill: () => void } | null = null;
+
+  ipcMain.handle('antigravity:start-login', () => {
+    const win = getWindow();
+    if (!win) return;
+    const settings = getSettings();
+    const cliCmd = settings.providerSettings?.customPaths?.antigravity || 'agy';
+    antigravityLoginCleanup = spawnAntigravityLogin(
+      cliCmd,
+      (data) => {
+        const w = getWindow();
+        if (w && !w.isDestroyed()) w.webContents.send('antigravity:login-data', data);
+      },
+      (exitCode) => {
+        const w = getWindow();
+        if (w && !w.isDestroyed()) w.webContents.send('antigravity:login-exit', exitCode);
+        antigravityLoginCleanup = null;
+      },
+    );
+  });
+
+  ipcMain.handle('antigravity:login-write', (_event, data: string) => {
+    antigravityLoginCleanup?.write(data);
+  });
+
+  ipcMain.handle('antigravity:login-kill', () => {
+    antigravityLoginCleanup?.kill();
+    antigravityLoginCleanup = null;
+  });
+
   // === Provider Health ===
   ipcMain.handle('providers:check-health', async () => {
     const settings = getSettings();
-    return checkAllProviderHealth(settings.providerSettings);
+    const result = await checkAllProviderHealth(settings.providerSettings);
+
+    const customPaths = { ...settings.providerSettings?.customPaths };
+    let pathsChanged = false;
+    for (const def of PROVIDER_CATALOG) {
+      if (def.required || def.comingSoon) continue;
+      const discovered = getDiscoveredCliPath(def.id);
+      if (discovered && !customPaths[def.id]) {
+        customPaths[def.id] = discovered;
+        pathsChanged = true;
+      }
+    }
+    if (pathsChanged) {
+      updateSettings({
+        providerSettings: {
+          ...settings.providerSettings,
+          customPaths,
+        },
+      });
+    }
+
+    return result;
   });
 
   ipcMain.handle('cursor:list-models', async (_event, opts?: { force?: boolean }) => {
@@ -2932,6 +3059,7 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
     if (partial.providerSettings) {
       // Invalidate cursor model cache when cursor CLI path or anything provider-related changes.
       invalidateCursorModelsCache();
+      invalidateCursorCliDiscovery();
     }
     updateSettings(partial);
     if (partial.theme) {
@@ -3037,10 +3165,8 @@ export function registerIpcHandlers(getWindow: WindowGetter): void {
 
   // === Models ===
   ipcMain.handle('models:list', () => {
-    if (cachedDynamicModels) {
-      return buildModelCatalog(cachedDynamicModels);
-    }
-    return [];
+    void loadModelCatalog(getWindow);
+    return getModelCatalogSnapshot();
   });
 
   // === Skills ===

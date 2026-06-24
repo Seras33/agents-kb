@@ -1,6 +1,6 @@
 /* ─── Provider Definitions ─── */
 
-export type ProviderId = 'claude' | 'cursor' | 'codex';
+export type ProviderId = 'claude' | 'cursor' | 'codex' | 'antigravity';
 
 export interface ProviderHealthStatus {
   installed: boolean;
@@ -38,7 +38,7 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
     id: 'cursor',
     name: 'Cursor AI',
     description: 'AI-first code editor with background agents',
-    cliCommand: 'agent',
+    cliCommand: 'cursor-agent',
     docsUrl: 'https://cursor.com/docs/cli/installation',
     required: false,
     authType: 'api-key',
@@ -46,12 +46,20 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
   {
     id: 'codex',
     name: 'OpenAI Codex',
-    description: "OpenAI's CLI coding agent",
+    description: "OpenAI's CLI coding agent (ChatGPT Codex)",
     cliCommand: 'codex',
-    docsUrl: 'https://github.com/openai/codex',
+    docsUrl: 'https://developers.openai.com/codex/cli/reference',
     required: false,
     authType: 'api-key',
-    comingSoon: true,
+  },
+  {
+    id: 'antigravity',
+    name: 'Antigravity',
+    description: "Google's CLI coding agent (Gemini / Antigravity harness)",
+    cliCommand: 'agy',
+    docsUrl: 'https://antigravity.google/docs/cli-overview',
+    required: false,
+    authType: 'interactive',
   },
 ];
 
@@ -59,19 +67,22 @@ export const PROVIDER_CATALOG: ProviderDefinition[] = [
 
 /**
  * Maps legacy UI model values (persisted in older installs) to current CLI slugs.
- * The authoritative model list is discovered dynamically via `agent --list-models`
- * (see `src/main/cursor-models.ts`); this map only exists to migrate stale settings.
+ * The authoritative model list is discovered dynamically via `cursor-agent models`
+ * or `cursor-agent --list-models` (see `src/main/cursor-models.ts`); this map only exists to migrate stale settings.
  */
 const LEGACY_CURSOR_MODEL_SLUGS: Record<string, string> = {
   'composer-2-fast': 'composer-2-fast',
   'codex-5.3': 'gpt-5.3-codex',
   'gpt-5.4': 'gpt-5.4-medium',
+  'gpt-5.5': 'gpt-5.5-medium',
   'sonnet-4.6': 'claude-4.6-sonnet-medium',
+  'sonnet-4.7': 'claude-4.7-sonnet-medium',
+  'opus-4.6': 'claude-opus-4-6-high',
   'opus-4.7': 'claude-opus-4-7-high',
 };
 
 /**
- * Resolve a stored `cursorModel` value to the slug passed to `agent --model`.
+ * Resolve a stored `cursorModel` value to the slug passed to `cursor-agent --model`.
  * Returns `undefined` to mean "omit the flag" (lets the CLI pick its default).
  */
 export function resolveCursorCliModel(value: string | undefined): string | undefined {
@@ -90,6 +101,10 @@ export interface ProviderSettings {
   defaultProvider?: ProviderId;
   /** Model to use for Cursor background agents */
   cursorModel?: string;
+  /** Model to use for OpenAI Codex agents */
+  codexModel?: string;
+  /** Model preference for Antigravity agents (display / future CLI flag) */
+  antigravityModel?: string;
   /** API key for Cursor CLI (CURSOR_API_KEY) */
   cursorApiKey?: string;
   /** How often to re-fetch the Cursor model list (minutes). Default: 20. */

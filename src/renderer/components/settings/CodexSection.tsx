@@ -1,5 +1,8 @@
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSettings } from '../../types/index';
+import { toCodexModelOptions } from '../../types/index';
+import { CompactSelect } from '../CompactSelect';
 import { Toggle, matchesFilter } from './shared';
 
 interface Props {
@@ -11,8 +14,11 @@ interface Props {
 export function CodexSection({ local, patchSettings, filter }: Props) {
   const { t } = useTranslation();
   const m = (...texts: string[]) => matchesFilter(filter, ...texts);
+  const codexModel = local.providerSettings?.codexModel || 'auto';
+  const modelOptions = useMemo(() => toCodexModelOptions(codexModel), [codexModel]);
 
   const show = {
+    model: m('Model', t('settings.codex.model'), 'codex model gpt'),
     tokenUsage: m('Show token usage', t('settings.claude.showTokenUsage'), 'codex token counts'),
     contextUsage: m('Show context usage', t('settings.claude.showContextUsage'), 'codex context window'),
   };
@@ -24,9 +30,35 @@ export function CodexSection({ local, patchSettings, filter }: Props) {
       <h3 className="text-sm font-semibold text-content-primary">{t('settings.codex.heading')}</h3>
 
       <div className="space-y-5">
-        <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
-          {t('settings.codex.placeholder')}
-        </div>
+        {show.model && (
+          <div className="space-y-1">
+            <div className="text-[13px] text-content-primary">{t('settings.codex.model')}</div>
+            <div className="text-[11px] text-content-tertiary mt-0.5 mb-2">
+              {t('settings.codex.modelDescription')}{' '}
+              <a
+                href="https://developers.openai.com/codex/cli/reference"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent-primary hover:underline"
+              >
+                {t('settings.cursor.documentation')}
+              </a>
+            </div>
+            <CompactSelect
+              options={modelOptions}
+              value={codexModel}
+              onChange={(value) => {
+                patchSettings((current) => ({
+                  ...current,
+                  providerSettings: {
+                    ...current.providerSettings,
+                    codexModel: value === 'auto' ? undefined : value,
+                  },
+                }));
+              }}
+            />
+          </div>
+        )}
 
         {show.tokenUsage && (
           <div className="flex items-center justify-between">

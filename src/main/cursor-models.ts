@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { PROVIDER_CATALOG, type ProviderSettings } from '../shared/providers';
+import { type ProviderSettings } from '../shared/providers';
+import { resolveProviderCliPath } from './discover-cli-path';
 import type { CursorModelInfo, CursorModelListResult } from '../shared/cursor-models';
 
 const execFileAsync = promisify(execFile);
@@ -11,6 +12,7 @@ const CACHE_TTL_MS = 60_000;
 
 let cache: { result: CursorModelListResult; expiresAt: number } | null = null;
 let inFlight: Promise<CursorModelListResult> | null = null;
+let cachedCursorCliPath: string | undefined;
 
 function stripAnsi(s: string): string {
   return s
@@ -47,38 +49,55 @@ function parseModelsOutput(raw: string): CursorModelInfo[] {
 }
 
 function resolveCursorCli(providerSettings?: ProviderSettings): string {
-  const custom = providerSettings?.customPaths?.cursor;
-  if (custom) return custom;
-  const def = PROVIDER_CATALOG.find((p) => p.id === 'cursor');
-  return def?.cliCommand ?? 'agent';
+  const customPath = providerSettings?.customPaths?.cursor;
+  if (customPath?.trim() && customPath !== cachedCursorCliPath) {
+    cachedCursorCliPath = undefined;
+  }
+  if (!cachedCursorCliPath) {
+    cachedCursorCliPath = resolveProviderCliPath('cursor', customPath);
+  }
+  return cachedCursorCliPath;
+}
+
+function buildCursorSpawnEnv(providerSettings?: ProviderSettings): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: process.env.PATH };
+  const apiKey = providerSettings?.cursorApiKey?.trim() || process.env.CURSOR_API_KEY;
+  if (apiKey) {
+    env.CURSOR_API_KEY = apiKey;
+  }
+  return env;
 }
 
 async function spawnAndParse(providerSettings?: ProviderSettings): Promise<CursorModelListResult> {
   const cli = resolveCursorCli(providerSettings);
-  try {
-    const { stdout } = await execFileAsync(cli, ['--list-models'], {
-      timeout: 15_000,
-      env: { ...process.env, PATH: process.env.PATH },
-      shell: isWindows,
-    });
-    const models = parseModelsOutput(stdout);
-    if (models.length === 0) {
-      return {
-        ok: false,
-        models: [],
-        fetchedAt: new Date().toISOString(),
-        error: 'No models parsed from CLI output',
-      };
+  const env = buildCursorSpawnEnv(providerSettings);
+  // Prefer `models` subcommand — more reliable than `--list-models` on some CLI builds.
+  const attempts: string[][] = [['models'], ['--list-models']];
+  let lastError: string | undefined;
+
+  for (const args of attempts) {
+    try {
+      const { stdout } = await execFileAsync(cli, args, {
+        timeout: 15_000,
+        env,
+        shell: isWindows,
+      });
+      const models = parseModelsOutput(stdout);
+      if (models.length > 0) {
+        return { ok: true, models, fetchedAt: new Date().toISOString() };
+      }
+      lastError = 'No models parsed from CLI output';
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
     }
-    return { ok: true, models, fetchedAt: new Date().toISOString() };
-  } catch (err) {
-    return {
-      ok: false,
-      models: [],
-      fetchedAt: new Date().toISOString(),
-      error: err instanceof Error ? err.message : String(err),
-    };
   }
+
+  return {
+    ok: false,
+    models: [],
+    fetchedAt: new Date().toISOString(),
+    error: lastError || 'Failed to list Cursor models',
+  };
 }
 
 /**
@@ -110,4 +129,5 @@ export async function listCursorModels(
 
 export function invalidateCursorModelsCache(): void {
   cache = null;
+  cachedCursorCliPath = undefined;
 }

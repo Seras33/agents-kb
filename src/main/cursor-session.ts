@@ -2,8 +2,31 @@ import { CliSession } from './cli-session';
 import { resolveCursorCliModel, type ProviderId } from '../shared/providers';
 import type { SessionPhase } from './base-session';
 
-/** Maps canonical display tool names to names used by JobStepHistoryTracker's FILE_TOOLS set. */
+  /** Maps canonical display tool names to names used by JobStepHistoryTracker's FILE_TOOLS set. */
 const CURSOR_FILE_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+
+/** Maps Cursor CLI tool keys to canonical display names. */
+const CURSOR_TOOL_DISPLAY_NAMES: Record<string, string> = {
+  glob: 'Glob',
+  grep: 'Grep',
+  read: 'Read',
+  write: 'Write',
+  edit: 'Edit',
+  shell: 'Bash',
+  create: 'Write',
+  createPlan: 'Plan',
+  notebookEdit: 'NotebookEdit',
+  codebaseSearch: 'Search',
+  listDir: 'ListDir',
+  parallel: 'Parallel',
+  webFetch: 'WebFetch',
+  webSearch: 'WebSearch',
+  search: 'Search',
+  mcp: 'MCP',
+  task: 'Task',
+  delete: 'Delete',
+  rename: 'Rename',
+};
 
 export interface CursorSessionOptions {
   jobId: string;
@@ -73,7 +96,7 @@ export class CursorSession extends CliSession {
       projectPath: opts.projectPath,
       prompt: opts.prompt,
       phase: opts.phase,
-      cliCommand: opts.cliCommand || 'agent',
+      cliCommand: opts.cliCommand || 'cursor-agent',
       cliArgs: buildCursorArgs(opts),
       env,
     });
@@ -270,29 +293,13 @@ export class CursorSession extends CliSession {
     return undefined;
   }
 
-  /** Map from cursor CLI tool names to canonical display names. */
-  private static readonly TOOL_DISPLAY_NAMES: Record<string, string> = {
-    glob: 'Glob',
-    grep: 'Grep',
-    read: 'Read',
-    write: 'Write',
-    edit: 'Edit',
-    shell: 'Bash',
-    create: 'Write',
-    createPlan: 'Plan',
-    notebookEdit: 'NotebookEdit',
-    codebaseSearch: 'Search',
-    listDir: 'ListDir',
-    parallel: 'Parallel',
-  };
-
   /** Extract the tool name from a stream-json tool_call object. */
   private extractToolName(toolCall: Record<string, unknown>): string {
     // Tool calls are keyed like: { writeToolCall: {...}, readToolCall: {...} }
     for (const key of Object.keys(toolCall)) {
       if (key.endsWith('ToolCall')) {
         const raw = key.replace('ToolCall', '');
-        return CursorSession.TOOL_DISPLAY_NAMES[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
+        return CURSOR_TOOL_DISPLAY_NAMES[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
       }
     }
     return 'Tool';

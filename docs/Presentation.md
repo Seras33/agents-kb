@@ -45,3 +45,52 @@ Agents-KB è un'app desktop pensata per chi usa già agenti come Cursor o Claude
 
 **P2**  
 In parole semplici: è una cabina di regia per il lavoro degli agenti. Più progetti, più job contemporanei, un terminale dentro l'app per seguire cosa succede. Sullo stesso progetto puoi aprire **tutti i worktree** che ti servono: ogni filone di lavoro ha la sua cartella Git e sulla board capisci subito quale card sta usando quale worktree. Se un task dipende da un altro, glielo dici e si mette in coda da solo. Se hai un backlog su GitHub, lo vedi nell'app e ci crei un job sopra senza cambiare finestra. Cursor resta il motore che fa il lavoro; Agents-KB è dove tieni d'occhio tutto il lavoro quando diventa tanto.
+
+---
+
+## Cosa trovi dentro l'app (panoramica completa)
+
+### Progetti e workspace
+Aggiungi quanti progetti vuoi e passi dall'uno all'altro dal selettore in alto. Ogni progetto ha un colore, un branch di default e impostazioni proprie che possono sovrascrivere quelle globali: provider AI, modello, livello di thinking, effort e permission mode. Puoi anche salvare prompt personalizzati a livello di progetto (ad esempio per la generazione dei commit o dei titoli dei job).
+
+### Kanban e gestione dei job
+La board è organizzata in tre colonne — **Planning, Development, Done** — con drag-and-drop tra le fasi. Ogni card mostra lo stato in tempo reale: in esecuzione, in attesa di input, plan pronto, completato, in errore, bloccato o in pausa. Puoi ordinare per data di creazione, completamento o titolo, cercare a testo pieno, filtrare per worktree, mostrare o nascondere gli archiviati. Ogni job si crea con un prompt (e anche immagini allegate), può saltare la fase di planning se preferisci, oppure mostrarti il piano prima di partire: lo accetti, lo rifiuti, lo modifichi con feedback, o cambi al volo modello ed effort.
+
+### Ciclo di vita dei job
+Una volta avviato, un job si può **mettere in pausa e riprendere**, si può **cancellare** prima della fine, si può **archiviare** a lavoro concluso o **eliminare** con rollback opzionale delle modifiche ai file. Ci sono regole automatiche per archiviazione e cancellazione dopo N giorni, così la board non si intasa. Dopo la conclusione puoi lanciare follow-up, rilanciare il job con nuove istruzioni, o fare **checkpoint restore** per riavvolgere le modifiche a uno step precedente (con redo se cambi idea) e vedere il diff prima di confermare.
+
+### Parallelismo e dipendenze
+Puoi far girare **tutti i job in parallelo che vuoi**, ognuno nel suo worktree. Quando un job deve partire solo dopo un altro, basta impostare la dipendenza scegliendo il gate: *plan-ready* (parte appena il piano del predecessore è pronto) oppure *completed* (parte solo a lavoro finito). Più job possono dipendere dallo stesso predecessore e partire insieme. Se un predecessore fallisce, puoi sbloccare manualmente la coda.
+
+### Interazione con l'agente
+Mentre un job gira puoi **guidarlo** con messaggi e immagini aggiuntivi (steering), rispondere a domande o richieste di permessi con testo o selezioni multiple, e vedere tutto lo stream — thinking, tool-use, tool-result, piani, errori — nel pannello di dettaglio del job, con markdown e syntax highlighting. Sono visibili il consumo di token per fase, l'uso della context window, la lista dei file modificati in tempo reale e i tempi di planning, development e pausa.
+
+### Git: branch, commit, worktree
+L'app riconosce i repo Git e mostra sempre branch corrente, file modificati e commit davanti all'upstream. Da UI puoi fare **commit** (con messaggi generati dall'AI in base a un prompt configurabile), **push**, creare ed eliminare branch, scartare modifiche su singoli file o su tutto, vedere il diff di staged e unstaged, sfogliare la cronologia con grafo. I **worktree** sono cittadini di prima classe: li crei, li riutilizzi, li colori, li sincronizzi con il branch del progetto, li potatura quando orfani, o li unisci al branch di destinazione (con auto-delete opzionale del worktree una volta mergiato). Ogni job, terminale e sessione agente è sempre legato a un worktree specifico, così due filoni di lavoro non si toccano mai.
+
+### Issue GitHub
+Dal pannello dedicato vedi le issue del repo collegato, le filtri per stato, le ordini per data, leggi titolo, body e commenti. Con un click crei un job che già include il contesto della issue nel prompt, con link diretto a GitHub per tracciabilità.
+
+### Terminale integrato
+Dentro l'app c'è un terminale xterm.js completo, con **più tab e split orizzontale** (divisore trascinabile). Ogni terminale è legato al progetto e al worktree corretto, persiste tra le sessioni, si apre e si chiude da menu contestuale, segue il tema chiaro/scuro e mostra l'output live — lo stesso che vedresti in un terminale esterno, ma senza uscire dall'app.
+
+### Provider e modelli AI
+Agents-KB parla con diversi provider (Claude Code, Cursor, Codex e altri): il catalogo modelli si aggiorna dinamicamente, la lista modelli di Cursor si rinfresca a intervalli configurabili, e puoi scegliere modello, thinking mode (adaptive/disabled) ed effort (low, medium, high, max) sia come default globale sia come override per progetto o per singolo job. Per ciascun provider configuri path personalizzati e vedi lo stato di autenticazione. Le **permission mode** (auto / skip-all / default) e i tool Claude consentiti sono impostabili per job e per progetto.
+
+### Prompt e personalizzazioni
+I prompt usati dall'app (generazione commit message, generazione titolo, rollback) sono tutti modificabili da UI, con override per progetto e import/export della configurazione. Anche le impostazioni complete dell'app si esportano e si importano su file.
+
+### Preferenze, UI e accessibilità
+Tema chiaro/scuro/sistema, densità UI (compact/normal/comfortable), lingua (italiano, inglese, spagnolo), toggle per notifiche desktop, visualizzazione token e context usage, scelta dell'editor preferito (Cursor o VS Code con path custom). Sidebar e pannelli sono ridimensionabili con larghezza che viene ricordata, i componenti hanno bottoni copia, rendering markdown, viewer immagini per gli allegati, diff viewer prima/dopo per le modifiche, dropdown di menzione per collegare job nei prompt.
+
+### Menu nativo e scorciatoie
+L'app ha un menu applicativo nativo (File, Edit, View, Help) e un set completo di **scorciatoie da tastiera**: nuovo job, impostazioni, toggle terminale e sidebar, switch rapido di terminali e tab (modifier + cifra). Le scorciatoie sono personalizzabili, esportabili e importabili, e i suggerimenti visibili in UI si possono nascondere.
+
+### Persistenza e affidabilità
+Progetti, job, log di streaming, terminali aperti, bozze di steer/follow-up/retry, configurazioni dei worktree: tutto viene salvato su disco (i log più grossi in uno store dedicato) e ritrovato com'era alla riapertura dell'app. Le impostazioni si scrivono in modo debounced per non appesantire il disco.
+
+### Notifiche e aggiornamenti
+Notifiche desktop per job completati, in errore o in attesa di input (disattivabili). L'app controlla gli aggiornamenti in automatico tramite Electron updater e mostra un dialog *What's New* con le note di rilascio, ricordandosi l'ultima versione vista.
+
+### Account e supporto
+In un pannello a parte trovi email dell'account, organizzazione, piano, numero di progetti e statistiche dei job, versione dell'app e link alla documentazione, al repository GitHub e alle linee guida di contribuzione.

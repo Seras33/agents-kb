@@ -12,7 +12,7 @@ export function SearchInput() {
 
   // Local state for instant input feedback; debounce store updates
   const [localQuery, setLocalQuery] = useState('');
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     timerRef.current = setTimeout(() => setSearchQuery(localQuery), 150);

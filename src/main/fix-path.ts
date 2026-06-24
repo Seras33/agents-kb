@@ -11,19 +11,22 @@ import os from 'os';
  * Must be called early in the main process before any CLI invocations.
  */
 export function fixPath(): void {
-  if (!app.isPackaged) return;
-
   if (process.platform === 'darwin') {
-    fixPathDarwin();
+    if (app.isPackaged) {
+      fixPathDarwinFromShell();
+    }
+    augmentPathDarwin();
   } else if (process.platform === 'win32') {
-    fixPathWin32();
+    augmentPathWin32();
   } else if (process.platform === 'linux') {
-    fixPathLinux();
+    if (app.isPackaged) {
+      fixPathLinuxFromShell();
+    }
+    augmentPathLinux();
   }
 }
 
-function fixPathDarwin(): void {
-  // Try to get the full PATH from the user's login shell
+function fixPathDarwinFromShell(): void {
   try {
     const shell = process.env.SHELL || '/bin/zsh';
     const result = execSync(`${shell} -ilc 'echo -n "$PATH"'`, {
@@ -34,33 +37,26 @@ function fixPathDarwin(): void {
     if (result.trim()) {
       process.env.PATH = result.trim();
       console.log('[fix-path] PATH set from shell:', process.env.PATH);
-      return;
     }
   } catch (err) {
     console.warn('[fix-path] Could not get PATH from shell:', err);
   }
+}
 
-  // Fallback: manually add common CLI directories
+function augmentPathDarwin(): void {
   const home = os.homedir();
   const extraPaths = [
     `${home}/.local/bin`,
     `${home}/.bun/bin`,
     `${home}/.cargo/bin`,
-    `${home}/.nvm/versions/node`,  // won't match exactly but covers some cases
     '/usr/local/bin',
     '/opt/homebrew/bin',
     '/opt/homebrew/sbin',
   ];
-  const currentPath = process.env.PATH || '';
-  const missing = extraPaths.filter((p) => !currentPath.includes(p));
-  if (missing.length > 0) {
-    process.env.PATH = [...missing, currentPath].join(':');
-    console.log('[fix-path] PATH augmented with fallback dirs:', process.env.PATH);
-  }
+  appendToPath(extraPaths, ':');
 }
 
-function fixPathLinux(): void {
-  // Try to get the full PATH from the user's login shell
+function fixPathLinuxFromShell(): void {
   try {
     const shell = process.env.SHELL || '/bin/bash';
     const result = execSync(`${shell} -ilc 'echo -n "$PATH"'`, {
@@ -71,45 +67,42 @@ function fixPathLinux(): void {
     if (result.trim()) {
       process.env.PATH = result.trim();
       console.log('[fix-path] PATH set from shell:', process.env.PATH);
-      return;
     }
   } catch (err) {
     console.warn('[fix-path] Could not get PATH from shell:', err);
   }
+}
 
-  // Fallback: manually add common CLI directories
+function augmentPathLinux(): void {
   const home = os.homedir();
   const extraPaths = [
     `${home}/.local/bin`,
     `${home}/.bun/bin`,
     `${home}/.cargo/bin`,
-    `${home}/.nvm/versions/node`,
     '/usr/local/bin',
     '/snap/bin',
   ];
-  const currentPath = process.env.PATH || '';
-  const missing = extraPaths.filter((p) => !currentPath.includes(p));
-  if (missing.length > 0) {
-    process.env.PATH = [...missing, currentPath].join(':');
-    console.log('[fix-path] PATH augmented with fallback dirs:', process.env.PATH);
-  }
+  appendToPath(extraPaths, ':');
 }
 
-function fixPathWin32(): void {
+function augmentPathWin32(): void {
   const home = os.homedir();
   const appData = process.env.APPDATA || `${home}\\AppData\\Roaming`;
   const localAppData = process.env.LOCALAPPDATA || `${home}\\AppData\\Local`;
-
-  // Common CLI install locations on Windows
   const extraPaths = [
     `${appData}\\npm`,
     `${localAppData}\\pnpm`,
+    `${localAppData}\\agy\\bin`,
     `${home}\\.cargo\\bin`,
   ];
+  appendToPath(extraPaths, ';');
+}
+
+function appendToPath(extraPaths: string[], separator: string): void {
   const currentPath = process.env.PATH || '';
-  const missing = extraPaths.filter((p) => !currentPath.includes(p));
+  const missing = extraPaths.filter((p) => p && !currentPath.split(separator).includes(p));
   if (missing.length > 0) {
-    process.env.PATH = [...missing, currentPath].join(';');
-    console.log('[fix-path] PATH augmented with Windows fallback dirs:', process.env.PATH);
+    process.env.PATH = [...missing, currentPath].filter(Boolean).join(separator);
+    console.log('[fix-path] PATH augmented:', missing.join(', '));
   }
 }

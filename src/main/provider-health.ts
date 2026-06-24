@@ -1,6 +1,8 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { checkCliHealth } from './cli-health';
+import { checkAntigravityHealth } from './antigravity-health';
+import { discoverCliPath } from './discover-cli-path';
 import type { ProviderHealthStatus, ProviderId, ProviderSettings } from '../shared/providers';
 import { PROVIDER_CATALOG } from '../shared/providers';
 
@@ -18,7 +20,8 @@ async function checkSingleProvider(
   if (!def) return { installed: false, authenticated: null, error: 'Unknown provider' };
   if (def.comingSoon) return { installed: false, authenticated: null };
 
-  const cliCmd = providerSettings?.customPaths?.[id] || def.cliCommand;
+  const customPath = providerSettings?.customPaths?.[id];
+  const cliCmd = await discoverCliPath(def.cliCommand, customPath, id) ?? def.cliCommand;
 
   switch (id) {
     case 'claude': {
@@ -77,6 +80,9 @@ async function checkSingleProvider(
         error: hasApiKey ? undefined : 'OPENAI_API_KEY not set',
       };
     }
+
+    case 'antigravity':
+      return checkAntigravityHealth(providerSettings?.customPaths?.antigravity);
 
     default:
       return { installed: false, authenticated: null, error: 'Unknown provider' };

@@ -2,8 +2,9 @@ import type { BaseSession, SessionPhase } from './base-session';
 import { ClaudeSession, ClaudeSessionOptions } from './claude-session';
 import { CursorSession, CursorSessionOptions } from './cursor-session';
 import { CodexSession, CodexSessionOptions } from './codex-session';
+import { AntigravitySession, AntigravitySessionOptions } from './antigravity-session';
 import type { ProviderId, ProviderSettings } from '../shared/providers';
-import { PROVIDER_CATALOG } from '../shared/providers';
+import { resolveProviderCliPath } from './discover-cli-path';
 import type { JobImage, ThinkingMode, PermissionMode } from '../shared/types';
 import { CAVEMAN_PROMPT_PREFIX } from '../shared/caveman';
 
@@ -28,6 +29,10 @@ export interface CreateSessionParams {
   allowedTools?: string[];
   // Cursor-specific
   cursorModel?: string;
+  /** Codex-specific */
+  codexModel?: string;
+  /** Antigravity-specific */
+  antigravityModel?: string;
   /** When true, non-Claude providers get caveman instructions prepended to the prompt (Claude uses ~/.claude/skills/caveman). */
   cavemanMode?: boolean;
 }
@@ -37,12 +42,10 @@ function applyCavemanToPrompt(prompt: string, _provider: ProviderId, _cavemanMod
   return prompt;
 }
 
-/** Resolve the CLI command for a provider, respecting custom path overrides. */
+/** Resolve the CLI command for a provider, respecting custom path overrides and auto-discovery. */
 function resolveCliCommand(provider: ProviderId, providerSettings?: ProviderSettings): string {
   const custom = providerSettings?.customPaths?.[provider];
-  if (custom) return custom;
-  const def = PROVIDER_CATALOG.find((p) => p.id === provider);
-  return def?.cliCommand ?? provider;
+  return resolveProviderCliPath(provider, custom);
 }
 
 /**
@@ -85,8 +88,20 @@ export function createSession(params: CreateSessionParams): BaseSession {
         prompt,
         phase: params.phase,
         cliCommand: resolveCliCommand('codex', params.providerSettings),
-        fullAuto: params.permissionMode === 'bypassPermissions' || params.permissionMode === 'auto',
+        codexModel: params.codexModel ?? params.providerSettings?.codexModel,
+        permissionMode: params.permissionMode,
       } satisfies CodexSessionOptions);
+
+    case 'antigravity':
+      return new AntigravitySession({
+        jobId: params.jobId,
+        projectPath: params.projectPath,
+        prompt,
+        phase: params.phase,
+        cliCommand: resolveCliCommand('antigravity', params.providerSettings),
+        antigravityModel: params.antigravityModel ?? params.providerSettings?.antigravityModel,
+        permissionMode: params.permissionMode,
+      } satisfies AntigravitySessionOptions);
 
     default:
       throw new Error(`Unknown provider: ${params.provider}`);

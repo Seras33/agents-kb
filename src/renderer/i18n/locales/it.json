@@ -55,6 +55,7 @@
       "claude": "Claude",
       "cursor": "Cursor",
       "codex": "Codex",
+      "antigravity": "Antigravity",
       "shortcuts": "Scorciatoie",
       "about": "Info"
     },
@@ -119,8 +120,12 @@
       "permissionModeDescription": "Come Claude gestisce i permessi durante le sessioni",
       "permissionAuto": "Auto",
       "permissionAutoDescription": "Un classificatore approva le azioni sicure e chiede conferma per quelle rischiose",
+      "permissionAcceptEdits": "Accetta modifiche",
+      "permissionAcceptEditsDescription": "Approva automaticamente le modifiche ai file; chiede per gli altri tool",
       "permissionSkipAll": "Ignora tutti",
       "permissionSkipAllDescription": "Tutti i controlli permessi ignorati (--dangerously-skip-permissions)",
+      "permissionDontAsk": "Non chiedere",
+      "permissionDontAskDescription": "Nega i tool non pre-approvati (nessun prompt interattivo)",
       "permissionDefault": "Predefinito",
       "permissionDefaultDescription": "Claude chiederà il permesso quando necessario",
       "cavemanMode": "Modalità Caveman",
@@ -203,7 +208,14 @@
     "codex": {
       "title": "Codex",
       "heading": "OpenAI Codex",
-      "placeholder": "Le impostazioni OpenAI Codex saranno disponibili man mano che l'integrazione procede. Selezione modello e configurazione API appariranno qui."
+      "model": "Modello",
+      "modelDescription": "Modello usato per gli agent Codex in background. Richiede OPENAI_API_KEY nell'ambiente."
+    },
+    "antigravity": {
+      "title": "Antigravity",
+      "heading": "Google Antigravity",
+      "model": "Modello",
+      "modelDescription": "Modello Gemini preferito (sincronizzato dalle impostazioni Antigravity CLI). Installa con: curl -fsSL https://antigravity.google/cli/install.sh | bash"
     }
   },
   "kanban": {

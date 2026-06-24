@@ -1,30 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { useKanbanStore } from '../hooks/useKanbanStore';
-import { useSettingsEditor, EDITOR_OPTIONS } from '../hooks/useSettingsEditor';
+import { useSettingsEditor } from '../hooks/useSettingsEditor';
 import { Kbd } from './Kbd';
 import { SegmentedPicker } from './SegmentedPicker';
 import { CompactSelect } from './CompactSelect';
-import type { AccountInfo } from '../types/index';
-import { PERMISSION_MODE_CATALOG } from '../types/index';
+import { toPermissionModeOptions, permissionModeLabel, permissionModeDescription } from '../utils/permission-mode-options';
 import { XIcon } from './Icons';
-import { Toggle, THEME_OPTIONS } from './settings/shared';
-
-function permissionLabelKeyFor(value: string): string {
-  switch (value) {
-    case 'auto': return 'settings.claude.permissionAuto';
-    case 'bypassPermissions': return 'settings.claude.permissionSkipAll';
-    default: return 'settings.claude.permissionDefault';
-  }
-}
-function permissionDescriptionKeyFor(value: string): string {
-  switch (value) {
-    case 'auto': return 'settings.claude.permissionAutoDescription';
-    case 'bypassPermissions': return 'settings.claude.permissionSkipAllDescription';
-    default: return 'settings.claude.permissionDefaultDescription';
-  }
-}
+import { THEME_OPTIONS } from './settings/shared';
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -38,6 +22,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     effortOptions,
     normalizedDefaultEffort,
   } = useSettingsEditor();
+
+  const permissionOptions = toPermissionModeOptions(t);
 
   // Escape to close
   useEffect(() => {
@@ -155,34 +141,25 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
           {/* Permission Mode */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-[13px] text-content-primary">{t('settings.claude.permissionMode')}</div>
                 <div className="text-[11px] text-content-tertiary mt-0.5">
                   {t('settings.claude.permissionModeDescription')}
                 </div>
               </div>
-              <SegmentedPicker
-                options={PERMISSION_MODE_CATALOG.map((o) => ({
-                  ...o,
-                  label: t(permissionLabelKeyFor(o.value)),
-                  description: t(permissionDescriptionKeyFor(o.value)),
-                }))}
+              <CompactSelect
+                options={permissionOptions}
                 value={local.permissionMode}
                 onChange={(permissionMode) => patchSettings({ permissionMode })}
               />
             </div>
-            {(() => {
-              const selected = PERMISSION_MODE_CATALOG.find((m) => m.value === local.permissionMode);
-              if (!selected) return null;
-              const label = t(permissionLabelKeyFor(selected.value));
-              const description = t(permissionDescriptionKeyFor(selected.value));
-              return (
-                <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
-                  <span className="text-content-secondary font-medium">{label}</span> — {description}
-                </div>
-              );
-            })()}
+            <div className="rounded-md bg-chrome-subtle/30 px-3 py-2 text-[11px] text-content-tertiary leading-relaxed">
+              <span className="text-content-secondary font-medium">
+                {permissionModeLabel(t, local.permissionMode)}
+              </span>{' '}
+              — {permissionModeDescription(t, local.permissionMode)}
+            </div>
           </div>
 
           <div className="border-t border-chrome-subtle/40" />

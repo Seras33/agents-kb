@@ -15,6 +15,8 @@ import type { Job, JobImage, JobComposerDraft, PendingQuestionDraft, JobDetailDr
 import { getProjectColor, getWorktreeColor, getInitials, getThinkingDisplay, normalizeEffortForThinking, getEffortOptionsForThinking, getThinkingModeOptionsForModel } from '../types/index';
 import { PROVIDER_CATALOG } from '../../shared/providers';
 import { toCursorModelOptions } from '../../shared/cursor-models';
+import { toCodexModelOptions } from '../../shared/codex-models';
+import { toAntigravityModelOptions } from '../../shared/antigravity-models';
 import { CompactSelect } from './CompactSelect';
 import { BrainIcon, BranchIcon, MessagesSquareIcon, StopIcon, TrashIcon, XIcon } from './Icons';
 import { CopyButton } from './CopyButton';
@@ -127,6 +129,8 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
   const [devEffort, setDevEffort] = useState<EffortLevel | undefined>(undefined);
   const [devProvider, setDevProvider] = useState<ProviderId | undefined>(undefined);
   const [devCursorModel, setDevCursorModel] = useState<string | undefined>(undefined);
+  const [devCodexModel, setDevCodexModel] = useState<string | undefined>(undefined);
+  const [devAntigravityModel, setDevAntigravityModel] = useState<string | undefined>(undefined);
   const [planTab, setPlanTab] = useState<'plan' | 'log'>('plan');
   const [doneTab, setDoneTab] = useState<'summary' | 'diff' | 'log'>('summary');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -501,17 +505,23 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
   devProviderRef.current = devProvider;
   const devCursorModelRef = useRef(devCursorModel);
   devCursorModelRef.current = devCursorModel;
+  const devCodexModelRef = useRef(devCodexModel);
+  devCodexModelRef.current = devCodexModel;
+  const devAntigravityModelRef = useRef(devAntigravityModel);
+  devAntigravityModelRef.current = devAntigravityModel;
 
   const handleAcceptPlan = useCallback(async () => {
     if (!selectedJobIdRef.current) return;
     setPlanAction('accept');
     try {
-      const overrides: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string } = {};
+      const overrides: { model?: ModelChoice; thinkingMode?: ThinkingMode; effort?: EffortLevel; provider?: ProviderId; cursorModel?: string; codexModel?: string; antigravityModel?: string } = {};
       if (devModelRef.current) overrides.model = devModelRef.current;
       if (devThinkingModeRef.current) overrides.thinkingMode = devThinkingModeRef.current;
       if (devEffortRef.current) overrides.effort = devEffortRef.current;
       if (devProviderRef.current) overrides.provider = devProviderRef.current;
       if (devCursorModelRef.current) overrides.cursorModel = devCursorModelRef.current;
+      if (devCodexModelRef.current) overrides.codexModel = devCodexModelRef.current;
+      if (devAntigravityModelRef.current) overrides.antigravityModel = devAntigravityModelRef.current;
       const hasOverrides = Object.keys(overrides).length > 0;
       const updated = await api.jobsAcceptPlan(selectedJobIdRef.current, hasOverrides ? overrides : undefined);
       if (updated) {
@@ -991,6 +1001,10 @@ export function JobDetailPanel({ width }: JobDetailPanelProps) {
         setDevProvider={setDevProvider}
         devCursorModel={devCursorModel}
         setDevCursorModel={setDevCursorModel}
+        devCodexModel={devCodexModel}
+        setDevCodexModel={setDevCodexModel}
+        devAntigravityModel={devAntigravityModel}
+        setDevAntigravityModel={setDevAntigravityModel}
         onRespond={handleRespond}
         onFollowUp={handleFollowUp}
         onSteer={handleSteer}
@@ -1042,6 +1056,10 @@ interface ActionAreaProps {
   setDevProvider: (v: ProviderId | undefined) => void;
   devCursorModel: string | undefined;
   setDevCursorModel: (v: string | undefined) => void;
+  devCodexModel: string | undefined;
+  setDevCodexModel: (v: string | undefined) => void;
+  devAntigravityModel: string | undefined;
+  setDevAntigravityModel: (v: string | undefined) => void;
   onRespond: () => void;
   onFollowUp: (images?: JobImage[]) => void;
   onSteer: (images?: JobImage[]) => void;
@@ -1057,7 +1075,7 @@ const ActionArea = memo(function ActionArea({
   followUpText, setFollowUpText, steerText, setSteerText,
   planFeedbackText, setPlanFeedbackText, retryText, setRetryText, planAction,
   devModel, setDevModel, devThinkingMode, setDevThinkingMode, devEffort, setDevEffort,
-  devProvider, setDevProvider, devCursorModel, setDevCursorModel,
+  devProvider, setDevProvider, devCursorModel, setDevCursorModel, devCodexModel, setDevCodexModel, devAntigravityModel, setDevAntigravityModel,
   steerImages, planImages, followUpImages, retryImages,
   onRespond, onFollowUp, onSteer, onAcceptPlan, onEditPlan, onRetry,
 }: ActionAreaProps) {
@@ -1103,6 +1121,8 @@ const ActionArea = memo(function ActionArea({
   );
 
   const effectiveCursorModel = devCursorModel || job.cursorModel || settings.providerSettings?.cursorModel || 'auto';
+  const effectiveCodexModel = devCodexModel || job.codexModel || settings.providerSettings?.codexModel || 'auto';
+  const effectiveAntigravityModel = devAntigravityModel || job.antigravityModel || settings.providerSettings?.antigravityModel || 'auto';
 
   // Resolve effective model for development phase (override > job > settings default)
   const effectiveModel = devModel || job.model || settings.defaultModel;
@@ -1313,7 +1333,15 @@ const ActionArea = memo(function ActionArea({
                 effectiveCursorModel;
               if (cursorLabel) summaryParts.push(cursorLabel);
             } else if (effectiveProvider === 'codex') {
-              summaryParts.push('Codex');
+              const codexLabel =
+                toCodexModelOptions(effectiveCodexModel).find((m) => m.value === effectiveCodexModel)?.label ||
+                effectiveCodexModel;
+              if (codexLabel) summaryParts.push(codexLabel);
+            } else if (effectiveProvider === 'antigravity') {
+              const antigravityLabel =
+                toAntigravityModelOptions(effectiveAntigravityModel).find((m) => m.value === effectiveAntigravityModel)?.label ||
+                effectiveAntigravityModel;
+              if (antigravityLabel) summaryParts.push(antigravityLabel);
             }
             const summaryText = summaryParts.join(' · ');
 
@@ -1419,8 +1447,27 @@ const ActionArea = memo(function ActionArea({
                       </>
                     )}
                     {effectiveProvider === 'codex' && (
-                      <div className="text-[11px] text-content-tertiary italic px-0.5">
-                        {t('jobDetail.codexUsesDefaultModel')}
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                          {t('jobDetail.model')}
+                        </label>
+                        <CompactSelect
+                          options={toCodexModelOptions(effectiveCodexModel)}
+                          value={effectiveCodexModel}
+                          onChange={(v) => setDevCodexModel(v)}
+                        />
+                      </div>
+                    )}
+                    {effectiveProvider === 'antigravity' && (
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="text-[10px] font-medium text-content-tertiary uppercase tracking-wider shrink-0">
+                          {t('jobDetail.model')}
+                        </label>
+                        <CompactSelect
+                          options={toAntigravityModelOptions(effectiveAntigravityModel)}
+                          value={effectiveAntigravityModel}
+                          onChange={(v) => setDevAntigravityModel(v)}
+                        />
                       </div>
                     )}
                   </div>

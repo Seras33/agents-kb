@@ -13,7 +13,7 @@ import { ProjectSelect, type ProjectSelectHandle } from './ProjectSelect';
 import { CustomSelect } from './CustomSelect';
 import { AdvancedPromptEditor } from './AdvancedPromptEditor';
 import { Input } from './Input';
-import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, toCursorModelOptions } from '../types/index';
+import { getEffortOptionsForThinking, getProjectColor, getThinkingModeOptionsForModel, normalizeEffortForThinking, PROVIDER_CATALOG, toCursorModelOptions, toCodexModelOptions, toAntigravityModelOptions } from '../types/index';
 import type { ModelChoice, EffortLevel, ThinkingMode, ProviderId, JobDependencyGate } from '../types/index';
 
 export function NewJobDialog() {
@@ -69,11 +69,21 @@ export function NewJobDialog() {
   const defaultProvider = resolvedDefaultProvider;
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>(defaultProvider);
   const [selectedCursorModel, setSelectedCursorModel] = useState(settings.providerSettings?.cursorModel || 'auto');
+  const [selectedCodexModel, setSelectedCodexModel] = useState(settings.providerSettings?.codexModel || 'auto');
+  const [selectedAntigravityModel, setSelectedAntigravityModel] = useState(settings.providerSettings?.antigravityModel || 'auto');
   const cursorModels = useKanbanStore((s) => s.cursorModels);
   const showAllCursorModels = settings.providerSettings?.showAllCursorModels === true;
   const cursorModelOptions = useMemo(
     () => toCursorModelOptions(cursorModels, selectedCursorModel, { featuredOnly: !showAllCursorModels }),
     [cursorModels, selectedCursorModel, showAllCursorModels],
+  );
+  const codexModelOptions = useMemo(
+    () => toCodexModelOptions(selectedCodexModel),
+    [selectedCodexModel],
+  );
+  const antigravityModelOptions = useMemo(
+    () => toAntigravityModelOptions(selectedAntigravityModel),
+    [selectedAntigravityModel],
   );
   const [selectedModel, setSelectedModel] = useState<ModelChoice>(settings.defaultModel);
   const [selectedThinkingMode, setSelectedThinkingMode] = useState<ThinkingMode>(settings.defaultThinkingMode);
@@ -355,6 +365,8 @@ export function NewJobDialog() {
       const effortToUse = selectedProvider === 'claude' && normalizedSelectedEffort !== fallbackEffort ? normalizedSelectedEffort : undefined;
       // Cursor-specific options
       const cursorModelToUse = selectedProvider === 'cursor' && selectedCursorModel !== (settings.providerSettings?.cursorModel || 'auto') ? selectedCursorModel : undefined;
+      const codexModelToUse = selectedProvider === 'codex' && selectedCodexModel !== (settings.providerSettings?.codexModel || 'auto') ? selectedCodexModel : undefined;
+      const antigravityModelToUse = selectedProvider === 'antigravity' && selectedAntigravityModel !== (settings.providerSettings?.antigravityModel || 'auto') ? selectedAntigravityModel : undefined;
       const job = await api.jobsCreate(
         selectedProjectId,
         prompt.trim(),
@@ -367,6 +379,8 @@ export function NewJobDialog() {
         worktreeIdToUse,
         providerToUse,
         cursorModelToUse,
+        codexModelToUse,
+        antigravityModelToUse,
         dependsOnJobId || undefined,
         dependsOnJobId ? dependencyGate : undefined,
         newJobIssueInfo ? { owner: newJobIssueInfo.owner, repo: newJobIssueInfo.repo, number: newJobIssueInfo.number } : undefined,
@@ -666,7 +680,8 @@ export function NewJobDialog() {
                     <span className="text-[11px] text-content-tertiary shrink-0">{t('newJob.model')}</span>
                     {selectedProvider === 'claude' && <CompactSelect options={availableModels} value={selectedModel} onChange={(v) => setSelectedModel(v as ModelChoice)} />}
                     {selectedProvider === 'cursor' && <CompactSelect options={cursorModelOptions} value={selectedCursorModel} onChange={setSelectedCursorModel} />}
-                    {selectedProvider === 'codex' && <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>}
+                    {selectedProvider === 'codex' && <CompactSelect options={codexModelOptions} value={selectedCodexModel} onChange={setSelectedCodexModel} />}
+                    {selectedProvider === 'antigravity' && <CompactSelect options={antigravityModelOptions} value={selectedAntigravityModel} onChange={setSelectedAntigravityModel} />}
                   </div>
                 </div>
               </div>
@@ -676,6 +691,12 @@ export function NewJobDialog() {
             )}
             {availableProviders.length <= 1 && selectedProvider === 'cursor' && (
               <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={cursorModelOptions} value={selectedCursorModel} onChange={setSelectedCursorModel} /></div></div>
+            )}
+            {availableProviders.length <= 1 && selectedProvider === 'codex' && (
+              <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={codexModelOptions} value={selectedCodexModel} onChange={setSelectedCodexModel} /></div></div>
+            )}
+            {availableProviders.length <= 1 && selectedProvider === 'antigravity' && (
+              <div className="mb-4"><div className="flex items-center justify-between"><label className="text-xs font-medium text-content-secondary uppercase tracking-wider">{t('newJob.model')}</label><CompactSelect options={antigravityModelOptions} value={selectedAntigravityModel} onChange={setSelectedAntigravityModel} /></div></div>
             )}
             {selectedProvider === 'claude' && (
               <div className="mb-4">
@@ -973,7 +994,18 @@ export function NewJobDialog() {
                         />
                       )}
                       {selectedProvider === 'codex' && (
-                        <span className="text-[11px] text-content-tertiary italic">{t('newJob.codexDefaultModel')}</span>
+                        <CompactSelect
+                          options={codexModelOptions}
+                          value={selectedCodexModel}
+                          onChange={setSelectedCodexModel}
+                        />
+                      )}
+                      {selectedProvider === 'antigravity' && (
+                        <CompactSelect
+                          options={antigravityModelOptions}
+                          value={selectedAntigravityModel}
+                          onChange={setSelectedAntigravityModel}
+                        />
                       )}
                     </div>
                   </div>

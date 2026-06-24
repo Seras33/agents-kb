@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useKanbanStore } from '../../hooks/useKanbanStore';
 import { LoginTerminal } from '../LoginTerminal';
 import { CompactSelect } from '../CompactSelect';
-import { SegmentedPicker } from '../SegmentedPicker';
 import { Toggle, SectionHeader, matchesFilter } from './shared';
+import { CodexSection } from './CodexSection';
+import { AntigravitySection } from './AntigravitySection';
 import type { ProviderDefinition, ProviderHealthStatus, AppSettings, ModelOption, EffortOption, ThinkingModeOption } from '../../types/index';
-import { PROVIDER_CATALOG, PERMISSION_MODE_CATALOG, toCursorModelOptions } from '../../types/index';
+import { PROVIDER_CATALOG, toCursorModelOptions } from '../../types/index';
+import { toPermissionModeOptions } from '../../utils/permission-mode-options';
 import type { ProviderId } from '../../types/index';
 
 /* ─── Icons ─── */
@@ -252,8 +254,8 @@ function ProviderCard({ provider, status, settings, patchSettings, onRefresh, ex
                 </a>
               )}
 
-              {/* Claude-specific: login button */}
-              {provider.id === 'claude' && status?.installed && !status.authenticated && !showLogin && (
+              {/* Claude / Antigravity: interactive login */}
+              {(provider.id === 'claude' || provider.id === 'antigravity') && status?.installed && !status.authenticated && !showLogin && (
                 <button
                   type="button"
                   onClick={() => setShowLogin(true)}
@@ -295,9 +297,9 @@ function ProviderCard({ provider, status, settings, patchSettings, onRefresh, ex
               )}
             </div>
 
-            {/* Inline login terminal for Claude */}
-            {provider.id === 'claude' && showLogin && (
-              <LoginTerminal onComplete={handleLoginComplete} />
+            {/* Inline login terminal for Claude / Antigravity */}
+            {(provider.id === 'claude' || provider.id === 'antigravity') && showLogin && (
+              <LoginTerminal provider={provider.id} onComplete={handleLoginComplete} />
             )}
           </>
         )}
@@ -344,21 +346,7 @@ function ClaudeSettings({
 }) {
   const { t } = useTranslation();
 
-  const permissionLabelKey: Record<string, string> = {
-    auto: 'settings.claude.permissionAuto',
-    bypassPermissions: 'settings.claude.permissionSkipAll',
-    default: 'settings.claude.permissionDefault',
-  };
-  const permissionDescriptionKey: Record<string, string> = {
-    auto: 'settings.claude.permissionAutoDescription',
-    bypassPermissions: 'settings.claude.permissionSkipAllDescription',
-    default: 'settings.claude.permissionDefaultDescription',
-  };
-  const permissionOptions = PERMISSION_MODE_CATALOG.map((o) => ({
-    ...o,
-    label: t(permissionLabelKey[o.value] ?? 'settings.claude.permissionDefault'),
-    description: t(permissionDescriptionKey[o.value] ?? 'settings.claude.permissionDefaultDescription'),
-  }));
+  const permissionOptions = toPermissionModeOptions(t);
 
   return (
     <div className="space-y-5">
@@ -418,14 +406,14 @@ function ClaudeSettings({
 
       {/* Permission Mode */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-[13px] text-content-primary">{t('settings.claude.permissionMode')}</div>
             <div className="text-[11px] text-content-tertiary mt-0.5">
               {t('settings.claude.permissionModeDescription')}
             </div>
           </div>
-          <SegmentedPicker
+          <CompactSelect
             options={permissionOptions}
             value={local.permissionMode}
             onChange={(permissionMode) => patchSettings({ permissionMode })}
@@ -571,17 +559,6 @@ function CursorSettings({
   );
 }
 
-/* ─── Codex Settings Content ─── */
-
-function CodexSettings() {
-  const { t } = useTranslation();
-  return (
-    <div className="rounded-md bg-surface-tertiary/40 px-3 py-2 text-[11px] leading-relaxed text-content-tertiary">
-      {t('settings.codex.placeholder')}
-    </div>
-  );
-}
-
 /* ─── Providers Section ─── */
 
 interface Props {
@@ -681,7 +658,9 @@ export function ProvidersSection({
       case 'cursor':
         return <CursorSettings local={local} patchSettings={patchSettings} />;
       case 'codex':
-        return <CodexSettings />;
+        return <CodexSection local={local} patchSettings={patchSettings} />;
+      case 'antigravity':
+        return <AntigravitySection local={local} patchSettings={patchSettings} />;
       default:
         return null;
     }

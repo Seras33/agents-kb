@@ -275,8 +275,8 @@ export function SetupScreen({ providerStatuses, onRetry, loading }: SetupScreenP
             </div>
           )}
 
-          {/* Auth section — Claude: interactive login */}
-          {selectedProvider === 'claude' && status?.installed && !status?.authenticated && (
+          {/* Auth section — Claude / Antigravity: interactive login */}
+          {(selectedProvider === 'claude' || selectedProvider === 'antigravity') && status?.installed && !status?.authenticated && (
             <>
               {!showLoginTerminal && (
                 <div className="w-full mb-6">
@@ -290,7 +290,7 @@ export function SetupScreen({ providerStatuses, onRetry, loading }: SetupScreenP
               )}
               {showLoginTerminal && (
                 <div className="w-full mb-6">
-                  <LoginTerminal onComplete={handleLoginComplete} />
+                  <LoginTerminal provider={selectedProvider} onComplete={handleLoginComplete} />
                 </div>
               )}
             </>

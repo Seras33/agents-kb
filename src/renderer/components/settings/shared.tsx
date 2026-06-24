@@ -84,7 +84,7 @@ export function CommitPromptEditor({
 
   // Local state for instant typing feedback; debounce persistence
   const [localValue, setLocalValue] = useState(value);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Sync external value changes (e.g. reset to default)
   useEffect(() => { setLocalValue(value); }, [value]);

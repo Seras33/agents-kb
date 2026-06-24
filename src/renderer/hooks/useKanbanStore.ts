@@ -18,7 +18,7 @@ import type {
   JobSortField,
   IssueSortField,
 } from '../types/index';
-import { DEFAULT_SETTINGS } from '../types/index';
+import { DEFAULT_SETTINGS, CLAUDE_MODELS_FALLBACK } from '../types/index';
 import { DEMO_TERMINAL_TABS } from '../../shared/demo-terminals';
 import {
   CURSOR_MODELS_FALLBACK,
@@ -28,6 +28,9 @@ import {
   type CursorModelInfo,
 } from '../../shared/cursor-models';
 import { RELEASE_NOTES, RELEASE_NOTES_VERSION } from '../release-notes';
+
+/** Prevent duplicate IPC listener registration when init() runs more than once. */
+let kanbanInitListenersRegistered = false;
 
 interface KanbanState {
   cliHealth: CliHealthStatus | null;
@@ -310,7 +313,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   whatsNewContent: null,
   whatsNewVersion: null,
   settings: DEFAULT_SETTINGS,
-  availableModels: [],
+  availableModels: CLAUDE_MODELS_FALLBACK,
   installedEditors: null,
   providerStatuses: null,
   cursorModels: null,
@@ -430,7 +433,7 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
   selectJob: (id) => set({ selectedJobId: id, ...(id === null ? { jobPanelExpanded: false } : {}) }),
   selectProject: (id) => set((s) => {
     // If a worktree of this project is selected, clear the worktree filter but keep the project selected
-    if (s.selectedProjectId === id && s.selectedWorktreeId) {
+    if (id && s.selectedProjectId === id && s.selectedWorktreeId) {
       const next = { ...s.lastWorktreeByProject };
       delete next[id];
       try { localStorage.setItem('lastWorktreeByProject', JSON.stringify(next)); } catch { /* noop */ }
@@ -836,95 +839,91 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       }
     }).catch(() => { /* silently skip if release notes check fails */ });
 
-    // Fetch model catalog from SDK (cached in main process)
+    // Listen for model updates from the SDK (pushed at startup or when sessions discover new models)
+    if (!kanbanInitListenersRegistered) {
+      kanbanInitListenersRegistered = true;
+
+      api.onModelsUpdated((models) => {
+        if (models?.length) {
+          get().setAvailableModels(models);
+          refreshSettings();
+        }
+      });
+
+      api.onJobStatusChanged((job) => {
+        get().updateJob(job);
+      });
+
+      api.onJobStreamingBatch(({ jobId, entries, messages }) => {
+        get().appendStreamingBatch(jobId, entries, messages);
+      });
+
+      api.onJobNeedsInput(({ jobId, question }) => {
+        get().setJobQuestion(jobId, question);
+      });
+
+      api.onJobError(({ jobId, error }) => {
+        set((s) => ({
+          jobs: s.jobs.map(j =>
+            j.id === jobId ? { ...j, status: 'error', error } : j
+          ),
+        }));
+      });
+
+      api.onJobFocus(({ jobId }) => {
+        get().selectJob(jobId);
+      });
+
+      api.onJobComplete(async ({ jobId }) => {
+        const state = get();
+        set({
+          jobs: state.jobs.map(j =>
+            j.id === jobId ? { ...j, column: 'done', status: 'completed' } : j
+          ),
+        });
+        const job = state.jobs.find(j => j.id === jobId);
+        if (job) {
+          const updated = await api.projectsRefreshGitStatus(job.projectId);
+          if (updated) {
+            set((s) => ({
+              projects: s.projects.map(p => p.id === updated.id ? updated : p),
+            }));
+          }
+        }
+      });
+
+      api.onJobsAutoArchived((jobIds) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          jobs: s.jobs.map(j => jobIds.includes(j.id) ? { ...j, archivedAt: now } : j),
+        }));
+      });
+
+      api.onJobsAutoDeleted((jobIds) => {
+        set((s) => ({
+          jobs: s.jobs.filter(j => !jobIds.includes(j.id)),
+        }));
+      });
+
+      api.onProjectUpdated((project) => {
+        get().updateProject(project);
+      });
+    }
+
+    // Fetch model catalog from SDK (returns fallback immediately; updates via onModelsUpdated)
     api.modelsList().then((models) => {
       if (models?.length) {
         get().setAvailableModels(models);
         refreshSettings();
       }
-    }).catch(() => { /* models will arrive via onModelsUpdated when ready */ });
+    }).catch(() => { /* onModelsUpdated or fallback catalog covers this */ });
 
     // Detect installed editors once at startup (cached for the session)
     api.editorsDetectInstalled().then((editors) => {
       if (editors) set({ installedEditors: editors });
     }).catch(() => { /* editor detection failed, leave as null */ });
 
-    // Detect provider health statuses once at startup
-    api.providersCheckHealth().then((statuses) => {
-      if (statuses) set({ providerStatuses: statuses });
-    }).catch(() => { /* provider health check failed, leave as null */ });
-
-    // Eagerly fetch the Cursor model list (dynamic, driven by `agent --list-models`).
-    // The renderer re-runs this on a user-configurable interval (see App.tsx).
-    get().refreshCursorModels();
-
-    // Listen for model updates from the SDK (pushed at startup or when sessions discover new models)
-    api.onModelsUpdated((models) => {
-      if (models?.length) {
-        get().setAvailableModels(models);
-        refreshSettings();
-      }
-    });
-
-    // Subscribe to events
-    api.onJobStatusChanged((job) => {
-      get().updateJob(job);
-    });
-
-    api.onJobStreamingBatch(({ jobId, entries, messages }) => {
-      get().appendStreamingBatch(jobId, entries, messages);
-    });
-
-    api.onJobNeedsInput(({ jobId, question }) => {
-      get().setJobQuestion(jobId, question);
-    });
-
-    api.onJobError(({ jobId, error }) => {
-      set((s) => ({
-        jobs: s.jobs.map(j =>
-          j.id === jobId ? { ...j, status: 'error', error } : j
-        ),
-      }));
-    });
-
-    api.onJobFocus(({ jobId }) => {
-      get().selectJob(jobId);
-    });
-
-    api.onJobComplete(async ({ jobId }) => {
-      const state = get();
-      set({
-        jobs: state.jobs.map(j =>
-          j.id === jobId ? { ...j, column: 'done', status: 'completed' } : j
-        ),
-      });
-      // Re-check isGitRepo for the job's project (e.g. after git init)
-      const job = state.jobs.find(j => j.id === jobId);
-      if (job) {
-        const updated = await api.projectsRefreshGitStatus(job.projectId);
-        if (updated) {
-          set((s) => ({
-            projects: s.projects.map(p => p.id === updated.id ? updated : p),
-          }));
-        }
-      }
-    });
-
-    api.onJobsAutoArchived((jobIds) => {
-      const now = new Date().toISOString();
-      set((s) => ({
-        jobs: s.jobs.map(j => jobIds.includes(j.id) ? { ...j, archivedAt: now } : j),
-      }));
-    });
-
-    api.onJobsAutoDeleted((jobIds) => {
-      set((s) => ({
-        jobs: s.jobs.filter(j => !jobIds.includes(j.id)),
-      }));
-    });
-
-    api.onProjectUpdated((project) => {
-      get().updateProject(project);
-    });
+    // Provider health is already checked from App mount — skip duplicate call here.
+    // Cursor models are fetched from App mount (see App.tsx).
   },
 }));
